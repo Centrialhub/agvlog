@@ -28,3 +28,5 @@ Backend anterior mantém as conversas gerais. O retorno compatível está em age
 ## Decisão e observação
 
 Aguardar gate completo. Gatilhos de retorno: vazamento entre participantes, duplicação de mensagens, erro persistente de contexto ou falha de consulta da caixa. Avisos anteriores, funções fiscais, 26 forwards/manifests e mudanças publicadas de canhoto/produtos permanecem preservados. Sem nova infraestrutura ou dependência de IA.
+
+Infraestrutura CI: o build inicial ultrapassou 500 KiB; notificações passaram a lazy chunk e build local ficou dentro do limite. O run 46427725125 aprovou validate, oito shards e SQL nativo, mas duas tentativas falharam no download das fontes do Chromium em mirrors.edge.kernel.org (IPv4 timeout e IPv6 indisponível), antes dos E2E. Troca estrita da lista do apt por azure.archive.ubuntu.com e archive.ubuntu.com; ambos responderam 200 ao InRelease. TLS e verificação de assinaturas permanecem habilitados. Repetir gate integral no novo SHA, sem remover ou ignorar testes.
