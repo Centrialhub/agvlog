@@ -212,6 +212,8 @@ jobs:
           psql "$AGVLOG_LOCAL_DB_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261130130755_driver_agent_chat_alerts.sql
           psql "$AGVLOG_LOCAL_DB_URL" -v ON_ERROR_STOP=1 -f supabase/verify/driver_agent_chat_contract.sql
 
+          psql "$AGVLOG_LOCAL_DB_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261130193154_portal_cnpj_first_access.sql
+
       - name: Database lint
         run: ./node_modules/.bin/supabase db lint --local --workdir .local-staging --network-id agvlog-local-staging-loopback --level error --fail-on error
 
@@ -242,6 +244,9 @@ jobs:
 
       - name: Real Auth accepts simple six-character driver passwords
         run: node --experimental-strip-types scripts/test-driver-simple-password-auth.mjs
+
+      - name: Real Auth CNPJ first access and forced password creation
+        run: node --experimental-strip-types scripts/test-portal-cnpj-auth.mjs
 
       - name: Upload E2E evidence
         if: always()
