@@ -20,3 +20,9 @@ describe('driver allocation-specific read contract',()=>{
   expect(()=>readDriverDeliveryItems({...envelope(),items:[{...envelope().items[0],document_status:null}]},context)).toThrow('inconsistentes');
  });
 });
+
+it('reads original invoice product identity and flags only explicitly identified legacy summaries',()=>{
+ const source=envelope();
+ expect(readDriverDeliveryItems({...source,items:[{...source.items[0],product_code:'SAB',unit:'CX',invoice_number:'123',legacy_summary:false}]},context)[0]).toMatchObject({sku:'SAB',unit:'CX',invoiceNumber:'123',qty:2});
+ expect(readDriverDeliveryItems({...source,items:[{...source.items[0],legacy_summary:true}]},context)[0].requiresDetail).toBe(true);
+});
