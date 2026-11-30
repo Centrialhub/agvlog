@@ -1,3 +1,4 @@
+import {DriverChatNotifications} from '@/components/driver/DriverChatNotifications';
 import { FinanceWorkspace } from '@/components/financial/FinanceWorkspace';
 import { isFinancialPath } from '@/lib/financial/financeRoutes';
 import { ReactNode, useEffect, useRef, useState } from 'react';
@@ -192,6 +193,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
         </header>
         <div className="p-4 md:p-6"><DocumentChangeRecoveryPanel /><ItemPreparationRecoveryPanel /><OperationOutcomeRecoveryPanel /><RedeliveryRecoveryPanel /><DocumentMetadataRecoveryPanel />{financeAvailable&&<><ClosingDraftRecoveryPanel /><ClosingLifecycleRecoveryPanel /><ReceivableFinancialRecoveryPanel /><ClientInvoiceRecoveryPanel /><ExpenseReviewRecoveryPanel /><ExpenseCreationRecoveryPanel /><SettlementAdjustmentRecoveryPanel /></>}<ChatRecoveryPanel />{isFinancialPath(location.pathname) ? <FinanceWorkspace>{children}</FinanceWorkspace> : children}</div>
       </main>
+      <DriverChatNotifications/>
     </div>
   );
 }
