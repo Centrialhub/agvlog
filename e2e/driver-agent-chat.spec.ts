@@ -39,6 +39,7 @@ test('@critical driver selects agents and exchanges live private messages with a
   // Both room queries have just started their 15s timers: the 8s response requires live delivery, not manual refresh.
   await expect(staff.getByRole('log').getByText(question,{exact:true})).toBeVisible({timeout:8000});
   await expect.poll(()=>staffFrames.has(question),{timeout:8000}).toBe(true);
+  await staff.getByRole('button',{name:'Minimizar chat dos motoristas',exact:true}).click();
   await send(staff,answer);await expect(page.getByRole('log').getByText(answer,{exact:true})).toBeVisible({timeout:8000});
   await expect.poll(()=>driverFrames.has(answer),{timeout:8000}).toBe(true);
   for(const current of [page,staff]){
@@ -68,10 +69,18 @@ test('@critical driver selects agents and exchanges live private messages with a
   await send(page,requestFromAnotherScreen);
   const popup=staff.getByRole('complementary',{name:'Chamados dos motoristas'});
   await expect(popup.getByText(requestFromAnotherScreen,{exact:true})).toBeVisible({timeout:20000});
+  const box=await popup.boundingBox(),viewport=staff.viewportSize();
+  expect(box).not.toBeNull();expect(viewport).not.toBeNull();
+  expect(Math.abs(viewport!.width-box!.x-box!.width-12)).toBeLessThan(2);
+  expect(Math.abs(viewport!.height-box!.y-box!.height-12)).toBeLessThan(2);
   await popup.getByRole('button',{name:'Responder a Motorista E2E A',exact:true}).click();
   const quickReply=`Resposta pela janela do canto ${nonce}`;
   await popup.getByRole('textbox',{name:'Mensagem',exact:true}).fill(quickReply);
   await popup.getByRole('button',{name:'Enviar mensagem',exact:true}).click();
   await expect(page.getByRole('log').getByText(quickReply,{exact:true})).toBeVisible({timeout:20000});
+  await popup.getByRole('button',{name:'Minimizar chat dos motoristas',exact:true}).click();
+  await expect(popup).toBeHidden();await staff.getByRole('button',{name:'Reabrir chat dos motoristas',exact:true}).click();
+  await expect(popup).toBeVisible();await popup.getByRole('button',{name:'Fechar chat dos motoristas',exact:true}).click();
+  await expect(popup).toHaveCount(0);
  }finally{await operation.close();}
 });

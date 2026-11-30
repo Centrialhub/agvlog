@@ -29,3 +29,13 @@ it('clears private popups across tenant, user, role and notification-scope chang
  mock.role='client';view.rerender(<DriverChatNotifications/>);expect(screen.queryByRole('complementary')).not.toBeInTheDocument();
  mock.role='operator';view.rerender(<DriverChatNotifications/>);act(()=>resetNotificationScope());expect(screen.queryByText('Motorista QA')).not.toBeInTheDocument();
 });
+it('minimizes without losing the open conversation, closes and reopens only for a new message',()=>{
+ const view=render(<DriverChatNotifications/>);mock.data={pages:[{threads:[row('one')]}]};view.rerender(<DriverChatNotifications/>);
+ fireEvent.click(screen.getByRole('button',{name:'Responder a Motorista QA'}));
+ fireEvent.click(screen.getByRole('button',{name:'Minimizar chat dos motoristas'}));expect(screen.queryByRole('complementary',{name:'Chamados dos motoristas'})).not.toBeInTheDocument();
+ expect(screen.getByText('Conversa driver-id com agent')).not.toBeVisible();
+ fireEvent.click(screen.getByRole('button',{name:'Reabrir chat dos motoristas'}));expect(screen.getByText('Conversa driver-id com agent')).toBeVisible();
+ fireEvent.click(screen.getByRole('button',{name:'Fechar chat dos motoristas'}));expect(screen.queryByText('Conversa driver-id com agent')).not.toBeInTheDocument();
+ mock.data={pages:[{threads:[row('one')]}]};view.rerender(<DriverChatNotifications/>);expect(screen.queryByRole('complementary')).not.toBeInTheDocument();
+ mock.data={pages:[{threads:[row('two')]}]};view.rerender(<DriverChatNotifications/>);expect(screen.getByRole('complementary',{name:'Chamados dos motoristas'})).toBeVisible();
+});
