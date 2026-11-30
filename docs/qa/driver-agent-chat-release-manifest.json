@@ -1,0 +1,7 @@
+{
+  "formatVersion": 1,
+  "purpose": "agvlog-driver-agent-chat-alerts-only",
+  "filename": "20261130130755_driver_agent_chat_alerts.sql",
+  "sha256": "ffde6c1b3801e3447717a6468aa08b4eae17cc991cb64ac3fb2d9b4853ce2d98",
+  "preservedInvoiceProductsManifestSha256": "9b908c237819a9d3526d246de7e47de72c44dce4654a4c106a97e556f4804f89"
+}
