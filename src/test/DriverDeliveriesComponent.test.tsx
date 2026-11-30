@@ -50,7 +50,7 @@ vi.mock('@/components/driver/SignaturePad',()=>({default:({onChange}:{onChange:(
 vi.mock('@/components/driver/DeliveryReceiptScanner',()=>({default:({onChange}:{onChange:(value:unknown)=>void})=>
   <button onClick={()=>onChange({original:new File([new Uint8Array(16)],'original.png',{type:'image/png'}),
     processed:new File([new Uint8Array(16)],'scan.jpg',{type:'image/jpeg'}),capturedAt:'2026-09-10T10:00:00.000Z',
-    scanMode:'document_scan',crop:{left:0.02,top:0.02,right:0.98,bottom:0.98},quality:{accepted:true,warnings:[]}})}>
+    scanMode:'document_scan',crop:{left:0.02,top:0.02,right:0.98,bottom:0.98},quality:{accepted:true,requiresConfirmation:true,warnings:['Confira a nitidez.']}})}>
     Digitalizar canhoto teste
   </button>}));
 vi.mock('@/components/ui/sheet',async importOriginal=>{
@@ -117,7 +117,7 @@ async function openDelivery(){
 }
 async function openEvent(label:string){
   renderPage();fireEvent.click(await screen.findByRole('button',{name:/Cliente QA/}));
-  fireEvent.click(screen.getByRole('button',{name:'Lançar evento'}));fireEvent.click(screen.getByRole('button',{name:label}));
+  fireEvent.click(screen.getByRole('button',{name:/^(Lançar evento|Confirmar entrega)$/}));fireEvent.click(screen.getByRole('button',{name:label}));
 }
 async function fillProof(){
   fireEvent.change(screen.getByLabelText(/Recebedor/),{target:{value:'Recebedor QA'}});
@@ -150,12 +150,12 @@ describe('driver deliveries rendered frontend',()=>{
     mocks.documents=[{fiscal_document_id:'completed-doc',fiscal_documents:{status}},{fiscal_document_id:'pending-doc',fiscal_documents:{status:'in_transit'}}];
     mocks.items=[{id:'completed-item',item_description:'Item já concluído',quantity:2,fiscal_document_id:'completed-doc'},
       {id:'pending-item',item_description:'Item restante',quantity:3,fiscal_document_id:'pending-doc'}];
-    renderPage();fireEvent.click(await screen.findByRole('button',{name:/Cliente QA/}));fireEvent.click(screen.getByRole('button',{name:'Lançar evento'}));
+    renderPage();fireEvent.click(await screen.findByRole('button',{name:/Cliente QA/}));fireEvent.click(screen.getByRole('button',{name:/^(Lançar evento|Confirmar entrega)$/}));
     fireEvent.click(screen.getByRole('button',{name:'DEVOLUÇÃO TOTAL'}));await screen.findByText('Item restante');
     expect(screen.queryByText('Item já concluído')).not.toBeInTheDocument();expect(screen.getByText(/Notas já concluídas foram preservadas/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button',{name:'Marcar tudo'}));fireEvent.change(screen.getByLabelText('Motivo da devolução'),{target:{value:'Retorno conferido'}});
     fireEvent.change(screen.getByLabelText('Capturar foto da entrega'),{target:{files:[new File([new Uint8Array(16)],'recusa.jpg',{type:'image/jpeg'})]}});
-    fireEvent.click(screen.getByRole('button',{name:'Lançar evento'}));await screen.findByRole('button',{name:'Ver evento enviado à operação'});
+    fireEvent.click(screen.getByRole('button',{name:/^(Lançar evento|Confirmar entrega)$/}));await screen.findByRole('button',{name:'Ver evento enviado à operação'});
     expect(mocks.create).toHaveBeenCalledWith(expect.objectContaining({eventKey:'devolucao_total',details:expect.objectContaining({returned_items:{'pending-item':3}})}));
   });
   it('shows loading rather than an empty active-trip state while stops load',()=>{
@@ -174,21 +174,29 @@ describe('driver deliveries rendered frontend',()=>{
     await waitFor(()=>expect(mocks.snapshotPut).toHaveBeenCalledWith(expect.objectContaining({tenantId:'tenant',actorId:'driver-user',
       tripId:'trip',deliveryItemsByStop:{stop:[expect.objectContaining({id:'item',fiscalDocumentId:'invoice',qty:2})]}})));
   });
+  it('confirms receipt legibility with the single delivery action and keeps optional controls collapsed',async()=>{
+    await openDelivery();await fillProof();
+    const optional=screen.getByText('Documento e observações (opcional)').closest('details');
+    const extras=screen.getByText('Adicionar outras fotos (opcional)').closest('details');
+    expect(optional).not.toHaveAttribute('open');expect(extras).not.toHaveAttribute('open');
+    fireEvent.click(screen.getByRole('button',{name:'Confirmar entrega'}));
+    await waitFor(()=>expect(mocks.create).toHaveBeenCalledWith(expect.objectContaining({receiptScan:expect.objectContaining({qualityConfirmed:true,quality:expect.objectContaining({requiresConfirmation:true})})})));
+  });
   it('requires start, arrival, receiver and canhoto scan before submission',async()=>{
-    mocks.started=false;await openDelivery();await fillProof();expect(screen.getByRole('button',{name:'Lançar evento'})).toBeDisabled();
+    mocks.started=false;await openDelivery();await fillProof();expect(screen.getByRole('button',{name:/^(Lançar evento|Confirmar entrega)$/})).toBeDisabled();
     expect(mocks.create).not.toHaveBeenCalled();
   });
   it('does not let a delivered label invent an arrival',async()=>{
     mocks.stops[0].actual_arrival_at=null;await openDelivery();await fillProof();
     expect(screen.getByText('Registre a chegada antes do resultado da entrega.')).toBeInTheDocument();
-    expect(screen.getByRole('button',{name:'Lançar evento'})).toBeDisabled();
+    expect(screen.getByRole('button',{name:/^(Lançar evento|Confirmar entrega)$/})).toBeDisabled();
   });
   it('routes the arrival event through the shared GPS flow and refreshes the trip',async()=>{
     mocks.stops[0]={...mocks.stops[0],status:'pending',actual_arrival_at:null};
     renderPage();fireEvent.click(await screen.findByRole('button',{name:/Cliente QA/}));
-    fireEvent.click(screen.getByRole('button',{name:'Lançar evento'}));
+    fireEvent.click(screen.getByRole('button',{name:/^(Lançar evento|Confirmar entrega)$/}));
     fireEvent.click(screen.getByRole('button',{name:'CHEGADA NO CLIENTE'}));
-    fireEvent.click(screen.getByRole('button',{name:'Lançar evento'}));
+    fireEvent.click(screen.getByRole('button',{name:/^(Lançar evento|Confirmar entrega)$/}));
     await waitFor(()=>expect(mocks.arrival).toHaveBeenCalledWith(expect.objectContaining({kind:'arrival',aggregateId:'trip',
       payload:expect.objectContaining({trip_id:'trip',stop_id:'stop',latitude:-23.55052,longitude:-46.633308,accuracy_m:8})})));
     expect(mocks.create).not.toHaveBeenCalled();
@@ -196,8 +204,8 @@ describe('driver deliveries rendered frontend',()=>{
     expect(mocks.toast).toHaveBeenCalledWith({title:'Chegada registrada'});
   });
   it('submits one snapshot, pins its trip and links to the actual operation event',async()=>{
-    await openDelivery();expect(screen.getByRole('button',{name:'Lançar evento'})).toBeDisabled();await fillProof();
-    fireEvent.click(screen.getByRole('button',{name:'Lançar evento'}));
+    await openDelivery();expect(screen.getByRole('button',{name:/^(Lançar evento|Confirmar entrega)$/})).toBeDisabled();await fillProof();
+    fireEvent.click(screen.getByRole('button',{name:/^(Lançar evento|Confirmar entrega)$/}));
     expect(await screen.findByRole('button',{name:'Ver evento enviado à operação'})).toBeInTheDocument();
     expect(mocks.create).toHaveBeenCalledWith(expect.objectContaining({tripId:'trip',stopId:'stop',eventKey:'entregue',expectedStatus:'arrived',signatureDataUrl:null,
       details:expect.objectContaining({latitude:-23.55052,longitude:-46.633308,accuracy_m:8})}));
@@ -208,7 +216,7 @@ describe('driver deliveries rendered frontend',()=>{
   });
   it('releases a durably queued stop without claiming server confirmation',async()=>{
     mocks.submit.mockResolvedValueOnce({queued:true,request_id:'10000000-0000-4000-8000-000000000001',stop_id:'stop',event_key:'entregue',needs_attention:false,attention_code:null});
-    await openDelivery();await fillProof();fireEvent.click(screen.getByRole('button',{name:'Lançar evento'}));
+    await openDelivery();await fillProof();fireEvent.click(screen.getByRole('button',{name:/^(Lançar evento|Confirmar entrega)$/}));
     expect(await screen.findByText(/1 registro salvo neste aparelho aguardando sincronização/)).toBeInTheDocument();
     expect(screen.getByText('Sincronização pendente')).toBeInTheDocument();
     expect(screen.queryByRole('button',{name:'Ver evento enviado à operação'})).not.toBeInTheDocument();
@@ -217,7 +225,7 @@ describe('driver deliveries rendered frontend',()=>{
   it('keeps a fiscal allocation conflict open for review and never acknowledges the delivery',async()=>{
     mocks.submit.mockResolvedValueOnce({queued:true,request_id:'10000000-0000-4000-8000-000000000001',stop_id:'stop',
       event_key:'entregue',needs_attention:true,attention_code:'delivery_fiscal_snapshot_changed'});
-    await openDelivery();await fillProof();fireEvent.click(screen.getByRole('button',{name:'Lançar evento'}));
+    await openDelivery();await fillProof();fireEvent.click(screen.getByRole('button',{name:/^(Lançar evento|Confirmar entrega)$/}));
     await waitFor(()=>expect(mocks.toast).toHaveBeenCalledWith(expect.objectContaining({title:'Envio requer conferência',variant:'destructive'})));
     expect(screen.getByLabelText(/Recebedor/)).toHaveValue('Recebedor QA');
     expect(screen.queryByRole('button',{name:'Ver evento enviado à operação'})).not.toBeInTheDocument();
@@ -225,7 +233,7 @@ describe('driver deliveries rendered frontend',()=>{
   });
   it('freezes the submitted snapshot on a lost response and retries the same attempt',async()=>{
     mocks.submit.mockRejectedValueOnce({message:'Resposta perdida'});
-    await openDelivery();await fillProof();fireEvent.click(screen.getByRole('button',{name:'Lançar evento'}));
+    await openDelivery();await fillProof();fireEvent.click(screen.getByRole('button',{name:/^(Lançar evento|Confirmar entrega)$/}));
     const retry=await screen.findByRole('button',{name:'Tentar novamente o mesmo envio'});
     await waitFor(()=>expect(retry).toBeEnabled());
     expect(screen.getByLabelText(/Recebedor/)).toBeDisabled();
@@ -241,12 +249,12 @@ describe('driver deliveries rendered frontend',()=>{
   it('keeps form values editable after a confirmed rejection and creates a fresh corrected attempt',async()=>{
     mocks.create.mockReturnValue({submit:mocks.submit,dispatched:true,canRevise:true});
     mocks.submit.mockRejectedValueOnce({code:'23514',message:'Corrija os dados da entrega'});
-    await openDelivery();await fillProof();fireEvent.click(screen.getByRole('button',{name:'Lançar evento'}));
+    await openDelivery();await fillProof();fireEvent.click(screen.getByRole('button',{name:/^(Lançar evento|Confirmar entrega)$/}));
     await waitFor(()=>expect(mocks.toast).toHaveBeenCalledWith(expect.objectContaining({description:'Corrija os dados da entrega'})));
     expect(screen.getByLabelText(/Recebedor/)).toBeEnabled();
     expect(screen.getByLabelText(/Recebedor/)).toHaveValue('Recebedor QA');
     fireEvent.change(screen.getByLabelText(/Recebedor/),{target:{value:'Recebedor corrigido'}});
-    fireEvent.click(screen.getByRole('button',{name:'Lançar evento'}));
+    fireEvent.click(screen.getByRole('button',{name:/^(Lançar evento|Confirmar entrega)$/}));
     await screen.findByRole('button',{name:'Ver evento enviado à operação'});
     expect(mocks.create).toHaveBeenCalledTimes(2);
     expect(mocks.create.mock.calls[1][0].details.receiver_name).toBe('Recebedor corrigido');
@@ -258,10 +266,10 @@ describe('driver deliveries rendered frontend',()=>{
       throw {code:'40001',message:'Parada alterada durante o envio'};
     });
     mocks.invalidate.mockImplementationOnce(async()=>{await client.invalidateQueries({queryKey:['driver_delivery_stops']});});
-    await openDelivery();await fillProof();fireEvent.click(screen.getByRole('button',{name:'Lançar evento'}));
+    await openDelivery();await fillProof();fireEvent.click(screen.getByRole('button',{name:/^(Lançar evento|Confirmar entrega)$/}));
     await waitFor(()=>expect(mocks.toast).toHaveBeenCalledWith(expect.objectContaining({description:'Parada alterada durante o envio'})));
     expect(screen.getByLabelText(/Recebedor/)).toHaveValue('Recebedor QA');
-    fireEvent.click(screen.getByRole('button',{name:'Lançar evento'}));
+    fireEvent.click(screen.getByRole('button',{name:/^(Lançar evento|Confirmar entrega)$/}));
     await screen.findByRole('button',{name:'Ver evento enviado à operação'});
     expect(mocks.create.mock.calls[1][0].expectedStatus).toBe('servicing');
     expect(mocks.create.mock.calls[1][0].receiptScan).toMatchObject({quality:{accepted:true}});
@@ -273,10 +281,10 @@ describe('driver deliveries rendered frontend',()=>{
       throw {code:'40001',message:'Parada concluída em outra sessão'};
     });
     mocks.invalidate.mockImplementationOnce(async()=>{await client.invalidateQueries({queryKey:['driver_delivery_stops']});});
-    await openDelivery();await fillProof();fireEvent.click(screen.getByRole('button',{name:'Lançar evento'}));
+    await openDelivery();await fillProof();fireEvent.click(screen.getByRole('button',{name:/^(Lançar evento|Confirmar entrega)$/}));
     expect(await screen.findByText('A parada foi encerrada ou reatribuída. Os campos preenchidos foram preservados.')).toBeInTheDocument();
     expect(screen.getByLabelText(/Recebedor/)).toHaveValue('Recebedor QA');
-    expect(screen.getByRole('button',{name:'Lançar evento'})).toBeDisabled();
+    expect(screen.getByRole('button',{name:/^(Lançar evento|Confirmar entrega)$/})).toBeDisabled();
     expect(mocks.create).toHaveBeenCalledTimes(1);
   });
   it('honors the explicit completed trip and scopes reads to driver and tenant',async()=>{
@@ -303,7 +311,7 @@ describe('driver deliveries rendered frontend',()=>{
       instructions:[],checklist:{pre:{id:null,boundaryId:null,checkedItems:[]},post:{id:null,boundaryId:null,checkedItems:[]}},
       journey:{events:[],lastStartId:null,lastEndId:null},cargo:null};
     await openDelivery();await fillProof();
-    fireEvent.click(screen.getByRole('button',{name:'Lançar evento'}));
+    fireEvent.click(screen.getByRole('button',{name:/^(Lançar evento|Confirmar entrega)$/}));
     await screen.findByRole('button',{name:'Ver evento enviado à operação'});
     expect(mocks.rpc).not.toHaveBeenCalled();
     expect(mocks.create).toHaveBeenCalledWith(expect.objectContaining({tenantId:'tenant',actorId:'driver-user',tripId:'trip',stopId:'stop',
@@ -331,7 +339,7 @@ describe('driver deliveries rendered frontend',()=>{
       journey:{events:[],lastStartId:null,lastEndId:null},cargo:null};
     await openDelivery();await fillProof();
     expect(screen.queryByText('Registre a chegada antes do resultado da entrega.')).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button',{name:'Lançar evento'}));
+    fireEvent.click(screen.getByRole('button',{name:/^(Lançar evento|Confirmar entrega)$/}));
     await waitFor(()=>expect(mocks.create).toHaveBeenCalledWith(expect.objectContaining({stopId:'stop',expectedStatus:'arrived'})));
   });
 });
@@ -343,7 +351,7 @@ describe('live delivery selection and refresh',()=>{
     await openDetail();expect(screen.getByText('Saída não registrada')).toBeInTheDocument();
     await updateStops([{...mocks.stops[0],status:'delivered',actual_departure_at:'2026-10-06T12:34:00Z',dispatch_stop_documents:[{fiscal_documents:{invoice_number:null,reference_number:'443659'}}]}]);
     expect(screen.getByText('Outro: 443659')).toBeInTheDocument();expect(screen.getByText(/06\/10\/2026/)).toBeInTheDocument();
-    expect(screen.getByRole('button',{name:'TudoEntregue'})).toBeDisabled();expect(screen.getByRole('button',{name:'Lançar evento'})).toBeDisabled();
+    expect(screen.getByRole('button',{name:'TudoEntregue'})).toBeDisabled();expect(screen.getByRole('button',{name:/^(Lançar evento|Confirmar entrega)$/})).toBeDisabled();
   });
   it('makes refresh visible and disables actions until a delayed response arrives',async()=>{
     await openDetail();let finish!:(value:unknown)=>void;
@@ -360,7 +368,7 @@ describe('live delivery selection and refresh',()=>{
     await updateStops(mocks.stops);expect(screen.queryByText('Entrega',{selector:'h2'})).not.toBeInTheDocument();
   });
   it('updates the selected catalog and blocks all actions after terminal update',async()=>{
-    await openDetail();fireEvent.click(screen.getByRole('button',{name:'Lançar evento'}));
+    await openDetail();fireEvent.click(screen.getByRole('button',{name:/^(Lançar evento|Confirmar entrega)$/}));
     await updateStops([{...mocks.stops[0],status:'cancelled'}]);
     expect(screen.getByRole('alert')).toHaveTextContent('Esta parada foi encerrada');
     expect(screen.getByRole('button',{name:'ENTREGUE'})).toBeDisabled();expect(screen.getByRole('button',{name:'OUTROS'})).toBeDisabled();
@@ -391,10 +399,10 @@ describe('live delivery selection and refresh',()=>{
     expect(screen.queryByText('Entrega',{selector:'h2'})).not.toBeInTheDocument();
   });
   it('rejects an arrival whose context changes while geolocation is pending',async()=>{
-    const view=renderPage();fireEvent.click(await screen.findByRole('button',{name:/Cliente QA/}));fireEvent.click(screen.getByRole('button',{name:'Lançar evento'}));
+    const view=renderPage();fireEvent.click(await screen.findByRole('button',{name:/Cliente QA/}));fireEvent.click(screen.getByRole('button',{name:/^(Lançar evento|Confirmar entrega)$/}));
     fireEvent.click(screen.getByRole('button',{name:'CHEGADA NO CLIENTE'}));let finish!:(value:unknown)=>void;
     mocks.location.mockImplementationOnce(()=>new Promise(resolve=>{finish=resolve;}));
-    fireEvent.click(screen.getByRole('button',{name:'Lançar evento'}));await waitFor(()=>expect(mocks.location).toHaveBeenCalledTimes(1));
+    fireEvent.click(screen.getByRole('button',{name:/^(Lançar evento|Confirmar entrega)$/}));await waitFor(()=>expect(mocks.location).toHaveBeenCalledTimes(1));
     mocks.tenant='tenant-two';view.rerender(<QueryClientProvider client={client}><DriverDeliveries/></QueryClientProvider>);
     finish({latitude:-23.55,longitude:-46.63,accuracyM:8});await act(async()=>{await Promise.resolve();});
     expect(mocks.arrival).not.toHaveBeenCalled();expect(mocks.create).not.toHaveBeenCalled();
@@ -402,7 +410,7 @@ describe('live delivery selection and refresh',()=>{
   it('ignores a late submitted response after switching actor',async()=>{
     const view=renderPage();fireEvent.click(await screen.findByRole('button',{name:/Cliente QA/}));fireEvent.click(screen.getByRole('button',{name:'TudoEntregue'}));await fillProof();
     let finish!:(value:unknown)=>void;mocks.submit.mockImplementationOnce(()=>new Promise(resolve=>{finish=resolve;}));
-    fireEvent.click(screen.getByRole('button',{name:'Lançar evento'}));await waitFor(()=>expect(mocks.submit).toHaveBeenCalledTimes(1));
+    fireEvent.click(screen.getByRole('button',{name:/^(Lançar evento|Confirmar entrega)$/}));await waitFor(()=>expect(mocks.submit).toHaveBeenCalledTimes(1));
     mocks.actor='actor-two';view.rerender(<QueryClientProvider client={client}><DriverDeliveries/></QueryClientProvider>);
     finish({event_id:'old-event',operational_event_id:'old-occurrence'});await act(async()=>{await Promise.resolve();});
     expect(screen.queryByRole('button',{name:'Ver evento enviado à operação'})).not.toBeInTheDocument();
@@ -410,7 +418,7 @@ describe('live delivery selection and refresh',()=>{
   it('returns focus to the opener through real detail, catalog and form sheets',async()=>{
     mocks.realSheets=true;const user=(await import('@testing-library/user-event')).default.setup();renderPage();
     const opener=await screen.findByRole('button',{name:/Cliente QA/});await user.click(opener);
-    await screen.findByRole('dialog',{name:'Entrega'});await user.click(screen.getByRole('button',{name:'Lançar evento'}));
+    await screen.findByRole('dialog',{name:'Entrega'});await user.click(screen.getByRole('button',{name:/^(Lançar evento|Confirmar entrega)$/}));
     await screen.findByRole('dialog',{name:'Listagem de eventos'});await user.click(screen.getByRole('button',{name:'OUTROS'}));
     const dialog=await screen.findByRole('dialog',{name:'Dados do evento'});expect(dialog).toContainElement(document.activeElement as HTMLElement);
     await user.keyboard('{Escape}');await waitFor(()=>expect(screen.queryByRole('dialog')).not.toBeInTheDocument());expect(opener).toHaveFocus();
@@ -436,7 +444,7 @@ describe('delivery selection lifecycle regressions',()=>{
     expect(await screen.findByText('Outro: 443659')).toBeInTheDocument();expect(screen.getByText(/06\/10\/2026/)).toBeInTheDocument();
   });
   it('closes a removed catalog permanently and rejects a later resurrection of the same ID',async()=>{
-    renderPage();fireEvent.click(await screen.findByRole('button',{name:/Cliente QA/}));fireEvent.click(screen.getByRole('button',{name:'Lançar evento'}));
+    renderPage();fireEvent.click(await screen.findByRole('button',{name:/Cliente QA/}));fireEvent.click(screen.getByRole('button',{name:/^(Lançar evento|Confirmar entrega)$/}));
     await act(async()=>{client.setQueryData(key,[]);await new Promise(resolve=>setTimeout(resolve,10));});
     expect(screen.queryByText('Listagem de eventos')).not.toBeInTheDocument();
     await act(async()=>{client.setQueryData(key,mocks.stops);await new Promise(resolve=>setTimeout(resolve,10));});
@@ -450,12 +458,12 @@ describe('delivery selection lifecycle regressions',()=>{
     renderPage();fireEvent.click(await screen.findByRole('button',{name:/Cliente QA/}));await waitFor(()=>expect(mocks.snapshotPut).toHaveBeenCalled());
     mocks.readError=true;await act(async()=>{await client.invalidateQueries({queryKey:['driver_delivery_stops']});});
     await waitFor(()=>expect(screen.getByRole('button',{name:'TudoEntregue'})).toBeDisabled());
-    expect(screen.getByRole('button',{name:'Lançar evento'})).toBeDisabled();expect(mocks.submit).not.toHaveBeenCalled();
+    expect(screen.getByRole('button',{name:/^(Lançar evento|Confirmar entrega)$/})).toBeDisabled();expect(mocks.submit).not.toHaveBeenCalled();
   });
   it('does not submit arrival when another session terminates the stop during GPS acquisition',async()=>{
-    renderPage();fireEvent.click(await screen.findByRole('button',{name:/Cliente QA/}));fireEvent.click(screen.getByRole('button',{name:'Lançar evento'}));fireEvent.click(screen.getByRole('button',{name:'CHEGADA NO CLIENTE'}));
+    renderPage();fireEvent.click(await screen.findByRole('button',{name:/Cliente QA/}));fireEvent.click(screen.getByRole('button',{name:/^(Lançar evento|Confirmar entrega)$/}));fireEvent.click(screen.getByRole('button',{name:'CHEGADA NO CLIENTE'}));
     let finish!:(value:unknown)=>void;mocks.location.mockImplementationOnce(()=>new Promise(resolve=>{finish=resolve;}));
-    fireEvent.click(screen.getByRole('button',{name:'Lançar evento'}));await waitFor(()=>expect(mocks.location).toHaveBeenCalled());
+    fireEvent.click(screen.getByRole('button',{name:/^(Lançar evento|Confirmar entrega)$/}));await waitFor(()=>expect(mocks.location).toHaveBeenCalled());
     await act(async()=>{client.setQueryData(key,[{...mocks.stops[0],status:'delivered'}]);await new Promise(resolve=>setTimeout(resolve,10));});
     finish({latitude:-23.55,longitude:-46.63,accuracyM:8});
     await waitFor(()=>expect(mocks.toast).toHaveBeenCalledWith(expect.objectContaining({title:'Envio não confirmado'})));
@@ -474,7 +482,7 @@ describe('context generation and snapshot boundaries',()=>{
   it('ignores an old success even after returning to the same actor and opening a fresh form',async()=>{
     const view=renderPage();fireEvent.click(await screen.findByRole('button',{name:/Cliente QA/}));fireEvent.click(screen.getByRole('button',{name:'TudoEntregue'}));await fillProof();
     let finish!:(value:unknown)=>void;mocks.submit.mockImplementationOnce(()=>new Promise(resolve=>{finish=resolve;}));
-    fireEvent.click(screen.getByRole('button',{name:'Lançar evento'}));await waitFor(()=>expect(mocks.submit).toHaveBeenCalled());
+    fireEvent.click(screen.getByRole('button',{name:/^(Lançar evento|Confirmar entrega)$/}));await waitFor(()=>expect(mocks.submit).toHaveBeenCalled());
     mocks.actor='actor-two';view.rerender(<QueryClientProvider client={client}><DriverDeliveries/></QueryClientProvider>);
     await waitFor(()=>expect(screen.queryByLabelText(/Recebedor/)).not.toBeInTheDocument());
     mocks.actor='driver-user';view.rerender(<QueryClientProvider client={client}><DriverDeliveries/></QueryClientProvider>);

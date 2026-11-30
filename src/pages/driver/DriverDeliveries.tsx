@@ -16,7 +16,7 @@ import { readDriverDeliveryItems, type DriverDeliveryItem } from '@/lib/driver/d
 import { createDeliverySubmission, deliveryOutcome, deliveryErrorMessage, invalidateDeliveryQueries, replayPendingDeliverySubmissions } from '@/lib/driver/driverDeliverySubmission';
 import { getCurrentDriverLocation } from '@/lib/driverLocation';
 import { DRIVER_TRIP_SELECT, normalizeDriverTrip, isDriverTripStarted } from '@/lib/driverTrip';
-import { isReceiptScanAcceptable } from '@/lib/driver/receiptScan';
+import { confirmReceiptScanQuality } from '@/lib/driver/receiptScan';
 import { baselineReceiptScanQualityPolicy, resolveReceiptScanQualityPolicy } from '@/lib/driver/receiptQualityPolicy';
 import { useDriverDeliveryEventDraft } from '@/hooks/useDriverDeliveryEventDraft';
 import { DriverDeliveryEventCatalogSheet } from '@/components/driver/deliveries/DriverDeliveryEventCatalogSheet';
@@ -263,7 +263,7 @@ export default function DriverDeliveries() {
         const deliveryLocation=def.requiresReceipt ? await getCurrentDriverLocation() : null;
         const stopAtSubmission = assertCurrent();
         submissionRef.current = createDeliverySubmission({tenantId:currentTenant.id,actorId:user!.id,tripId:trip.id,stopId:eventForm.stop.id,
-          expectedStatus:stopAtSubmission!.status,eventKey:def.key,photos:draft.photos,receiptScan:draft.receiptScan,signatureDataUrl:draft.signatureDataUrl,details:{
+          expectedStatus:stopAtSubmission!.status,eventKey:def.key,photos:draft.photos,receiptScan:draft.receiptScan?confirmReceiptScanQuality(draft.receiptScan):null,signatureDataUrl:draft.signatureDataUrl,details:{
             event_subtype:def.key,event_label:def.label,notes:reason,return_reason:draft.returnReason.trim() || null,
             receiver_name:draft.receiverName.trim() || null,receiver_document:draft.receiverDoc.trim() || null,
             latitude:deliveryLocation?.latitude ?? null,longitude:deliveryLocation?.longitude ?? null,
@@ -371,7 +371,7 @@ export default function DriverDeliveries() {
     && (!mappedOutcome || !!currentFormStop.actual_arrival_at)
     && (!def.requiresReceiver || draft.receiverName.trim().length>=2)
     && (!def.requiresReceipt || (!isOnline || (!receiptQualityPolicyQuery.isPending && !receiptQualityPolicyQuery.error)))
-    && (!def.requiresReceipt || isReceiptScanAcceptable(draft.receiptScan))
+    && (!def.requiresReceipt || !!draft.receiptScan?.quality.accepted)
     && (!def.requiresPhoto || draft.photos.length>0) && (!def.requiresSignature || !!draft.signatureDataUrl)
     && (def.key==='entregue' || def.key==='chegada_no_cliente' || reason.length>=3)
     && (!requiresFiscalSnapshot || (hasDeliveryItemSnapshot && !deliveryItemsLoading && !deliveryItemsError

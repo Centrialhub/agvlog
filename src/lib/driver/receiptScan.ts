@@ -311,23 +311,24 @@ export async function sha256File(file:Blob){if(!globalThis.crypto?.subtle)throw 
   const digest=await globalThis.crypto.subtle.digest('SHA-256',await file.arrayBuffer());return [...new Uint8Array(digest)].map(byte=>byte.toString(16).padStart(2,'0')).join('');}
 
 export async function processReceiptScan(file:File,options:ReceiptCrop|{corners?:ReceiptCorners;rotation?:ReceiptRotation;
-  qualityPolicy?:ReceiptScanQualityPolicy}={}):Promise<ReceiptScanResult>{
+  qualityPolicy?:ReceiptScanQualityPolicy;preserveFullFrame?:boolean}={}):Promise<ReceiptScanResult>{
   const started=performance.now(),image=await decodeImage(file),sourceWidth=image.width,sourceHeight=image.height,detectionScale=Math.min(1,1000/Math.max(sourceWidth,sourceHeight)),
     detection=document.createElement('canvas');detection.width=Math.max(1,Math.round(sourceWidth*detectionScale));detection.height=Math.max(1,Math.round(sourceHeight*detectionScale));
   const detectionContext=detection.getContext('2d',{willReadFrequently:true});if(!detectionContext)throw new Error('Este navegador não permite processar a foto do canhoto.');
   detectionContext.drawImage(image,0,0,detection.width,detection.height);const detectionPixels=detectionContext.getImageData(0,0,detection.width,detection.height),legacy='left' in options,
-    requested=legacy?cropToReceiptCorners(options):options.corners,documentDetection=requested?null:detectReceiptDocument(detectionPixels.data,detection.width,detection.height),
+    preserveFullFrame=!legacy&&!!options.preserveFullFrame&&!options.corners,requested=legacy?cropToReceiptCorners(options):options.corners,documentDetection=requested?null:detectReceiptDocument(detectionPixels.data,detection.width,detection.height),
     // An uncertain detector must never discard part of the original photo.
-    corners=normalizeReceiptCorners(requested??(documentDetection?.corners?paddedReceiptCorners(documentDetection.corners):
+    corners=normalizeReceiptCorners(requested??(!preserveFullFrame&&documentDetection?.corners?paddedReceiptCorners(documentDetection.corners):
       {topLeft:{x:0,y:0},topRight:{x:1,y:0},bottomRight:{x:1,y:1},bottomLeft:{x:0,y:1}})),
-    full=document.createElement('canvas');full.width=sourceWidth;full.height=sourceHeight;const fullContext=full.getContext('2d',{willReadFrequently:true});
-  if(!fullContext)throw new Error('Este navegador não permite recortar a foto do canhoto.');fullContext.drawImage(image,0,0,sourceWidth,sourceHeight);
-  if('close' in image&&typeof image.close==='function')image.close();const rotation=legacy?0:(options.rotation??0),output=rotateCanvas(perspectiveScan(fullContext.getImageData(0,0,sourceWidth,sourceHeight),corners),rotation),
+    full=document.createElement('canvas'),workingScale=preserveFullFrame?Math.min(1,MAX_RECEIPT_OUTPUT_SIDE/Math.max(sourceWidth,sourceHeight)):1;
+  full.width=Math.max(1,Math.round(sourceWidth*workingScale));full.height=Math.max(1,Math.round(sourceHeight*workingScale));const fullContext=full.getContext('2d',{willReadFrequently:true});
+  if(!fullContext)throw new Error('Este navegador não permite recortar a foto do canhoto.');fullContext.drawImage(image,0,0,full.width,full.height);
+  if('close' in image&&typeof image.close==='function')image.close();const rotation=legacy?0:(options.rotation??0),output=rotateCanvas(preserveFullFrame||(!requested&&!documentDetection?.present)?full:perspectiveScan(fullContext.getImageData(0,0,full.width,full.height),corners),rotation),
     outputContext=output.getContext('2d',{willReadFrequently:true});if(!outputContext)throw new Error('Este navegador não permite validar o scan do canhoto.');
   const qualityPolicy=legacy?undefined:options.qualityPolicy,
     evaluatedQuality=evaluateReceiptQuality(outputContext.getImageData(0,0,output.width,output.height).data,sourceWidth,sourceHeight,output.width,output.height,
-      {corners:requested||documentDetection?.present?corners:undefined,processingMs:performance.now()-started,thresholds:qualityPolicy?.thresholds}),
-    quality=!requested&&documentDetection&&!documentDetection.present?{...evaluatedQuality,accepted:false,requiresConfirmation:false,
+      {corners:preserveFullFrame?(documentDetection?.corners??undefined):(requested||documentDetection?.present?corners:undefined),processingMs:performance.now()-started,thresholds:qualityPolicy?.thresholds}),
+    quality=!preserveFullFrame&&!requested&&documentDetection&&!documentDetection.present?{...evaluatedQuality,accepted:false,requiresConfirmation:false,
       warnings:['Não foi possível confirmar as quatro bordas do papel. Ajuste os cantos manualmente.',...evaluatedQuality.warnings],
       rejectionReasons:['Não foi possível confirmar as quatro bordas do papel. Ajuste os cantos manualmente.',...evaluatedQuality.rejectionReasons]}:evaluatedQuality,
     processed=new File([await canvasBlob(output)],'canhoto-digitalizado.jpg',{type:'image/jpeg',lastModified:Date.now()}),thumbnail=await createThumbnail(output),
