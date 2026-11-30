@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
@@ -12,11 +12,14 @@ import { IntegraLabsCredit } from '@/components/branding/IntegraLabsCredit';
 import { authErrorMessage } from '@/lib/auth/authErrorMessage';
 import { driverLoginEmail, driverUsernameFromEmail } from '@/lib/auth/driverCredentials';
 
+const PortalCnpjLoginForm = lazy(() => import('@/components/auth/PortalCnpjLoginForm').then(module => ({ default: module.PortalCnpjLoginForm })));
+
 export default function Auth() {
   const [loading, setLoading] = useState(false);
   const { backendUnavailable } = useAuth();
   const [params, setParams] = useSearchParams();
   const driverAccess = params.get('access') === 'driver';
+  const clientAccess = params.get('access') === 'client';
 
   return (
     <div className="flex min-h-dvh items-center justify-center bg-background px-4 py-8">
@@ -54,15 +57,16 @@ export default function Auth() {
           <CardHeader className="pb-4">
             <CardTitle>Entrar</CardTitle>
             <CardDescription>
-              {driverAccess ? 'Use o usuário e a senha informados pela sua empresa.' : 'O acesso é criado por convite do administrador da sua empresa.'}
+              {clientAccess ? 'Consulte suas entregas e documentos com o CNPJ da sua empresa.' : driverAccess ? 'Use o usuário e a senha informados pela sua empresa.' : 'O acesso é criado por convite do administrador da sua empresa.'}
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <div className="mb-4 flex gap-2">
+            <div className="mb-4 flex flex-wrap gap-2">
               <Button type="button" variant={driverAccess ? 'default' : 'outline'} disabled={loading} aria-pressed={driverAccess} onClick={() => setParams({ access: 'driver' }, { replace: true })}>Motorista</Button>
-              <Button type="button" variant={driverAccess ? 'outline' : 'default'} disabled={loading} aria-pressed={!driverAccess} onClick={() => setParams({}, { replace: true })}>Painel e clientes</Button>
+              <Button type="button" variant={!driverAccess && !clientAccess ? 'default' : 'outline'} disabled={loading} aria-pressed={!driverAccess && !clientAccess} onClick={() => setParams({}, { replace: true })}>Painel e clientes</Button>
+              <Button type="button" variant={clientAccess ? 'default' : 'outline'} disabled={loading} aria-pressed={clientAccess} onClick={() => setParams({ access: 'client' }, { replace: true })}>Cliente</Button>
             </div>
-            <LoginForm key={driverAccess ? 'driver' : 'email'} driverAccess={driverAccess} loading={loading} setLoading={setLoading} />
+            {clientAccess ? <Suspense fallback={<p>Carregando...</p>}><PortalCnpjLoginForm loading={loading} setLoading={setLoading} /></Suspense> : <LoginForm key={driverAccess ? 'driver' : 'email'} driverAccess={driverAccess} loading={loading} setLoading={setLoading} />}
           </CardContent>
         </Card>
         <IntegraLabsCredit className="mt-6" />

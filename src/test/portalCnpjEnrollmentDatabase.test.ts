@@ -1,0 +1,88 @@
+// @vitest-environment node
+import { readFileSync } from 'node:fs';
+import { afterAll, afterEach, beforeAll, beforeEach, expect, it } from 'vitest';
+import type { PGlite } from '@electric-sql/pglite';
+import { setupDriverGraph, id, nonce, nextNonce } from './helpers/driverAccessDatabaseFixture';
+let db: PGlite;
+const cnpj = '12345678000195', email = cnpj + '@cliente.agvlog.invalid';
+const sql = readFileSync('supabase/migrations/20261130193154_portal_cnpj_first_access.sql','utf8');
+beforeAll(async () => {
+  db = await setupDriverGraph();
+  await db.exec(`alter table clients add column tax_id text;
+    alter table auth.users add column encrypted_password text default '';
+    grant usage on schema private to authenticated;
+    update clients set tax_id='12.345.678/0001-95' where id='${id.client}';`);
+  await db.exec(sql);
+}, 30000);
+afterAll(async () => { await db?.close(); });
+beforeEach(async () => { await db.exec('begin'); });
+afterEach(async () => { await db.exec('rollback'); });
+async function call<T = unknown>(role: string, query: string, args: unknown[] = []) {
+  await db.exec('savepoint action');
+  try { await db.exec(`set local role ${role}`); const result = await db.query<T>(query,args); await db.exec('reset role;release savepoint action'); return result.rows; }
+  catch (cause) { await db.exec('rollback to savepoint action;reset role'); throw cause; }
+}
+async function enable(actor = id.admin, tenant = id.tenant) {
+  await db.query("select set_config('request.jwt.claim.sub',$1,true)",[actor]);
+  return call<{r:{status:string}}>('authenticated','select manage_portal_cnpj_enrollment_v1($1,$2,true) r',[tenant,id.client]);
+}
+const claim = (initial='1234', reservation=nonce) => call<{r:{ok:boolean;email?:string}}>('service_role','select claim_portal_cnpj_enrollment_v1($1,$2,$3) r',[cnpj,initial,reservation]);
+const insert = (reservation=nonce, password='synthetic-hash') => call('supabase_auth_admin',`insert into auth.users(id,email,encrypted_password,raw_user_meta_data)
+ values($1,$2,$3,jsonb_build_object('agvlog_invite_nonce',$4::text)) returning id`,[id.newUser,email,password,reservation]);
+it('creates no Auth identity or data access before a new password is set',async()=>{
+  expect((await enable())[0].r.status).toBe('pending');
+  expect((await claim())[0].r).toMatchObject({ok:true,email});
+  expect((await db.query('select id from auth.users where email=$1',[email])).rows).toEqual([]);
+  expect((await db.query('select id from client_portal_access where user_id=$1',[id.newUser])).rows).toEqual([]);
+  await expect(insert(nonce,'')).rejects.toThrow('portal_enrollment_required');
+});
+it('creates read-only client access and consumes the initial credential atomically',async()=>{
+  await enable();await claim();await insert();
+  const row=(await db.query('select user_id,access_type,can_view_financial,can_request_pickup,can_open_occurrences,can_download_documents from client_portal_access where user_id=$1',[id.newUser])).rows[0];
+  expect(row).toEqual({user_id:id.newUser,access_type:'viewer',can_view_financial:false,can_request_pickup:false,can_open_occurrences:false,can_download_documents:true});
+  expect((await db.query('select claim_nonce,user_id from private.portal_cnpj_enrollments')).rows).toEqual([{claim_nonce:null,user_id:id.newUser}]);
+  expect((await claim())[0].r.ok).toBe(false);
+  expect((await enable())[0].r.status).toBe('activated');
+  expect((await db.query('select id from tenant_memberships where user_id=$1',[id.newUser])).rows).toEqual([]);
+});
+it('denies unknown clients and incorrect initial credentials, with persistent five-attempt throttling',async()=>{
+  expect((await claim())[0].r.ok).toBe(false);await enable();
+  for(let attempt=0;attempt<5;attempt++) expect((await claim('9999'))[0].r.ok).toBe(false);
+  expect((await claim())[0].r.ok).toBe(false);
+  expect((await db.query('select attempts from private.portal_cnpj_enrollments')).rows).toEqual([{attempts:5}]);
+  await db.exec("update private.portal_cnpj_enrollments set attempt_window=clock_timestamp()-interval '16 minutes'");
+  expect((await claim())[0].r.ok).toBe(true);
+});
+it('rejects overlapping and stale claims and preserves the winning nonce during cleanup',async()=>{
+  await enable();await claim();expect((await claim('1234',nextNonce))[0].r.ok).toBe(false);
+  await db.exec("update private.portal_cnpj_enrollments set claim_until=clock_timestamp()-interval '1 second'");
+  expect((await claim('1234',nextNonce))[0].r.ok).toBe(true);
+  await call('service_role','select release_portal_cnpj_enrollment_v1($1,$2)',[cnpj,nonce]);
+  await expect(insert()).rejects.toThrow('portal_enrollment_required');await insert(nextNonce);
+});
+it('rolls Auth and enrollment back if the existing access trigger cannot attach the client',async()=>{
+  await enable();await claim();await db.exec('alter table auth.users disable trigger attach_invited_user_access_after_auth_user_created');
+  await expect(insert()).rejects.toThrow('portal_enrollment_access_missing');
+  expect((await db.query('select id from auth.users where id=$1',[id.newUser])).rows).toEqual([]);
+  expect((await db.query('select user_id from private.portal_cnpj_enrollments')).rows).toEqual([{user_id:null}]);
+});
+it('denies operators, another tenant admin and missing identities',async()=>{
+  await expect(enable(id.operator)).rejects.toThrow('portal_admin_required');
+  await expect(enable(id.otherAdmin)).rejects.toThrow('portal_admin_required');
+  await db.exec("select set_config('request.jwt.claim.sub','',true)");
+  await expect(call('authenticated','select manage_portal_cnpj_enrollment_v1($1,$2,true)',[id.tenant,id.client])).rejects.toThrow('portal_admin_required');
+});
+it.each(['anon','authenticated'])('keeps bootstrap and private enrollment inaccessible to %s',async role=>{
+  await expect(call(role,'select claim_portal_cnpj_enrollment_v1($1,$2,$3)',[cnpj,'1234',nonce])).rejects.toThrow('permission denied');
+  await expect(call(role,'select * from private.portal_cnpj_enrollments')).rejects.toThrow('permission denied');
+});
+it('rechecks client activity, CNPJ and the authorizing admin before activating',async()=>{
+  await enable();await db.exec("update clients set active=false");expect((await claim())[0].r.ok).toBe(false);
+  await db.exec("update clients set active=true,tax_id='12345678000196'");expect((await claim())[0].r.ok).toBe(false);
+  await db.exec("update clients set tax_id='12345678000195';update tenant_memberships set active=false");expect((await claim())[0].r.ok).toBe(false);
+});
+it('does not let another client record take an already enabled CNPJ',async()=>{
+  await enable();const other='41000000-0000-4000-8000-000000000002';
+  await db.query('insert into clients(id,tenant_id,active,tax_id) values($1,$2,true,$3)',[other,id.tenant,cnpj]);
+  await expect(call('authenticated','select manage_portal_cnpj_enrollment_v1($1,$2,true)',[id.tenant,other])).rejects.toThrow('outro cadastro');
+});

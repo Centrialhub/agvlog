@@ -24,6 +24,7 @@ import { useClients } from '@/hooks/useClients';
 import { isPortalInviteEmail, PORTAL_PERMISSION_FIELDS, type CreatePortalInviteResponse, type PortalPermissionKey } from '@/lib/portal/portalAccessInvite';
 import { fetchAllPostgrestPages } from '@/lib/supabase/fetchAllPages';
 import { edgeFunctionErrorMessage } from '@/lib/supabase/edgeFunctionError';
+import { PortalCnpjAccess } from '@/components/team/PortalCnpjAccess';
 import { DriverAccessControls } from '@/components/drivers/DriverAccessControls';
 import { driverUsernameFromEmail } from '@/lib/auth/driverCredentials';
 import { Link } from 'react-router-dom';
@@ -483,6 +484,7 @@ function PortalAccessTab({ tenantId }: { tenantId?: string }) {
           <Link2 className="h-4 w-4 mr-1" /> Novo acesso
         </Button>
       </div>
+      {tenantId && <PortalCnpjAccess key={tenantId} tenantId={tenantId} clients={clientCatalog.filter(client => client.active)} />}
       {clientsQuery.isError ? <div role="alert" className="flex items-center justify-between rounded-md border border-destructive/40 p-3 text-sm text-destructive">Não foi possível carregar os clientes disponíveis.<Button variant="outline" size="sm" onClick={() => void clientsQuery.refetch()}>Tentar novamente</Button></div> : null}
       <Card>
         <Table>

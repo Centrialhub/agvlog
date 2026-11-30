@@ -164,7 +164,7 @@ export function ClientRoute({ children }: PropsWithChildren) {
   const { user, loading } = useAuth();
 
   if (loading) return <FullPageLoader />;
-  if (!user) return <Navigate to="/auth" replace />;
+  if (!user) return <Navigate to="/auth?access=client" replace />;
 
   return (
     <TenantProvider>

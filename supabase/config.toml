@@ -196,3 +196,6 @@ verify_jwt = true
 
 [functions.driver-fiscal-file]
 verify_jwt = true
+
+[functions.portal-cnpj-activate]
+verify_jwt = false
