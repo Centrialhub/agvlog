@@ -180,7 +180,7 @@ describe("production configuration contract", () => {
       "cte-status-poll", "driver-fiscal-file", "emit-nfse", "fiscal-certificate-manage", "frontend-error-report", "get-client-pod-signed-url",
       "finance-fiscal-evidence-preview", "finance-image-runtime-benchmark", "finance-payable-xml",
       "hub-fiscal-credential-save", "hub-fiscal-proxy", "hub-fiscal-webhook-in",
-      "list-tenant-members", "manage-driver-access", "nfse-status-poll", "portal-download-file", "search-users-by-email", "secure-upload",
+      "list-tenant-members", "manage-driver-access", "nfse-status-poll", "portal-cnpj-activate", "portal-download-file", "search-users-by-email", "secure-upload",
       "delivery-receipt-email-webhook", "finance-statement-verify", "geocode-address", "process-delivery-receipt-ocr", "process-delivery-receipt-portals", "send-delivery-receipts",
       "process-address-resolution-queue",
       "ssx-diagnostic", "ssx-insert-person", "ssx-insert-person-client", "ssx-login",
@@ -252,6 +252,8 @@ describe("production configuration contract", () => {
       "delivery-receipt-email-webhook",
       "hub-fiscal-webhook-in",
       "nfse-status-poll",
+      // Admin-enabled, one-use enrollment; never issues a bootstrap Auth session.
+      "portal-cnpj-activate",
       "process-delivery-receipt-ocr",
       "process-delivery-receipt-portals",
       "process-address-resolution-queue",
