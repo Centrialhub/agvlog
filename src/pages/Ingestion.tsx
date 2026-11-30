@@ -1,3 +1,4 @@
+import { invoiceProductSource } from '@/lib/ingestion/invoiceProducts';
 import { useState, useCallback, useMemo, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { parseNFeXml, parseCsvOrders, parseExcelOrders, ParsedOrderRow, ParsedNFe } from '@/lib/documentParsers';
@@ -961,6 +962,7 @@ export default function Ingestion() {
                   const src = doc.source;
                   const sourceMeta = {
                     ingestion_source: src.sourceKind || 'xml',
+                    invoice_products: invoiceProductSource(src.items,src.sourceKind),
                     // Preserve source evidence even when normalization requires review.
                     recipient_fiscal: {
                       cnpj: src.recipientCnpj || null,
@@ -1136,6 +1138,7 @@ export default function Ingestion() {
             const src = doc.source;
             const sourceMeta = {
                     ingestion_source: src.sourceKind || 'xml',
+                    invoice_products: invoiceProductSource(src.items,src.sourceKind),
                     // Preserve source evidence even when normalization requires review.
                     recipient_fiscal: {
                       cnpj: src.recipientCnpj || null,
@@ -1302,6 +1305,7 @@ export default function Ingestion() {
                   const src = doc.source;
                   const sourceMeta = {
                     ingestion_source: src.sourceKind || 'xml',
+                    invoice_products: invoiceProductSource(src.items,src.sourceKind),
                     // Preserve source evidence even when normalization requires review.
                     recipient_fiscal: {
                       cnpj: src.recipientCnpj || null,

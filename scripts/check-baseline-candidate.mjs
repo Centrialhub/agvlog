@@ -17,6 +17,7 @@ import { verifyDrawnSignatureRelease } from './drawn-signature-release-manifest.
 import { verifyLoadNoteCheckRelease } from './load-note-check-release-manifest.mjs';
 import { verifyOperationalLoadArchiveRelease } from './operational-load-archive-release-manifest.mjs';
 
+import { verifyInvoiceProductsRelease } from './invoice-products-release-manifest.mjs';
 import { verifyDriverArrivalUnmappedRelease } from './driver-arrival-unmapped-release-manifest.mjs';
 
 const REPOSITORY_ROOT = fileURLToPath(new URL("..", import.meta.url));
@@ -116,9 +117,10 @@ export async function inspectBaselineCandidate(root = REPOSITORY_ROOT) {
   const loadNoteCheckAddition = await verifyLoadNoteCheckRelease({ root, forwardFiles, entries: directoryEntries });
   const archiveAddition = await verifyOperationalLoadArchiveRelease({ root, forwardFiles, entries: directoryEntries });
   const arrivalAddition = await verifyDriverArrivalUnmappedRelease({ root, forwardFiles, entries: directoryEntries });
+  const invoiceProductsAddition = await verifyInvoiceProductsRelease({ root, forwardFiles, entries: directoryEntries });
   const supplementFiles = new Set(supplements?.forwards.map(({ filename }) => filename) ?? []);
   const followups = await verifyBaselineFollowups({ root, candidate,
-    forwardFiles: forwardFiles.filter((filename) => !supplementFiles.has(filename) && filename !== releaseAddition?.filename && filename !== subcontractingAddition?.filename && filename !== payerAddition?.filename && filename !== receiptOcrAddition?.filename && filename !== operationsReadAddition?.filename && filename !== openaiReceiptAddition?.filename && filename !== loadFieldsAddition?.filename && filename !== driverReadinessAddition?.filename && filename !== quickCargoAddition?.filename && filename !== drawnSignatureAddition?.filename && filename !== loadNoteCheckAddition?.filename && filename !== archiveAddition?.filename && filename !== arrivalAddition?.filename), entries: directoryEntries });
+    forwardFiles: forwardFiles.filter((filename) => !supplementFiles.has(filename) && filename !== releaseAddition?.filename && filename !== subcontractingAddition?.filename && filename !== payerAddition?.filename && filename !== receiptOcrAddition?.filename && filename !== operationsReadAddition?.filename && filename !== openaiReceiptAddition?.filename && filename !== loadFieldsAddition?.filename && filename !== driverReadinessAddition?.filename && filename !== quickCargoAddition?.filename && filename !== drawnSignatureAddition?.filename && filename !== loadNoteCheckAddition?.filename && filename !== archiveAddition?.filename && filename !== arrivalAddition?.filename && filename !== invoiceProductsAddition?.filename), entries: directoryEntries });
   return { candidate, followups, supplements, releaseAddition, subcontractingAddition, payerAddition, receiptOcrAddition, operationsReadAddition, openaiReceiptAddition,loadFieldsAddition,driverReadinessAddition,quickCargoAddition,drawnSignatureAddition };
 }
 

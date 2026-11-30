@@ -1,0 +1,7 @@
+{
+  "formatVersion": 1,
+  "purpose": "agvlog-invoice-products-only",
+  "filename": "20261130113909_invoice_product_items.sql",
+  "sha256": "c43498320c94d000cfbb657ec2a1edd9f56df03c7c19d6bccbd95448743cdf7a",
+  "preservedDriverArrivalUnmappedManifestSha256": "36877c58ce6965e527983c2f714b2fb530d545bcfe73c70ee71ad55f2df0ee45"
+}

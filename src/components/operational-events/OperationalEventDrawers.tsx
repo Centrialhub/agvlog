@@ -1,4 +1,5 @@
 import type React from 'react';
+import {ReturnedProductRows} from '@/components/driver/ReturnedProductRows';
 import { Building2, CheckCircle, Copy, MapPinned, Package, Truck, User } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -90,6 +91,7 @@ export function EventDetailDrawer({ event, timeZone, onClose, onResolve, isResol
                 <InfoRow icon={<Truck className="h-3.5 w-3.5" />} label="Impacto" value={event.financial_impact ? `R$ ${Number(event.financial_impact).toLocaleString('pt-BR')}` : '—'} />
               </div>
               <SupplierTextBlock event={event} />
+              <ReturnedProductRows details={event.report_details}/>
               {event.description && (
                 <div className="text-sm bg-background rounded-md border p-3">
                   <div className="text-[10px] uppercase tracking-wide text-muted-foreground mb-1">Descrição</div>

@@ -1,4 +1,5 @@
 import { useNavigate, useParams } from 'react-router-dom';
+import {ReturnedProductRows} from '@/components/driver/ReturnedProductRows';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { Card, CardContent } from '@/components/ui/card';
@@ -177,6 +178,7 @@ export default function DriverEventDetail() {
       )}
 
       {/* Observation */}
+      <ReturnedProductRows details={realRow?.report_details}/>
       {event.observation && (
         <Card>
           <CardContent className="p-4 space-y-2">

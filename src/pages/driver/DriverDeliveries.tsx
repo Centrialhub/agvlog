@@ -272,6 +272,7 @@ export default function DriverDeliveries() {
               fiscal_document_links:fiscalDocumentLinks,
               fiscal_snapshot:fiscalSnapshotAsJson(fiscalSnapshot),
             }:{}),
+            returned_product_rows:stopProducts.filter(item=>(positiveItems[item.id]??0)>0).map(item=>({item_id:item.id,document_id:item.fiscalDocumentId,invoice_number:item.invoiceNumber??null,description:item.name,code:item.sku,unit:item.unit,quantity_original:item.qty,quantity_returned:positiveItems[item.id]})),
             returned_items:positiveItems,discount_amount:draft.discountAmount || null,discount_kind:draft.discountKind,
             discount_reason:draft.discountReason.trim() || null,boleto_due_date:draft.boletoDueDate || null,boleto_note:draft.boletoNote.trim() || null,
           }});
@@ -377,7 +378,7 @@ export default function DriverDeliveries() {
     && (!requiresFiscalSnapshot || (hasDeliveryItemSnapshot && !deliveryItemsLoading && !deliveryItemsError
       && hasFiscalSnapshot && !fiscalSnapshotLoading && !fiscalSnapshotError))
     && (!def.showsItems || (!deliveryItemsLoading && !deliveryItemsError && quantitiesValid))
-    && (mappedOutcome!=='partial_delivery' || (totalReturnedQty>0 && totalReturnedQty<totalProductQty))
+    && (mappedOutcome!=='partial_delivery' || (!stopProducts.some(item=>item.requiresDetail)&&totalReturnedQty>0 && totalReturnedQty<totalProductQty))
     && (!['returned','refused'].includes(mappedOutcome ?? '') || (totalProductQty>0 && totalReturnedQty===totalProductQty))
     && (!def.showsDiscount || (Number(draft.discountAmount)>0 && draft.discountReason.trim().length>=3));
 

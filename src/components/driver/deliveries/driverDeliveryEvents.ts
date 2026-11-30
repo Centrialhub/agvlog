@@ -66,6 +66,8 @@ export type DriverStop = Pick<Tables<'dispatch_stops'>,
 };
 
 export type StopProduct = {
+  requiresDetail?: boolean;
+  invoiceNumber?: string;
   id: string;
   fiscalDocumentId?: string;
   attemptId?: string | null;
