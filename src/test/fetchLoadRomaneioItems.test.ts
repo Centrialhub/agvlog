@@ -1,0 +1,16 @@
+import {beforeEach,expect,it,vi} from 'vitest';
+import {fetchLoadRomaneioItems} from '@/lib/loads/fetchLoadRomaneioItems';
+const mock=vi.hoisted(()=>({fail:false,rows:[] as Array<{id:string;tenant_id:string;load_id:string}>,filters:[] as Array<{tenant:string;loads:readonly string[]}>}));
+vi.mock('@/integrations/supabase/client',()=>({supabase:{from:()=>{
+ const filters={tenant:'',loads:[] as readonly string[]};return {
+ select(){return this;},eq(_field:string,value:string){filters.tenant=value;return this;},in(_field:string,value:readonly string[]){filters.loads=value;return this;},order(){return this;},
+ range(from:number,to:number){mock.filters.push(filters);return Promise.resolve(mock.fail&&from>0?{data:null,error:new Error('Falha na segunda página')}:{data:mock.rows.filter(row=>row.tenant_id===filters.tenant&&filters.loads.includes(row.load_id)).slice(from,to+1),error:null});}
+ };}}}));
+beforeEach(()=>{mock.fail=false;mock.filters=[];mock.rows=Array.from({length:1201},(_,index)=>({id:'product-'+index,tenant_id:'tenant',load_id:'load'}));mock.rows.push({id:'foreign',tenant_id:'other',load_id:'load'});});
+it('reads every product page before printing and keeps tenant/load filters on each page',async()=>{
+ const rows=await fetchLoadRomaneioItems('tenant',['load']);expect(rows).toHaveLength(1201);expect(new Set(rows.map(row=>row.id)).size).toBe(1201);
+ expect(rows.some(row=>row.id==='foreign')).toBe(false);expect(mock.filters).toHaveLength(3);expect(mock.filters.every(filter=>filter.tenant==='tenant'&&filter.loads.length===1&&filter.loads[0]==='load')).toBe(true);
+});
+it('fails instead of producing a partial complete-looking report when a product page fails',async()=>{
+ mock.fail=true;await expect(fetchLoadRomaneioItems('tenant',['load'])).rejects.toThrow('Falha na segunda página');
+});

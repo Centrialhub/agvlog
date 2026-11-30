@@ -74,3 +74,14 @@ it('preserves the operator and tenant boundary for product expansion',async()=>{
   await expect(attach()).rejects.toThrow();
   expect((await db.query('select id from load_items where fiscal_document_id=$1',[i.doc3])).rows).toEqual([]);
 });
+it('prints an invoice once after actual SQL expands its products, without changing allocations',async()=>{
+ await db.query('update fiscal_documents set value=180 where id=$1',[i.doc3]);await attach();
+ const source=await db.query<import('@/lib/loads/loadRomaneioDocuments').RomaneioLoadItem>(`select li.id,li.load_id,li.fiscal_document_id,li.weight_kg,li.pallet_count,
+ jsonb_build_object('invoice_number',f.invoice_number,'remitter','Fornecedor QA','recipient','Cliente QA','recipient_city','Cidade QA','recipient_state','MG','recipient_neighborhood','Centro','value',f.value,'weight_kg',f.weight_kg,'issue_date',null) fiscal_documents
+ from public.load_items li join public.fiscal_documents f on f.id=li.fiscal_document_id where f.id=$1`,[i.doc3]);
+ const {buildLoadRomaneioDocuments}=await import('@/lib/loads/loadRomaneioDocuments');
+ const {buildRomaneioCityBlocks}=await import('@/lib/romaneioPrint');
+ expect(source.rows).toHaveLength(2);
+ expect(buildRomaneioCityBlocks(buildLoadRomaneioDocuments(source.rows))).toMatchObject({totalNotas:1,totalValor:180,totalPeso:90,totalVolumes:3});
+ expect((await db.query('select count(*)::integer n from load_items where fiscal_document_id=$1',[i.doc3])).rows).toEqual([{n:2}]);
+});
