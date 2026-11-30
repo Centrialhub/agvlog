@@ -76,7 +76,11 @@ test('@critical driver selects agents and exchanges live private messages with a
   await popup.getByRole('button',{name:'Responder a Motorista E2E A',exact:true}).click();
   const quickReply=`Resposta pela janela do canto ${nonce}`;
   await popup.getByRole('textbox',{name:'Mensagem',exact:true}).fill(quickReply);
-  await popup.getByRole('button',{name:'Enviar mensagem',exact:true}).click();
+  if(await staff.evaluate(()=>window.matchMedia('(any-pointer: fine)').matches)){
+   const composer=popup.getByRole('textbox',{name:'Mensagem',exact:true});
+   await composer.press('Shift+Enter');await expect(composer).toHaveValue(quickReply+'\n');
+   await composer.fill(quickReply);await composer.press('Enter');
+  }else await popup.getByRole('button',{name:'Enviar mensagem',exact:true}).click();
   await expect(page.getByRole('log').getByText(quickReply,{exact:true})).toBeVisible({timeout:20000});
   await popup.getByRole('button',{name:'Minimizar chat dos motoristas',exact:true}).click();
   await expect(popup).toBeHidden();await staff.getByRole('button',{name:'Reabrir chat dos motoristas',exact:true}).click();

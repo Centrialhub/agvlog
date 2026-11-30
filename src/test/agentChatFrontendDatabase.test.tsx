@@ -96,3 +96,29 @@ it('does not expose conversations when a client role is forged in the UI',async(
  expect(screen.queryByRole('textbox',{name:'Mensagem'})).not.toBeInTheDocument();
  expect((await db.query<{n:number}>('select count(*)::int n from driver_direct_messages')).rows[0].n).toBe(0);
 });
+it('sends exactly once with desktop Enter while preserving Shift+Enter, IME and repeated-key guards',async()=>{
+ const media=vi.spyOn(window,'matchMedia').mockReturnValue({matches:true} as MediaQueryList);
+ try{
+  mock.actor=i.operator;mock.role='operator';render(<Story operation/>);
+  await screen.findByRole('option',{name:'Motorista QA'});fireEvent.change(screen.getByLabelText('Iniciar conversa com motorista'),{target:{value:i.driver}});
+  const composer=await screen.findByRole('textbox',{name:'Mensagem'});
+  fireEvent.change(composer,{target:{value:'Resposta pelo Enter'}});await waitFor(()=>expect(screen.getByRole('button',{name:'Enviar mensagem'})).toBeEnabled());
+  expect(fireEvent.keyDown(composer,{key:'Enter',shiftKey:true})).toBe(true);
+  expect(fireEvent.keyDown(composer,{key:'Enter',isComposing:true,keyCode:229})).toBe(true);
+  expect(fireEvent.keyDown(composer,{key:'Enter',repeat:true})).toBe(false);
+  await transport;expect((await db.query<{n:number}>('select count(*)::int n from driver_direct_messages')).rows[0].n).toBe(0);
+  fireEvent.keyDown(composer,{key:'Enter'});fireEvent.keyDown(composer,{key:'Enter',repeat:true});
+  await screen.findByText('Mensagem registrada no servidor. Isso não confirma a leitura.');
+  expect((await db.query<{message:string}>('select message from driver_direct_messages')).rows).toEqual([{message:'Resposta pelo Enter'}]);
+ }finally{media.mockRestore();}
+});
+it('keeps mobile Enter as a line break and retains the send button',async()=>{
+ const media=vi.spyOn(window,'matchMedia').mockReturnValue({matches:false} as MediaQueryList);
+ try{
+  render(<Story/>);await choose('Operação QA');const composer=screen.getByRole('textbox',{name:'Mensagem'});
+  fireEvent.change(composer,{target:{value:'Mensagem no celular'}});await waitFor(()=>expect(screen.getByRole('button',{name:'Enviar mensagem'})).toBeEnabled());
+  expect(fireEvent.keyDown(composer,{key:'Enter'})).toBe(true);await transport;
+  expect((await db.query<{n:number}>('select count(*)::int n from driver_direct_messages')).rows[0].n).toBe(0);
+  fireEvent.click(screen.getByRole('button',{name:'Enviar mensagem'}));await screen.findByText('Mensagem registrada no servidor. Isso não confirma a leitura.');
+ }finally{media.mockRestore();}
+});
