@@ -9,7 +9,6 @@ import DeliveryReceiptScanner from '@/components/driver/DeliveryReceiptScanner';
 import SignaturePad from '@/components/driver/SignaturePad';
 import { cn } from '@/lib/utils';
 import { deliveryErrorMessage } from '@/lib/driver/driverDeliverySubmission';
-import { isReceiptScanAcceptable } from '@/lib/driver/receiptScan';
 import type { ReceiptScanQualityPolicy } from '@/lib/driver/receiptQualityPolicy';
 import { isStopTerminal } from '@/lib/status/stopStatus';
 import type { DriverDeliveryEventDraft } from '@/hooks/useDriverDeliveryEventDraft';
@@ -165,23 +164,10 @@ export function DriverDeliveryEventFormSheet({
                 totalReturnValue={totalReturnValue}
               />
 
-              <div className="space-y-1.5">
-                <Label htmlFor="delivery-receiver" className="text-xs font-medium">Recebedor {def.requiresReceiver && <span className="text-destructive">*</span>}</Label>
-                <Input id="delivery-receiver" placeholder="Digite o nome aqui" value={draft.receiverName} onChange={(event) => draft.setReceiverName(event.target.value)} className="text-sm h-10" maxLength={120} />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="delivery-document" className="text-xs font-medium">Número do documento</Label>
-                <Input id="delivery-document" placeholder="RG/CPF" value={draft.receiverDoc} onChange={(event) => draft.setReceiverDoc(event.target.value)} className="text-sm h-10" inputMode="numeric" maxLength={20} />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="delivery-notes" className="text-xs font-medium">Observações</Label>
-                <Textarea id="delivery-notes" placeholder="Observações" rows={3} value={draft.notes} onChange={(event) => draft.setNotes(event.target.value)} className="text-sm" maxLength={500} />
-              </div>
-
               {def.requiresReceipt && (
-                receiptQualityPolicyLoading ? <p role="status" className="text-xs text-muted-foreground">Carregando a regra de qualidade desta entrega…</p>
+                receiptQualityPolicyLoading ? <p role="status" className="text-xs text-muted-foreground">Preparando a câmera…</p>
                 : receiptQualityPolicyError ? <div role="alert" className="space-y-2 text-sm text-destructive">
-                  <p>Não foi possível validar a regra de qualidade desta entrega.</p>
+                  <p>Não foi possível preparar a câmera. Tente novamente.</p>
                   <Button type="button" variant="outline" onClick={() => void refetchReceiptQualityPolicy()}>Tentar novamente</Button>
                 </div>
                 : <DeliveryReceiptScanner
@@ -191,7 +177,24 @@ export function DriverDeliveryEventFormSheet({
                   onError={(message) => notify({ title: 'Canhoto inválido', description: message, variant: 'destructive' })}
                 />
               )}
-              {def.requiresReceipt?<p className="text-xs text-muted-foreground">Após o envio, a foto do canhoto será analisada pelo serviço de IA do AGVLog (Lovable) para leitura da data e identificação de assinatura visível. Leituras inconclusivas ficam sinalizadas para conferência.</p>:null}
+              {def.requiresReceipt?<p className="text-xs text-muted-foreground">A foto fica vinculada à entrega. A IA lê o canhoto após o envio, sem segurar sua confirmação.</p>:null}
+
+              <div className="space-y-1.5">
+                <Label htmlFor="delivery-receiver" className="text-xs font-medium">Recebedor {def.requiresReceiver && <span className="text-destructive">*</span>}</Label>
+                <Input id="delivery-receiver" placeholder="Digite o nome aqui" value={draft.receiverName} onChange={(event) => draft.setReceiverName(event.target.value)} className="text-sm h-10" maxLength={120} />
+              </div>
+              <details open={def.key === 'entregue' ? undefined : true}><summary className={def.key === 'entregue' ? 'text-xs text-muted-foreground cursor-pointer' : 'hidden'}>Documento e observações (opcional)</summary>
+              <div className="space-y-1.5">
+                <Label htmlFor="delivery-document" className="text-xs font-medium">Número do documento</Label>
+                <Input id="delivery-document" placeholder="RG/CPF" value={draft.receiverDoc} onChange={(event) => draft.setReceiverDoc(event.target.value)} className="text-sm h-10" inputMode="numeric" maxLength={20} />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="delivery-notes" className="text-xs font-medium">Observações</Label>
+                <Textarea id="delivery-notes" placeholder="Observações" rows={3} value={draft.notes} onChange={(event) => draft.setNotes(event.target.value)} className="text-sm" maxLength={500} />
+              </div>
+              </details>
+
+
 
               {draft.photoPreviews.length > 0 && (
                 <div className="space-y-1.5">
@@ -216,6 +219,7 @@ export function DriverDeliveryEventFormSheet({
                 </div>
               )}
 
+              <details open={def.requiresReceipt ? undefined : true}><summary className={def.requiresReceipt ? 'text-xs text-muted-foreground cursor-pointer' : 'hidden'}>Adicionar outras fotos (opcional)</summary>
               <div className="grid grid-cols-3 gap-2">
                 {def.requiresSignature && <ActionButton
                   icon={FileSignature}
@@ -232,6 +236,7 @@ export function DriverDeliveryEventFormSheet({
               <input ref={draft.cameraInputRef} aria-label="Capturar foto da entrega" type="file" accept="image/*" capture="environment" multiple className="hidden" onChange={(event) => draft.selectPhotos(event, selection.eventKey, (message) => notify({ title: 'Foto inválida', description: message, variant: 'destructive' }))} />
               <input ref={draft.galleryInputRef} aria-label="Selecionar fotos da entrega" type="file" accept="image/*" multiple className="hidden" onChange={(event) => draft.selectPhotos(event, selection.eventKey, (message) => notify({ title: 'Foto inválida', description: message, variant: 'destructive' }))} />
               {def.requiresSignature && <div id="sig-anchor" />}
+              </details>
             </fieldset>
 
             {stopsError && <div role="alert" className="space-y-2 text-sm">
@@ -256,16 +261,16 @@ export function DriverDeliveryEventFormSheet({
               <div className="bg-muted/50 rounded-md px-3 py-2 space-y-0.5">
                 {def.requiresReceiver && draft.receiverName.trim().length < 2 && <ValidationHint>Informe o nome do recebedor</ValidationHint>}
                 {def.requiresPhoto && draft.photos.length === 0 && <ValidationHint>Adicione pelo menos 1 foto</ValidationHint>}
-                {def.requiresReceipt && !isReceiptScanAcceptable(draft.receiptScan) && <ValidationHint>Digitalize um canhoto legível</ValidationHint>}
-                {def.requiresReceipt && receiptQualityPolicyLoading && <ValidationHint>Aguarde a regra de qualidade da entrega</ValidationHint>}
+                {def.requiresReceipt && !draft.receiptScan?.quality.accepted && <ValidationHint>Digitalize um canhoto legível</ValidationHint>}
+                {def.requiresReceipt && receiptQualityPolicyLoading && <ValidationHint>Aguarde a câmera ficar pronta</ValidationHint>}
                 {def.requiresSignature && !draft.signatureDataUrl && <ValidationHint>Capture a assinatura</ValidationHint>}
               </div>
             )}
 
             <Button size="lg" className="w-full" onClick={onSubmit} disabled={(!canSubmit && !submissionLocked) || submitting || stopsLoading}>
-              {submitting ? 'Enviando...' : submissionLocked ? 'Tentar novamente o mesmo envio' : 'Lançar evento'}
+              {submitting ? 'Confirmando...' : submissionLocked ? 'Tentar novamente o mesmo envio' : def.key === 'entregue' ? 'Confirmar entrega' : 'Lançar evento'}
             </Button>
-            <p className="text-xs text-muted-foreground">Solicitações são registradas para análise da operação. O envio não representa aprovação.</p>
+            <p className="text-xs text-muted-foreground">{def.requiresReceipt ? 'Ao confirmar, você confirma que o canhoto da prévia está legível e o recebedor está correto.' : 'Solicitações são registradas para análise da operação. O envio não representa aprovação.'}</p>
           </div>
         )}
       </SheetContent>
