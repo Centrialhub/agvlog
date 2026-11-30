@@ -40,7 +40,7 @@ function InboxNotifications({actor}:{actor:string}){
   <span className="ml-1">{sound.muted||!sound.ready?'Ativar som':'Som ativo'}</span>
  </Button>;
  if(!safeAlerts.length&&!opened)return !sound.ready||sound.muted?<div className="fixed bottom-4 right-4 z-40 rounded-lg border bg-background shadow">{soundButton}</div>:null;
- return <aside aria-label="Chamados dos motoristas" className="fixed bottom-3 right-3 z-[60] flex max-h-[85dvh] w-[min(25rem,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-xl border bg-background shadow-2xl">
+ return <aside aria-label="Chamados dos motoristas" className="fixed top-16 right-3 z-[60] flex max-h-[85dvh] w-[min(25rem,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-xl border bg-background shadow-2xl">
   <header className="flex shrink-0 items-center justify-between gap-2 border-b px-3 py-2">
    <h2 className="flex items-center gap-2 text-sm font-semibold"><MessageSquare className="h-4 w-4"/>Chat dos motoristas</h2>{soundButton}
    {opened?<Button size="icon" variant="ghost" aria-label="Fechar conversa rápida" onClick={()=>setOpened(null)}><X className="h-4 w-4"/></Button>:null}
