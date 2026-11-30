@@ -1,7 +1,6 @@
-import {DriverChatNotifications} from '@/components/driver/DriverChatNotifications';
 import { FinanceWorkspace } from '@/components/financial/FinanceWorkspace';
 import { isFinancialPath } from '@/lib/financial/financeRoutes';
-import { ReactNode, useEffect, useRef, useState } from 'react';
+import { ReactNode, useEffect, useRef, useState, lazy, Suspense } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
 import { useTenant } from '@/hooks/useTenant';
@@ -31,6 +30,8 @@ import { ExpenseCreationRecoveryPanel } from '@/components/financial/ExpenseCrea
 import { SettlementAdjustmentRecoveryPanel } from '@/components/financial/SettlementAdjustmentRecoveryPanel';
 import { ChatRecoveryPanel } from '@/components/driver/ChatRecoveryPanel';
 import {useFinanceAccess} from '@/hooks/useFinanceLedger';
+
+const DriverChatNotifications=lazy(()=>import('@/components/driver/DriverChatNotifications').then(module=>({default:module.DriverChatNotifications})));
 
 export default function AppLayout({ children }: { children: ReactNode }) {
   const { signOut } = useAuth();
@@ -193,7 +194,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
         </header>
         <div className="p-4 md:p-6"><DocumentChangeRecoveryPanel /><ItemPreparationRecoveryPanel /><OperationOutcomeRecoveryPanel /><RedeliveryRecoveryPanel /><DocumentMetadataRecoveryPanel />{financeAvailable&&<><ClosingDraftRecoveryPanel /><ClosingLifecycleRecoveryPanel /><ReceivableFinancialRecoveryPanel /><ClientInvoiceRecoveryPanel /><ExpenseReviewRecoveryPanel /><ExpenseCreationRecoveryPanel /><SettlementAdjustmentRecoveryPanel /></>}<ChatRecoveryPanel />{isFinancialPath(location.pathname) ? <FinanceWorkspace>{children}</FinanceWorkspace> : children}</div>
       </main>
-      <DriverChatNotifications/>
+      <Suspense fallback={null}><DriverChatNotifications/></Suspense>
     </div>
   );
 }

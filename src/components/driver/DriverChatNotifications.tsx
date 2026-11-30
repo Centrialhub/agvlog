@@ -26,6 +26,8 @@ function InboxNotifications({actor}:{actor:string}){
    &&(initialized.current||Date.parse(row.created_at)>=mountedAt.current));
   for(const row of rows)seen.current.set(row.driver_id,row.id);
   initialized.current=true;
+  const answered=new Set(rows.filter(row=>row.sender_id===actor).map(row=>row.driver_id));
+  if(answered.size)setAlerts(current=>current.some(row=>answered.has(row.driver_id))?current.filter(row=>!answered.has(row.driver_id)):current);
   if(!incoming.length)return;
   setAlerts(current=>{
    const updated=new Map(current.map(row=>[row.driver_id,row]));for(const row of incoming)updated.set(row.driver_id,row);
@@ -39,6 +41,7 @@ function InboxNotifications({actor}:{actor:string}){
   {sound.muted?<VolumeX className="h-4 w-4"/>:<Volume2 className="h-4 w-4"/>}
   <span className="ml-1">{sound.muted||!sound.ready?'Ativar som':'Som ativo'}</span>
  </Button>;
+ if(inbox.error&&!opened)return <div role="alert" className="fixed top-16 right-3 z-40 rounded-lg border bg-background p-3 text-sm shadow">Chat sem conexão. <button className="underline" onClick={()=>void inbox.refetch()}>Tentar novamente</button></div>;
  if(!safeAlerts.length&&!opened)return !sound.ready||sound.muted?<div className="fixed bottom-4 right-4 z-40 rounded-lg border bg-background shadow">{soundButton}</div>:null;
  return <aside aria-label="Chamados dos motoristas" className="fixed top-16 right-3 z-[60] flex max-h-[85dvh] w-[min(25rem,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-xl border bg-background shadow-2xl">
   <header className="flex shrink-0 items-center justify-between gap-2 border-b px-3 py-2">
