@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { readFileSync } from 'node:fs';
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it } from 'vitest';
+import { localPortalFunction } from './helpers/portalPrivacyDatabase';
 import type { PGlite } from '@electric-sql/pglite';
 import { setupDriverGraph, id, nonce, nextNonce } from './helpers/driverAccessDatabaseFixture';
 let db: PGlite;
@@ -13,6 +14,8 @@ beforeAll(async () => {
     grant usage on schema private to authenticated;
     update clients set tax_id='12.345.678/0001-95' where id='${id.client}';`);
   await db.exec(sql);
+  await db.exec('create table fiscal_documents(id uuid primary key,tenant_id uuid,client_id uuid,remitter_cnpj text,recipient_cnpj text)');
+  await db.exec(localPortalFunction('portal_user_can_access_fiscal_document'));
 }, 30000);
 afterAll(async () => { await db?.close(); });
 beforeEach(async () => { await db.exec('begin'); });
@@ -39,7 +42,7 @@ it('creates no Auth identity or data access before a new password is set',async(
 it('creates read-only client access and consumes the initial credential atomically',async()=>{
   await enable();await claim();await insert();
   const row=(await db.query('select user_id,access_type,can_view_financial,can_request_pickup,can_open_occurrences,can_download_documents from client_portal_access where user_id=$1',[id.newUser])).rows[0];
-  expect(row).toEqual({user_id:id.newUser,access_type:'viewer',can_view_financial:false,can_request_pickup:false,can_open_occurrences:false,can_download_documents:true});
+  expect(row).toEqual({user_id:id.newUser,access_type:'full',can_view_financial:false,can_request_pickup:false,can_open_occurrences:false,can_download_documents:true});
   expect((await db.query('select claim_nonce,user_id from private.portal_cnpj_enrollments')).rows).toEqual([{claim_nonce:null,user_id:id.newUser}]);
   expect((await claim())[0].r.ok).toBe(false);
   expect((await enable())[0].r.status).toBe('activated');
@@ -85,4 +88,14 @@ it('does not let another client record take an already enabled CNPJ',async()=>{
   await enable();const other='41000000-0000-4000-8000-000000000002';
   await db.query('insert into clients(id,tenant_id,active,tax_id) values($1,$2,true,$3)',[other,id.tenant,cnpj]);
   await expect(call('authenticated','select manage_portal_cnpj_enrollment_v1($1,$2,true)',[id.tenant,other])).rejects.toThrow('outro cadastro');
+});
+
+it('consults notes of the same CNPJ as remitter without depending on the recipient client_id',async()=>{
+  await enable();await claim();await insert();
+  await db.query('update clients set tax_id=$1',[cnpj]);
+  await db.query("select set_config('request.jwt.claim.sub',$1,true)",[id.newUser]);
+  const own='91000000-0000-4000-8000-000000000001',foreign='91000000-0000-4000-8000-000000000002';
+  await db.query("insert into fiscal_documents(id,tenant_id,client_id,remitter_cnpj) values($1,$2,$3,$4),($5,$2,$3,'99999999000191')",[own,id.tenant,id.otherAdmin,cnpj,foreign]);
+  expect((await db.query('select portal_user_can_access_fiscal_document($1,$2) ok',[id.tenant,own])).rows).toEqual([{ok:true}]);
+  expect((await db.query('select portal_user_can_access_fiscal_document($1,$2) ok',[id.tenant,foreign])).rows).toEqual([{ok:false}]);
 });

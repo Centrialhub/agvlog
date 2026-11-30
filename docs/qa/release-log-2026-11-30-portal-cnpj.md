@@ -15,7 +15,7 @@ O administrador libera individualmente o cadastro em Equipe e acessos → Acesso
 
 A senha definitiva tem pelo menos oito caracteres, não pode ser o CNPJ e respeita o limite bcrypt de 72 bytes e a política do Auth. O domínio sintético identifica o login e não recebe e-mail. Para esquecimento de senha a tela orienta procurar a operação; a recuperação por e-mail dos usuários existentes permanece igual. Não foi criado envio de credenciais a terceiros.
 
-O novo acesso nasce como viewer, sem financeiro, criação de coleta, ocorrência, posição ao vivo ou contato de motorista; download de documentos autorizado. A operação pode administrar as permissões na lista de acessos existente. Toda consulta continua sujeita às RLS/RPCs e ao escopo de cliente já publicado.
+O novo acesso nasce com vínculo full ao CNPJ e permissões somente de consulta, sem financeiro, criação de coleta, ocorrência, posição ao vivo ou contato de motorista; download de documentos autorizado. A operação pode administrar as permissões na lista de acessos existente. Toda consulta continua sujeita às RLS/RPCs e ao escopo de cliente já publicado.
 
 ## Banco, concorrência e compatibilidade
 

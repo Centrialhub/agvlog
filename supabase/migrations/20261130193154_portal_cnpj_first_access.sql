@@ -75,7 +75,7 @@ begin
   -- Never reset or attach an existing Auth account through the bootstrap path.
   if exists(select 1 from auth.users where lower(email)=v_email) then return '{"ok":false}'::jsonb; end if;
   update private.portal_cnpj_enrollments set claim_nonce=_nonce,claim_until=clock_timestamp()+interval '2 minutes' where cnpj=_cnpj;
-  perform public.prepare_auth_invite_v2(v_email,v_row.tenant_id,v_row.created_by,_nonce,'client',v_row.client_id,'viewer',
+  perform public.prepare_auth_invite_v2(v_email,v_row.tenant_id,v_row.created_by,_nonce,'client',v_row.client_id,'full',
     '{"can_download_documents":true,"can_view_financial":false,"can_open_occurrences":false,"can_request_pickup":false,"can_view_vehicle_live":false,"can_view_driver_contact":false}'::jsonb);
   return jsonb_build_object('ok',true,'email',v_email);
 end $$;
@@ -128,7 +128,7 @@ begin
   select * into v_row from private.portal_cnpj_enrollments where cnpj=split_part(lower(new.email),'@',1) for update;
   if v_row.cnpj is null or v_row.user_id is not null or not exists(select 1 from public.client_portal_access
     where user_id=new.id and tenant_id=v_row.tenant_id and client_id=v_row.client_id and active
-      and access_type='viewer' and not can_open_occurrences and not can_request_pickup and not can_view_financial) then
+      and access_type='full' and not can_open_occurrences and not can_request_pickup and not can_view_financial) then
     raise exception 'portal_enrollment_access_missing';
   end if;
   update private.portal_cnpj_enrollments set user_id=new.id,activated_at=clock_timestamp(),claim_nonce=null,claim_until=null where cnpj=v_row.cnpj;

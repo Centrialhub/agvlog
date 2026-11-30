@@ -27,7 +27,7 @@ assert.deepEqual(outcomes.map(r=>r.status).sort(),[200,400]);
 const signed=await client.auth.signInWithPassword({email,password:chosen});assert.equal(signed.error,null);assert.ok(signed.data.session);
 const accesses=await service.from('client_portal_access').select('user_id,client_id,access_type,can_open_occurrences,can_request_pickup,can_view_financial').eq('client_id',clientId);
 assert.equal(accesses.data.length,1);assert.equal(accesses.data[0].user_id,signed.data.user.id);
-assert.equal(accesses.data[0].access_type,'viewer');assert.equal(accesses.data[0].can_open_occurrences,false);assert.equal(accesses.data[0].can_request_pickup,false);assert.equal(accesses.data[0].can_view_financial,false);
+assert.equal(accesses.data[0].access_type,'full');assert.equal(accesses.data[0].can_open_occurrences,false);assert.equal(accesses.data[0].can_request_pickup,false);assert.equal(accesses.data[0].can_view_financial,false);
 const portal=await client.rpc('get_user_client_access_detailed',{_tenant_id:tenant});assert.equal(portal.error,null);assert.equal(portal.data.length,1);assert.equal(portal.data[0].client_id,clientId);
 const foreign=await client.rpc('get_user_client_access_detailed',{_tenant_id:'20000000-0000-4000-8000-000000000002'});assert.ok(foreign.error||foreign.data.length===0);
 assert.equal((await activate('1234','Different-New-Password-123!')).status,400);
