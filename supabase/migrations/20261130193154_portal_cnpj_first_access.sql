@@ -115,6 +115,14 @@ begin
     or coalesce(new.encrypted_password,'')='' then
     raise exception 'portal_enrollment_required' using errcode='28000';
   end if;
+  -- Recheck and hold these rows through Auth commit. A concurrent CNPJ change,
+  -- client deactivation or admin revocation cannot grant stale access.
+  perform 1 from public.clients where id=v_row.client_id and tenant_id=v_row.tenant_id and active
+    and regexp_replace(coalesce(tax_id,''),'[^0-9]','','g')=v_row.cnpj for share;
+  if not found then raise exception 'portal_enrollment_required' using errcode='28000'; end if;
+  perform 1 from public.tenant_memberships where tenant_id=v_row.tenant_id and user_id=v_row.created_by
+    and active and role in ('owner','admin') for share;
+  if not found then raise exception 'portal_enrollment_required' using errcode='28000'; end if;
  end if;
  return new;
 end $$;

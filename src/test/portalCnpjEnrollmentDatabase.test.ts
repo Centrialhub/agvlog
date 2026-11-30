@@ -89,6 +89,12 @@ it('does not let another client record take an already enabled CNPJ',async()=>{
   await db.query('insert into clients(id,tenant_id,active,tax_id) values($1,$2,true,$3)',[other,id.tenant,cnpj]);
   await expect(call('authenticated','select manage_portal_cnpj_enrollment_v1($1,$2,true)',[id.tenant,other])).rejects.toThrow('outro cadastro');
 });
+it.each(['client','admin'])('rejects a %s revocation between reservation and Auth creation',async target=>{
+  await enable();await claim();
+  await db.exec(target==='client'?'update clients set active=false':'update tenant_memberships set active=false');
+  await expect(insert()).rejects.toThrow('portal_enrollment_required');
+  expect((await db.query('select id from auth.users where id=$1',[id.newUser])).rows).toEqual([]);
+});
 
 it('consults notes of the same CNPJ as remitter without depending on the recipient client_id',async()=>{
   await enable();await claim();await insert();
