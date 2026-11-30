@@ -11,6 +11,13 @@ select set_config('request.headers','{"x-agvlog-tenant-id":"20000000-0000-4000-8
 insert into public.fiscal_documents(id,tenant_id,document_type,invoice_number,status,weight_kg,pallet_count,value,delivery_meta) values
  ('94000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001','inbound','QA-PRODUCTS-NATIVE','confirmed',90,3,180,
  '{"invoice_products":{"version":1,"items":[{"line":1,"code":"SAB","description":"Sabonete","quantity":12,"unit":"CX","total":120},{"line":2,"code":"DES","description":"Desodorante","quantity":3,"unit":"UN","total":60}]}}');
+-- The shared paging seed has a stop-document link but no physical allocation.
+-- Complete only that synthetic graph before exercising the guarded operator API.
+insert into public.load_items(tenant_id,load_id,fiscal_document_id,item_description,quantity,pallet_count,weight_kg,volume_m3)
+select d.tenant_id,d.load_id,d.fiscal_document_id,'Produto sintetico do baseline',1,0,0,0
+from public.dispatch_stop_documents d join public.dispatch_stops s on s.id=d.dispatch_stop_id
+where s.dispatch_trip_id='80000000-0000-4000-8000-000000000001'
+ and not exists(select 1 from public.load_items i where i.fiscal_document_id=d.fiscal_document_id);
 set local role authenticated;
 do $attach$ declare tenant constant uuid:='20000000-0000-4000-8000-000000000001';load_id constant uuid:='70000000-0000-4000-8000-000000000001';doc constant uuid:='94000000-0000-4000-8000-000000000001';context jsonb;begin
  context:=public.get_load_document_change_context(tenant,load_id,array[doc]);
