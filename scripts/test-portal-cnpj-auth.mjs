@@ -1,6 +1,6 @@
 // Disposable loopback only. Run after all shared E2E fixtures; no production users/messages.
 import assert from 'node:assert/strict';
-import { randomUUID } from 'node:crypto';
+import { randomInt, randomUUID } from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
 import { createPortalCnpjActivationHandler } from '../supabase/functions/portal-cnpj-activate/handler.ts';
 const origin=process.env.VITE_SUPABASE_URL;
@@ -9,20 +9,25 @@ const key=process.env.E2E_LOCAL_STORAGE_SERVICE_KEY,anon=process.env.VITE_SUPABA
 if(!key||!anon||!password)throw Error('Isolated fixture credentials required');
 const options={auth:{persistSession:false,autoRefreshToken:false}};
 const service=createClient(origin,key,options),admin=createClient(origin,anon,options),client=createClient(origin,anon,options);
-const tenant='20000000-0000-4000-8000-000000000001',clientId=randomUUID(),cnpj='12345678000195';
+const tenant='20000000-0000-4000-8000-000000000001',clientId=randomUUID();
+// A fresh valid CNPJ avoids sharing the import tests' fixed supplier identity.
+const cnpjDigit=value=>{let weight=value.length-7,sum=0;for(const char of value){sum+=Number(char)*weight;weight=weight===2?9:weight-1;}const rest=sum%11;return rest<2?'0':String(11-rest);};
+let cnpj=String(randomInt(10000000,99999999))+'0001';cnpj+=cnpjDigit(cnpj);cnpj+=cnpjDigit(cnpj);
+const initial=cnpj.slice(0,4),wrongInitial=initial==='9999'?'8888':'9999';
+const maskedCnpj=cnpj.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/,'$1.$2.$3/$4-$5');
 const email=cnpj+'@cliente.agvlog.invalid',chosen='Synthetic-Cnpj-'+randomUUID();
 const login=await admin.auth.signInWithPassword({email:'admin@agvlog-e2e.invalid',password});assert.equal(login.error,null);
-const inserted=await service.from('clients').insert({id:clientId,tenant_id:tenant,company_name:'Synthetic CNPJ access',tax_id:'12.345.678/0001-95',active:true,created_at:new Date().toISOString(),updated_at:new Date().toISOString()});assert.equal(inserted.error,null);
+const inserted=await service.from('clients').insert({id:clientId,tenant_id:tenant,company_name:'Synthetic CNPJ access',tax_id:maskedCnpj,active:true,created_at:new Date().toISOString(),updated_at:new Date().toISOString()});assert.equal(inserted.error,null);
 const args={_tenant_id:tenant,_client_id:clientId,_enable:true};
 assert.notEqual((await client.rpc('manage_portal_cnpj_enrollment_v1',args)).error,null);
 const enabled=await admin.rpc('manage_portal_cnpj_enrollment_v1',args);assert.equal(enabled.error,null);assert.equal(enabled.data.status,'pending');
 const handler=createPortalCnpjActivationHandler(service,{});
 const activate=(initial,newPassword)=>handler(new Request(origin+'/functions/v1/portal-cnpj-activate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({cnpj,initial_password:initial,new_password:newPassword})}));
-assert.equal((await activate('1234','1234')).status,400);
-assert.notEqual((await client.auth.signInWithPassword({email,password:'1234'})).error,null);
+assert.equal((await activate(initial,initial)).status,400);
+assert.notEqual((await client.auth.signInWithPassword({email,password:initial})).error,null);
 assert.equal((await service.from('client_portal_access').select('id').eq('client_id',clientId)).data.length,0);
-assert.equal((await activate('9999',chosen)).status,400);
-const outcomes=await Promise.all([activate('1234',chosen),activate('1234',chosen)]);
+assert.equal((await activate(wrongInitial,chosen)).status,400);
+const outcomes=await Promise.all([activate(initial,chosen),activate(initial,chosen)]);
 assert.deepEqual(outcomes.map(r=>r.status).sort(),[200,400]);
 const signed=await client.auth.signInWithPassword({email,password:chosen});assert.equal(signed.error,null);assert.ok(signed.data.session);
 const accesses=await service.from('client_portal_access').select('user_id,client_id,access_type,can_open_occurrences,can_request_pickup,can_view_financial').eq('client_id',clientId);
@@ -37,8 +42,8 @@ const documents=await client.rpc('list_client_documents_v2',{_tenant_id:tenant,_
 const shipments=await client.rpc('search_client_portal_shipments_v2',{_tenant_id:tenant,_client_id:clientId,_search:invoiceNumber});assert.equal(shipments.error,null);assert.ok(shipments.data.rows.some(row=>row.fiscal_document_id===documentId));
 const summary=await client.rpc('get_client_portal_summary_v2',{_tenant_id:tenant,_client_id:clientId});assert.equal(summary.error,null);assert.ok(summary.data.documents_last_7_days>=1);
 assert.notEqual((await client.rpc('list_client_documents_v2',{_tenant_id:tenant,_client_id:recipient.data.id})).error,null);
-assert.equal((await activate('1234','Different-New-Password-123!')).status,400);
+assert.equal((await activate(initial,'Different-New-Password-123!')).status,400);
 assert.equal((await client.auth.signInWithPassword({email,password:chosen})).error,null);
-assert.notEqual((await createClient(origin,anon,options).auth.signInWithPassword({email,password:'1234'})).error,null);
+assert.notEqual((await createClient(origin,anon,options).auth.signInWithPassword({email,password:initial})).error,null);
 await client.auth.signOut();await admin.auth.signOut();
 console.log('Native CNPJ Auth passed: admin-only enrollment, no access before password, concurrent one-use activation, read-only client scope, real login, cross-tenant denial and bootstrap replay rejection.');
