@@ -128,3 +128,12 @@ it('never grants another selected client or financial values through the CNPJ ex
   await db.exec('update client_portal_access set active=false');
   expect((await db.query('select portal_user_can_access_fiscal_document($1,$2) ok',[id.tenant,doc])).rows).toEqual([{ok:false}]);
 });
+it('does not fall back to legacy recipient grants for deleted notes or a changed enrollment CNPJ',async()=>{
+  await enable();await claim();await insert();
+  await db.query("select set_config('request.jwt.claim.sub',$1,true)",[id.newUser]);
+  const doc='91000000-0000-4000-8000-000000000004';
+  await db.query('insert into fiscal_documents(id,tenant_id,client_id,remitter_cnpj,deleted_at) values($1,$2,$3,$4,now())',[doc,id.tenant,id.client,cnpj]);
+  expect((await db.query('select portal_user_can_access_fiscal_document($1,$2) ok',[id.tenant,doc])).rows).toEqual([{ok:false}]);
+  await db.exec("update fiscal_documents set deleted_at=null;update clients set tax_id='99999999000191'");
+  expect((await db.query('select portal_user_can_access_fiscal_document($1,$2) ok',[id.tenant,doc])).rows).toEqual([{ok:false}]);
+});

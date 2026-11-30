@@ -16,6 +16,7 @@ create table private.portal_cnpj_enrollments (
 );
 alter table private.portal_cnpj_enrollments enable row level security;
 revoke all on private.portal_cnpj_enrollments from public,anon,authenticated,service_role;
+create index portal_cnpj_enrollments_user_idx on private.portal_cnpj_enrollments(user_id) where user_id is not null;
 
 create function private.manage_portal_cnpj_enrollment(_tenant_id uuid,_client_id uuid,_enable boolean)
 returns jsonb language plpgsql security definer set search_path='' as $$
@@ -180,7 +181,7 @@ begin
     raise exception 'portal_cnpj_guard_drift: %',v_name;
   end if;
   v_permission:=case v_name when 'portal_user_can_view_financial' then 'financial' when 'portal_user_can_download_fiscal_document' then 'download' else 'view' end;
-  v_new:=E'\n-- portal_cnpj_enrolled_scope_v1\n SELECT ('||regexp_replace(v_source,';[[:space:]]*$','')||') OR private.portal_cnpj_document_scope(_tenant_id,_fiscal_document_id,null,'||quote_literal(v_permission)||E');\n';
+  v_new:=E'\n-- portal_cnpj_enrolled_scope_v1\n SELECT CASE WHEN EXISTS(select 1 from private.portal_cnpj_enrollments where user_id=auth.uid()) THEN private.portal_cnpj_document_scope(_tenant_id,_fiscal_document_id,null,'||quote_literal(v_permission)||') ELSE ('||regexp_replace(v_source,';[[:space:]]*$','')||E') END;\n';
   -- CREATE OR REPLACE preserves the existing OID, owner, ACL, defaults and settings.
   execute replace(v_definition,v_source,v_new);
  end loop;
@@ -196,7 +197,7 @@ begin
   v_new:=regexp_replace(v_source,E'\\(_client_id IS NULL OR fd\\.client_id = _client_id\\)',
     '(_client_id IS NULL OR fd.client_id = _client_id OR private.portal_cnpj_document_scope(_tenant_id,fd.id,_client_id))','gi');
   v_new:=regexp_replace(v_new,E'fd\\.client_id = ANY\\(_client_ids\\)',
-    '(fd.client_id = ANY(_client_ids) OR private.portal_cnpj_document_scope(_tenant_id,fd.id,_client_id))','gi');
+    '((fd.client_id = ANY(_client_ids) AND NOT EXISTS(select 1 from private.portal_cnpj_enrollments where user_id=auth.uid())) OR private.portal_cnpj_document_scope(_tenant_id,fd.id,_client_id))','gi');
   if v_new is distinct from v_source then execute replace(v_definition,v_source,v_new); end if;
  end loop;
 end;
