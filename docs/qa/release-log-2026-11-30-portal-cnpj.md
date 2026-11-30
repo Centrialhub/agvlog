@@ -39,3 +39,11 @@ Ordem: gate completo → reconferir ledger/contratos → forward específico (se
 - Testes UI/handler cobrem primeiro acesso, confirmação, retry após login falhar, acesso subsequente, normalização, senha, origem, payload e ocultação de credenciais.
 - Quality gate inclui teste novo contra GoTrue real no stack CI descartável e exclusivo após os E2E: liberação administrativa, ausência de sessão/dados com quatro dígitos, corrida de ativação, senha definitiva, acesso ao cliente correto, isolamento de tenant e recusa de replay.
 - Nenhuma execução local sintética será descrita como smoke autenticado de cliente real em produção. Esse último depende da validação operacional do usuário após liberação do cadastro desejado.
+
+## Achado adicional confirmado no preflight de consulta
+
+O banco tinha 2.568 clientes ativos com CNPJ pontuado e nenhuma das 1.566 notas ativas guardava pontuação no CNPJ do remetente. Os helpers fiscais legados comparavam os textos literalmente; os leitores selecionados também restringiam a nota ao destinatário (`fd.client_id`), ocultando as notas de um remetente.
+
+A extensão nova `private.portal_cnpj_document_scope` só reconhece enrollment ativado do usuário real, no tenant e cliente selecionados, com CNPJ exato normalizado e permissão específica de visualização/financeiro/download. Os três helpers públicos preservam sua consulta original e acrescentam somente esse escopo autorizado. Não muda o comportamento de contas antigas sem enrollment. Os leitores de Mercadorias, Documentos, Canhotos e indicadores mantêm os guards existentes e aceitam esse mesmo escopo quando o cadastro selecionado é o remetente. OID, ACL, owner, defaults e search_path existentes são preservados pelo patch de definições reconhecidas. Sem alterações nas notas ou nos cadastros para remover máscaras.
+
+A fixture PGlite executa os três helpers SQL reais e uma projeção mínima do leitor, com o `_portal_assert_client_access` real; esse leitor reduzido testa a transformação do predicado e não substitui os RPCs completos. O teste GoTrue do CI foi ampliado com cliente pontuado, NF sintética cujo destinatário é outro cadastro, leitura por Mercadorias/Documentos/resumo, valor financeiro oculto e recusa de outro cliente selecionado. São 29 testes focados aprovados na versão final.

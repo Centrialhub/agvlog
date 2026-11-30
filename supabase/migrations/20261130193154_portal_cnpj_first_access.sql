@@ -147,3 +147,57 @@ create trigger zz_cnpj_portal_enrollment_after_auth_insert after insert on auth.
  for each row execute function private.complete_portal_cnpj_auth_insert();
 revoke all on function private.check_portal_cnpj_auth_insert(),private.complete_portal_cnpj_auth_insert()
  from public,anon,authenticated,service_role;
+
+-- Legacy readers compared masked client CNPJs to unmasked imported notes.
+-- Extend visibility only for an activated enrollment, never for arbitrary supplied CNPJs.
+create function private.portal_cnpj_document_scope(_tenant_id uuid,_document_id uuid,_client_id uuid default null,_permission text default 'view')
+returns boolean language sql stable security definer set search_path='' as $$
+ select auth.uid() is not null and exists(
+  select 1 from private.portal_cnpj_enrollments e
+  join public.client_portal_access a on a.tenant_id=e.tenant_id and a.client_id=e.client_id and a.user_id=e.user_id and a.active
+  join public.clients c on c.id=e.client_id and c.tenant_id=e.tenant_id and c.active
+  join public.fiscal_documents fd on fd.id=_document_id and fd.tenant_id=e.tenant_id and fd.deleted_at is null
+  where e.tenant_id=_tenant_id and e.user_id=auth.uid() and e.activated_at is not null
+   and (_client_id is null or e.client_id=_client_id)
+   and regexp_replace(coalesce(c.tax_id,''),'[^0-9]','','g')=e.cnpj
+   and (_permission='view' or (_permission='financial' and a.can_view_financial) or (_permission='download' and a.can_download_documents))
+   and (a.client_id=fd.client_id
+    or (a.access_type in ('remitter','full','financial','documents_only') and e.cnpj=regexp_replace(coalesce(fd.remitter_cnpj,''),'[^0-9]','','g'))
+    or (a.access_type in ('recipient','full','financial','documents_only') and e.cnpj=regexp_replace(coalesce(fd.recipient_cnpj,''),'[^0-9]','','g')))
+ )
+$$;
+revoke all on function private.portal_cnpj_document_scope(uuid,uuid,uuid,text) from public,anon,authenticated,service_role;
+
+do $patch$
+declare v_name text; v_oid oid; v_source text; v_definition text; v_new text; v_permission text;
+begin
+ foreach v_name in array array['portal_user_can_access_fiscal_document','portal_user_can_view_financial','portal_user_can_download_fiscal_document'] loop
+  v_oid:=to_regprocedure('public.'||v_name||'(uuid,uuid)');
+  if v_oid is null then raise exception 'portal_cnpj_guard_missing: %',v_name; end if;
+  select prosrc,pg_get_functiondef(oid) into v_source,v_definition from pg_proc where oid=v_oid
+    and prosecdef and prolang=(select oid from pg_language where lanname='sql');
+  if v_source is null or position('cpa.user_id = auth.uid()' in v_source)=0 or position('fd.tenant_id = _tenant_id' in v_source)=0 then
+    raise exception 'portal_cnpj_guard_drift: %',v_name;
+  end if;
+  v_permission:=case v_name when 'portal_user_can_view_financial' then 'financial' when 'portal_user_can_download_fiscal_document' then 'download' else 'view' end;
+  v_new:=E'\n-- portal_cnpj_enrolled_scope_v1\n SELECT ('||regexp_replace(v_source,';[[:space:]]*$','')||') OR private.portal_cnpj_document_scope(_tenant_id,_fiscal_document_id,null,'||quote_literal(v_permission)||E');\n';
+  -- CREATE OR REPLACE preserves the existing OID, owner, ACL, defaults and settings.
+  execute replace(v_definition,v_source,v_new);
+ end loop;
+ for v_oid in select p.oid from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public'
+   and p.proname=any(array['search_client_portal_shipments_v2','list_client_documents_v2','list_client_pods_page_v1',
+    'get_client_portal_summary_v2','get_client_portal_upcoming_deliveries','get_client_portal_alerts']) loop
+  select prosrc,pg_get_functiondef(oid) into v_source,v_definition from pg_proc where oid=v_oid and prosecdef;
+  if v_source is null or (position('fd.tenant_id = _tenant_id' in v_source)=0
+    and not (position('pod.tenant_id = _tenant_id' in v_source)>0
+      and position('public.portal_user_can_access_fiscal_document(_tenant_id, fd.id)' in v_source)>0)) then
+    raise exception 'portal_cnpj_reader_drift: %',v_oid::regprocedure;
+  end if;
+  v_new:=regexp_replace(v_source,E'\\(_client_id IS NULL OR fd\\.client_id = _client_id\\)',
+    '(_client_id IS NULL OR fd.client_id = _client_id OR private.portal_cnpj_document_scope(_tenant_id,fd.id,_client_id))','gi');
+  v_new:=regexp_replace(v_new,E'fd\\.client_id = ANY\\(_client_ids\\)',
+    '(fd.client_id = ANY(_client_ids) OR private.portal_cnpj_document_scope(_tenant_id,fd.id,_client_id))','gi');
+  if v_new is distinct from v_source then execute replace(v_definition,v_source,v_new); end if;
+ end loop;
+end;
+$patch$;

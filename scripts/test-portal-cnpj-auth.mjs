@@ -12,7 +12,7 @@ const service=createClient(origin,key,options),admin=createClient(origin,anon,op
 const tenant='20000000-0000-4000-8000-000000000001',clientId=randomUUID(),cnpj='12345678000195';
 const email=cnpj+'@cliente.agvlog.invalid',chosen='Synthetic-Cnpj-'+randomUUID();
 const login=await admin.auth.signInWithPassword({email:'admin@agvlog-e2e.invalid',password});assert.equal(login.error,null);
-const inserted=await service.from('clients').insert({id:clientId,tenant_id:tenant,company_name:'Synthetic CNPJ access',tax_id:cnpj,active:true,created_at:new Date().toISOString(),updated_at:new Date().toISOString()});assert.equal(inserted.error,null);
+const inserted=await service.from('clients').insert({id:clientId,tenant_id:tenant,company_name:'Synthetic CNPJ access',tax_id:'12.345.678/0001-95',active:true,created_at:new Date().toISOString(),updated_at:new Date().toISOString()});assert.equal(inserted.error,null);
 const args={_tenant_id:tenant,_client_id:clientId,_enable:true};
 assert.notEqual((await client.rpc('manage_portal_cnpj_enrollment_v1',args)).error,null);
 const enabled=await admin.rpc('manage_portal_cnpj_enrollment_v1',args);assert.equal(enabled.error,null);assert.equal(enabled.data.status,'pending');
@@ -30,6 +30,13 @@ assert.equal(accesses.data.length,1);assert.equal(accesses.data[0].user_id,signe
 assert.equal(accesses.data[0].access_type,'full');assert.equal(accesses.data[0].can_open_occurrences,false);assert.equal(accesses.data[0].can_request_pickup,false);assert.equal(accesses.data[0].can_view_financial,false);
 const portal=await client.rpc('get_user_client_access_detailed',{_tenant_id:tenant});assert.equal(portal.error,null);assert.equal(portal.data.length,1);assert.equal(portal.data[0].client_id,clientId);
 const foreign=await client.rpc('get_user_client_access_detailed',{_tenant_id:'20000000-0000-4000-8000-000000000002'});assert.ok(foreign.error||foreign.data.length===0);
+const recipient=await service.from('clients').select('id').eq('tenant_id',tenant).neq('id',clientId).limit(1).single();assert.equal(recipient.error,null);
+const documentId=randomUUID(),invoiceNumber='99887766';
+const document=await service.from('fiscal_documents').insert({id:documentId,tenant_id:tenant,client_id:recipient.data.id,document_type:'inbound',status:'confirmed',invoice_number:invoiceNumber,remitter:'Synthetic CNPJ supplier',remitter_cnpj:cnpj,recipient:'Other synthetic client',issue_date:new Date().toISOString().slice(0,10),value:1,weight_kg:1});assert.equal(document.error,null);
+const documents=await client.rpc('list_client_documents_v2',{_tenant_id:tenant,_client_id:clientId,_search:invoiceNumber});assert.equal(documents.error,null);assert.ok(documents.data.some(row=>row.id===documentId));assert.equal(documents.data.find(row=>row.id===documentId).value,null);
+const shipments=await client.rpc('search_client_portal_shipments_v2',{_tenant_id:tenant,_client_id:clientId,_search:invoiceNumber});assert.equal(shipments.error,null);assert.ok(shipments.data.rows.some(row=>row.fiscal_document_id===documentId));
+const summary=await client.rpc('get_client_portal_summary_v2',{_tenant_id:tenant,_client_id:clientId});assert.equal(summary.error,null);assert.ok(summary.data.documents_last_7_days>=1);
+assert.notEqual((await client.rpc('list_client_documents_v2',{_tenant_id:tenant,_client_id:recipient.data.id})).error,null);
 assert.equal((await activate('1234','Different-New-Password-123!')).status,400);
 assert.equal((await client.auth.signInWithPassword({email,password:chosen})).error,null);
 assert.notEqual((await createClient(origin,anon,options).auth.signInWithPassword({email,password:'1234'})).error,null);

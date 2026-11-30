@@ -13,9 +13,18 @@ beforeAll(async () => {
     alter table auth.users add column encrypted_password text default '';
     grant usage on schema private to authenticated;
     update clients set tax_id='12.345.678/0001-95' where id='${id.client}';`);
+  await db.exec('create table fiscal_documents(id uuid primary key,tenant_id uuid,client_id uuid,remitter_cnpj text,recipient_cnpj text,deleted_at timestamptz)');
+  for(const name of ['portal_user_can_access_fiscal_document','portal_user_can_view_financial','portal_user_can_download_fiscal_document']) await db.exec(localPortalFunction(name));
+  await db.exec(localPortalFunction('_portal_assert_client_access'));
+  // Projection-only reader fixture exercises the native predicate patch; the
+  // complete production RPC projections are exercised on real GoTrue/CI below.
+  await db.exec(`create function public.list_client_documents_v2(_tenant_id uuid,_client_id uuid)
+    returns bigint language plpgsql security definer as $$begin
+    perform public._portal_assert_client_access(_tenant_id, _client_id);
+    return (select count(*) from fiscal_documents fd
+    where fd.tenant_id = _tenant_id and public.portal_user_can_access_fiscal_document(_tenant_id, fd.id)
+      and (_client_id IS NULL OR fd.client_id = _client_id));end;$$`);
   await db.exec(sql);
-  await db.exec('create table fiscal_documents(id uuid primary key,tenant_id uuid,client_id uuid,remitter_cnpj text,recipient_cnpj text)');
-  await db.exec(localPortalFunction('portal_user_can_access_fiscal_document'));
 }, 30000);
 afterAll(async () => { await db?.close(); });
 beforeEach(async () => { await db.exec('begin'); });
@@ -98,10 +107,24 @@ it.each(['client','admin'])('rejects a %s revocation between reservation and Aut
 
 it('consults notes of the same CNPJ as remitter without depending on the recipient client_id',async()=>{
   await enable();await claim();await insert();
-  await db.query('update clients set tax_id=$1',[cnpj]);
+  await db.query('update clients set tax_id=$1',['12.345.678/0001-95']);
   await db.query("select set_config('request.jwt.claim.sub',$1,true)",[id.newUser]);
   const own='91000000-0000-4000-8000-000000000001',foreign='91000000-0000-4000-8000-000000000002';
   await db.query("insert into fiscal_documents(id,tenant_id,client_id,remitter_cnpj) values($1,$2,$3,$4),($5,$2,$3,'99999999000191')",[own,id.tenant,id.otherAdmin,cnpj,foreign]);
   expect((await db.query('select portal_user_can_access_fiscal_document($1,$2) ok',[id.tenant,own])).rows).toEqual([{ok:true}]);
   expect((await db.query('select portal_user_can_access_fiscal_document($1,$2) ok',[id.tenant,foreign])).rows).toEqual([{ok:false}]);
+  expect((await db.query('select list_client_documents_v2($1,$2)::integer n',[id.tenant,id.client])).rows).toEqual([{n:1}]);
+  await expect(call('postgres','select list_client_documents_v2($1,$2)',[id.tenant,id.otherAdmin])).rejects.toThrow('not_authorized_for_client');
+});
+
+it('never grants another selected client or financial values through the CNPJ extension',async()=>{
+  await enable();await claim();await insert();
+  await db.query("select set_config('request.jwt.claim.sub',$1,true)",[id.newUser]);
+  const doc='91000000-0000-4000-8000-000000000003';
+  await db.query('insert into fiscal_documents(id,tenant_id,client_id,remitter_cnpj) values($1,$2,$3,$4)',[doc,id.tenant,id.otherAdmin,cnpj]);
+  expect((await db.query('select private.portal_cnpj_document_scope($1,$2,$3) ok',[id.tenant,doc,id.otherAdmin])).rows).toEqual([{ok:false}]);
+  expect((await db.query('select portal_user_can_view_financial($1,$2) ok',[id.tenant,doc])).rows).toEqual([{ok:false}]);
+  expect((await db.query('select portal_user_can_download_fiscal_document($1,$2) ok',[id.tenant,doc])).rows).toEqual([{ok:true}]);
+  await db.exec('update client_portal_access set active=false');
+  expect((await db.query('select portal_user_can_access_fiscal_document($1,$2) ok',[id.tenant,doc])).rows).toEqual([{ok:false}]);
 });
