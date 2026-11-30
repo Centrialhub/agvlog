@@ -56,6 +56,7 @@ export function extractClientLoadFromObservation(observation: string): { value: 
 }
 
 export interface ParsedNFeItem {
+  code?: string;
   description: string;
   quantity: number;
   unit: string;
@@ -204,6 +205,7 @@ function extractItems(detElements: Element[]): ParsedNFeItem[] {
     const prod = firstByLocalName(detElements[i], 'prod');
     if (!prod) continue;
     items.push({
+      code: getTagText(prod, 'cProd'),
       description: getTagText(prod, 'xProd'),
       quantity: parseFloat(getTagText(prod, 'qCom')) || 0,
       unit: getTagText(prod, 'uCom'),

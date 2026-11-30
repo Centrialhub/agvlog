@@ -24,6 +24,7 @@ export function DriverDeliveryProductsField({
   totalReturnValue,
 }: Props) {
   if (!definition.showsItems) return null;
+  if(definition.key==='devolucao_parcial'&&products.some(product=>product.requiresDetail))return <section role="alert" className="rounded-md border border-warning p-3 text-sm space-y-2"><p className="font-semibold">Estas notas foram importadas sem o detalhamento dos produtos.</p><p>Peça à faturista para recuperar os itens pelo XML original. O resumo da nota não informa as quantidades de cada produto.</p>{products.filter(product=>product.requiresDetail).map(product=><p key={product.id}>NF {product.invoiceNumber||product.sku}</p>)}</section>;
   return (
     <>
       {definition.category === 'finalizador' && allProducts.length > products.length && (
@@ -37,7 +38,7 @@ export function DriverDeliveryProductsField({
             <p className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wide">Produtos do cliente ({products.length})</p>
             <button
               type="button"
-              onClick={() => draft.setReturnedItems(Object.fromEntries(products.map((product) => [product.id, product.qty])))}
+              onClick={() => draft.setReturnedItems(Object.fromEntries(products.map((product) => [product.id, definition.key==='devolucao_parcial'?Math.min(1,product.qty):product.qty])))}
               className="text-[10px] text-primary"
             >
               Marcar tudo
@@ -51,10 +52,11 @@ export function DriverDeliveryProductsField({
                 <div key={product.id} className={cn('rounded-md border p-2 space-y-1.5', checked ? 'border-primary bg-primary/5' : 'border-border')}>
                   <button
                     type="button"
+                    role="checkbox" aria-checked={checked}
                     onClick={() => draft.setReturnedItems((previous) => {
                       const next = { ...previous };
                       if (next[product.id]) delete next[product.id];
-                      else next[product.id] = product.qty;
+                      else next[product.id] = definition.key==='devolucao_parcial'?Math.min(1,product.qty):product.qty;
                       return next;
                     })}
                     className="w-full flex items-start gap-2 text-left"
@@ -64,7 +66,7 @@ export function DriverDeliveryProductsField({
                     </div>
                     <div className="flex-1 min-w-0">
                       <p className="text-xs font-medium leading-tight">{product.name}</p>
-                      <p className="text-[10px] text-muted-foreground">SKU {product.sku} · {product.qty} {product.unit} · R$ {product.price.toFixed(2)}</p>
+                      <p className="text-[10px] text-muted-foreground">{product.invoiceNumber?`NF ${product.invoiceNumber} · `:''}Código {product.sku} · Na nota: {product.qty} {product.unit}{product.price>0?` · R$ ${product.price.toFixed(2)}`:''}</p>
                     </div>
                   </button>
                   {checked && (
@@ -85,14 +87,14 @@ export function DriverDeliveryProductsField({
                         className="h-7 text-xs w-20"
                       />
                       <span className="text-[10px] text-muted-foreground">/ {product.qty} {product.unit}</span>
-                      <span className="ml-auto text-[10px] font-semibold">R$ {(quantity * product.price).toFixed(2)}</span>
+                      {product.price>0?<span className="ml-auto text-[10px] font-semibold">R$ {(quantity * product.price).toFixed(2)}</span>:null}
                     </div>
                   )}
                 </div>
               );
             })}
           </div>
-          {totalReturnedQuantity > 0 && (
+          {totalReturnedQuantity > 0 && totalReturnValue>0 && (
             <div className="flex items-center justify-between pt-1 border-t border-border text-xs">
               <span className="text-muted-foreground">Total devolução</span>
               <span className="font-semibold">R$ {totalReturnValue.toFixed(2)}</span>

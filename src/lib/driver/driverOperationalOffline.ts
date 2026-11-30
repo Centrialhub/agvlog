@@ -199,6 +199,7 @@ export interface DriverOperationalSnapshot {
   }>;
   /** Allocation-specific delivery items, cached per stop for an authenticated offline reopen. */
   deliveryItemsByStop?: Record<string, Array<{
+    invoiceNumber?: string; requiresDetail?: boolean;
     id: string; fiscalDocumentId: string; attemptId: string | null; isHistorical: boolean;
     sku: string; name: string; qty: number; unit: string; price: number; documentStatus: string;
   }>>;
