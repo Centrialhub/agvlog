@@ -65,7 +65,13 @@ function Conversation({driverId,eventId,agentId,active,actor}:{driverId:string|n
   </div>
   {hasNew?<Button type="button" variant="outline" onClick={()=>{const node=history.current;if(node)node.scrollTop=node.scrollHeight;stickToBottom.current=true;setHasNew(false);}}>Ver mensagens recentes</Button>:null}
   <form className="space-y-2" onSubmit={event=>{event.preventDefault();void submit();}}>
-   <label htmlFor={'driver-chat-'+(eventId||driverId)+(agentId?'-'+agentId:'')}>Mensagem</label><Textarea id={'driver-chat-'+(eventId||driverId)+(agentId?'-'+agentId:'')} value={text} maxLength={4000} onChange={event=>setText(event.target.value)} disabled={send.isPending}/>
+   <label htmlFor={'driver-chat-'+(eventId||driverId)+(agentId?'-'+agentId:'')}>Mensagem</label><Textarea id={'driver-chat-'+(eventId||driverId)+(agentId?'-'+agentId:'')} value={text} maxLength={4000} onChange={event=>setText(event.target.value)} disabled={send.isPending}
+    onKeyDown={event=>{
+     if(event.key!=='Enter'||event.shiftKey||event.ctrlKey||event.altKey||event.metaKey||event.defaultPrevented
+      ||event.nativeEvent.isComposing||event.nativeEvent.keyCode===229||!window.matchMedia('(any-pointer: fine)').matches)return;
+     event.preventDefault();if(!event.repeat)void submit();
+    }}/>
+   <p className="hidden text-xs text-muted-foreground [@media(any-pointer:fine)]:block">Enter envia · Shift + Enter quebra a linha.</p>
    {send.pending?<p role="alert">{ownPending?'Há uma mensagem desta conversa sem confirmação.':'Há um envio de outra conversa. Feche esta janela para usar o painel de recuperação.'}</p>:null}
    {ownPending?<Button type="button" disabled={send.isPending} onClick={()=>void send.recover().catch(cause=>{if(alive.current)setMessage(chatError(cause));})}>Recuperar envio desta conversa</Button>:null}
    {send.recoveryError?<p role="alert">{send.recoveryError}</p>:null}
