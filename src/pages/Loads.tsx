@@ -16,7 +16,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Textarea } from '@/components/ui/textarea';
 import LoadsKanban from '@/components/loads/LoadsKanban';
-import { printRomaneioRoutes, RomaneioDoc } from '@/lib/romaneioPrint';
+import { printRomaneioRoutes } from '@/lib/romaneioPrint';
+import {buildLoadRomaneioDocuments} from '@/lib/loads/loadRomaneioDocuments';
+import {fetchLoadRomaneioItems} from '@/lib/loads/fetchLoadRomaneioItems';
 import { useToast } from '@/hooks/use-toast';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
@@ -38,7 +40,6 @@ import {
 } from '@/lib/loads/loadAdvancedFilters';
 import { exportLoadsCSV, exportLoadsPDF } from '@/lib/loadsExport';
 import { getErrorMessage } from '@/lib/errors';
-import { selectLoadItemFiscalDocument } from '@/lib/loads/loadItemRelations';
 
 const STATUS_COLORS: Record<string, string> = {
   delivered: 'bg-success/10 text-success',
@@ -306,39 +307,13 @@ export default function Loads() {
       if (loadError) throw loadError;
       if (!load) throw new Error('Carga não encontrada');
 
-      const { data: items, error: itemsError } = await supabase
-        .from('load_items')
-        .select(`*, ${selectLoadItemFiscalDocument('invoice_number, remitter, recipient, recipient_city, recipient_state, recipient_neighborhood, value, weight_kg, issue_date, product_summary')}`)
-        .eq('load_id', loadId)
-        .order('created_at');
-      if (itemsError) throw itemsError;
+      const items = await fetchLoadRomaneioItems(currentTenant.id,[loadId]);
 
       const veh = load.vehicles;
       const drv = load.drivers;
 
-      const fmtEmissao = (raw: string | null): string => {
-        if (!raw) return '';
-        const s = String(raw).substring(0, 10);
-        const d = new Date(s + 'T12:00:00');
-        return isNaN(d.getTime()) ? '' : d.toLocaleDateString('pt-BR');
-      };
 
-      const docs: RomaneioDoc[] = (items || []).map((it) => {
-        const fd = it.fiscal_documents;
-        const emissao = fmtEmissao(fd?.issue_date || null);
-        return {
-          city: fd?.recipient_city || 'SEM CIDADE',
-          state: fd?.recipient_state || '',
-          remetente: fd?.remitter || '—',
-          destinatario: fd?.recipient || '—',
-          bairro: fd?.recipient_neighborhood || '—',
-          nfNumber: fd?.invoice_number || '—',
-          emissao,
-          valor: Number(fd?.value) || 0,
-          peso: Number(it.weight_kg) || Number(fd?.weight_kg) || 0,
-          volumes: Number(it.pallet_count) || 0,
-        };
-      });
+      const docs = buildLoadRomaneioDocuments(items);
 
       printRomaneioRoutes([{
         routeName: load.destination || load.load_number,
@@ -364,19 +339,8 @@ export default function Loads() {
         .in('id', loadIds);
       if (loadsError) throw loadsError;
 
-      const { data: items, error: itemsError } = await supabase
-        .from('load_items')
-        .select(`*, ${selectLoadItemFiscalDocument('invoice_number, remitter, recipient, recipient_city, recipient_state, recipient_neighborhood, value, weight_kg, issue_date, product_summary')}`)
-        .in('load_id', loadIds)
-        .order('created_at');
-      if (itemsError) throw itemsError;
+      const items = await fetchLoadRomaneioItems(currentTenant.id,loadIds);
 
-      const fmtEmissao = (raw: string | null): string => {
-        if (!raw) return '';
-        const s = String(raw).substring(0, 10);
-        const d = new Date(s + 'T12:00:00');
-        return isNaN(d.getTime()) ? '' : d.toLocaleDateString('pt-BR');
-      };
 
       const itemsByLoad = new Map<string, NonNullable<typeof items>>();
       (items || []).forEach((item) => {
@@ -389,21 +353,7 @@ export default function Loads() {
       const routes = loadIds.map(id => loadsById.get(id)).filter((load): load is NonNullable<typeof load> => Boolean(load)).map((load) => {
         const veh = load.vehicles;
         const drv = load.drivers;
-        const docs: RomaneioDoc[] = (itemsByLoad.get(load.id) || []).map((it) => {
-          const fd = it.fiscal_documents;
-          return {
-            city: fd?.recipient_city || 'SEM CIDADE',
-            state: fd?.recipient_state || '',
-            remetente: fd?.remitter || '—',
-            destinatario: fd?.recipient || '—',
-            bairro: fd?.recipient_neighborhood || '—',
-            nfNumber: fd?.invoice_number || '—',
-            emissao: fmtEmissao(fd?.issue_date || null),
-            valor: Number(fd?.value) || 0,
-            peso: Number(it.weight_kg) || Number(fd?.weight_kg) || 0,
-            volumes: Number(it.pallet_count) || 0,
-          };
-        });
+        const docs = buildLoadRomaneioDocuments(itemsByLoad.get(load.id)??[]);
 
         return {
           routeName: load.destination || load.load_number,

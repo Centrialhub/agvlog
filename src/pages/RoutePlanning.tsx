@@ -22,7 +22,8 @@ import {
   AlertTriangle,
 } from 'lucide-react';
 import { format } from 'date-fns';
-import { printRomaneioRoutes, RomaneioDoc } from '@/lib/romaneioPrint';
+import { printRomaneioRoutes } from '@/lib/romaneioPrint';
+import {buildLoadRomaneioDocuments} from '@/lib/loads/loadRomaneioDocuments';
 import StopDraftTable from '@/components/route-planning/StopDraftTable';
 import DispatchRecoveryPanel from '@/components/route-planning/DispatchRecoveryPanel';
 import RouteValidationPanel from '@/components/route-planning/RouteValidationPanel';
@@ -430,13 +431,13 @@ export default function RoutePlanning() {
   });
 
   const routeTotals = (route: RoutePlan) => {
-    const allItems = route.loads.flatMap(l => l.items);
+    const documents = buildLoadRomaneioDocuments(route.loads.flatMap(l => l.items));
     return {
       loads: route.loads.length,
-      nfes: allItems.length,
+      nfes: documents.length,
       weight: route.loads.reduce((s, l) => s + (Number(l.total_weight_kg) || 0), 0),
       pallets: route.loads.reduce((s, l) => s + (Number(l.total_pallet_count) || 0), 0),
-      value: allItems.reduce((s, i) => s + (Number(i.fiscal_documents?.value) || 0), 0),
+      value: documents.reduce((sum,document)=>sum+document.valor,0),
     };
   };
 
@@ -576,27 +577,7 @@ export default function RoutePlanning() {
   const buildRouteRomaneio = (route: RoutePlan) => {
     const vehicle = vehicles.find(candidate => candidate.id === route.vehicle_id);
     const driver = drivers.find(candidate => candidate.id === route.driver_id);
-    const docs: RomaneioDoc[] = sortLoadsByRecipient(route.loads).flatMap(load =>
-      sortItemsByRecipient(load.items).map(item => {
-        const fd = item.fiscal_documents;
-        const raw = fd?.issue_date;
-        const s = raw ? String(raw).substring(0, 10) : '';
-        const d = s ? new Date(s + 'T12:00:00') : null;
-        const emissao = d && !isNaN(d.getTime()) ? d.toLocaleDateString('pt-BR') : '';
-        return {
-          city: fd?.recipient_city || 'SEM CIDADE',
-          state: fd?.recipient_state || '',
-          remetente: fd?.remitter || '—',
-          destinatario: fd?.recipient || '—',
-          bairro: fd?.recipient_neighborhood || '—',
-          nfNumber: fd?.invoice_number || '—',
-          emissao,
-          valor: Number(fd?.value) || 0,
-          peso: Number(item.weight_kg) || Number(fd?.weight_kg) || 0,
-          volumes: Number(item.pallet_count) || 0,
-        };
-      })
-    );
+    const docs = sortLoadsByRecipient(route.loads).flatMap(load=>buildLoadRomaneioDocuments(sortItemsByRecipient(load.items)));
     return {
       routeName: route.name,
       vehicleInfo: vehicle ? `Veículo: ${vehicle.plate}${vehicle.nickname ? ` (${vehicle.nickname})` : ''}${vehicle.max_pallets ? ` - ${vehicle.max_pallets}p` : ''}` : undefined,
@@ -779,13 +760,14 @@ export default function RoutePlanning() {
               </TableHeader>
               <TableBody>
                 {filteredLoads.map(l => {
-                  const totalValue = l.items.reduce((s, i) => s + (Number(i.fiscal_documents?.value) || 0), 0);
+                  const documents = buildLoadRomaneioDocuments(l.items);
+                  const totalValue = documents.reduce((sum,document)=>sum+document.valor,0);
                   return (
                     <TableRow key={l.id} className={selectedLoads.has(l.id) ? 'bg-primary/5' : ''}>
                       <TableCell><Checkbox aria-label={`Selecionar carga ${l.load_number}`} checked={selectedLoads.has(l.id)} onCheckedChange={() => toggleLoad(l.id)} /></TableCell>
                       <TableCell className="font-medium text-sm">{l.load_number}</TableCell>
                       <TableCell><Badge variant="outline" className="text-xs">{l.destination || '—'}</Badge></TableCell>
-                      <TableCell className="text-sm text-right">{l.items.length}</TableCell>
+                      <TableCell className="text-sm text-right">{documents.length}</TableCell>
                       <TableCell className="text-sm text-right">{(Number(l.total_weight_kg) || 0).toFixed(0)}</TableCell>
                       <TableCell className="text-sm text-right">{l.total_pallet_count || 0}</TableCell>
                       <TableCell className="text-sm text-right font-medium">
@@ -976,7 +958,7 @@ export default function RoutePlanning() {
                           <div className="flex items-center gap-2">
                             <span className="text-xs font-bold text-muted-foreground">{loadIdx + 1}</span>
                             <span className="font-medium text-sm">{load.destination || '—'}</span>
-                            <Badge variant="secondary" className="text-xs">{load.items.length} NF-es</Badge>
+                            <Badge variant="secondary" className="text-xs">{buildLoadRomaneioDocuments(load.items).length} NF-es</Badge>
                             <span className="text-xs text-muted-foreground">
                               {(Number(load.total_weight_kg) || 0).toFixed(0)} kg • {load.total_pallet_count || 0} vol
                             </span>
@@ -1006,20 +988,17 @@ export default function RoutePlanning() {
                             </TableRow>
                           </TableHeader>
                           <TableBody>
-                            {sortItemsByRecipient(load.items).map(item => {
-                              const fd = item.fiscal_documents;
-                              return (
-                                <TableRow key={item.id}>
-                                  <TableCell className="text-xs font-medium">{fd?.invoice_number || '—'}</TableCell>
-                                  <TableCell className="text-xs">{fd?.remitter || '—'}</TableCell>
-                                  <TableCell className="text-xs">{fd?.recipient || '—'}</TableCell>
-                                  <TableCell className="text-xs">{fd?.recipient_city || '—'}</TableCell>
-                                  <TableCell className="text-xs text-right">{fd?.weight_kg ? Number(fd.weight_kg).toFixed(1) : '—'}</TableCell>
-                                  <TableCell className="text-xs text-right">{item.pallet_count || 0}</TableCell>
-                                  <TableCell className="text-xs text-right">{fd?.value ? `R$ ${Number(fd.value).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}` : '—'}</TableCell>
-                                </TableRow>
-                              );
-                            })}
+                            {buildLoadRomaneioDocuments(sortItemsByRecipient(load.items)).map(document => (
+                              <TableRow key={document.id}>
+                                <TableCell className="text-xs font-medium">{document.nfNumber}</TableCell>
+                                <TableCell className="text-xs">{document.remetente}</TableCell>
+                                <TableCell className="text-xs">{document.destinatario}</TableCell>
+                                <TableCell className="text-xs">{document.city}</TableCell>
+                                <TableCell className="text-xs text-right">{document.peso.toFixed(1)}</TableCell>
+                                <TableCell className="text-xs text-right">{document.volumes}</TableCell>
+                                <TableCell className="text-xs text-right">R$ {document.valor.toLocaleString('pt-BR',{minimumFractionDigits:2})}</TableCell>
+                              </TableRow>
+                            ))}
                           </TableBody>
                         </Table>
                       </div>

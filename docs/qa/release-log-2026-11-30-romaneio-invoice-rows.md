@@ -1,0 +1,13 @@
+# Log de release — romaneio por nota, sem repetir produtos — 2026-11-30
+
+Base publicada 37539717563016497c78bbad21e2b682a2047eca. Checkout isolado C:/Users/Budinha Yamaguti/Downloads/AGV ROMANEIO NOTAS. Defeito confirmado por consulta somente de leitura: a expansão XML mantém uma NF por identidade fiscal, mas o relatório mapeava cada alocação de produto para uma nova linha com o valor integral da NF. Não é duplicação de notas importadas. O caso observado de cidade contém 186 produtos em 11 notas.
+
+Contrato corrigido: impressão individual, impressão em lote e roteirização usam um agrupador único por carga + UUID fiscal. Valor fiscal contado uma vez por NF; peso e paletes somados das alocações físicas. Peso zero não dispara fallback indevido ao peso integral; fallback à nota usado uma vez somente se não houver pesos de alocação. Números de nota iguais de documentos distintos e itens manuais sem vínculo permanecem separados. Dados de produtos usados pelo motorista não são removidos ou alterados. As contagens e valores da tela de roteirização também passam a usar notas únicas.
+
+Leitura do romaneio paginada em faixas explícitas de 500 produtos, com filtro de tenant/carga em cada página, ordem estável e lotes de até 100 cargas. Falha de uma página cancela a geração, sem imprimir uma lista parcial. Mantida a FK explícita load_items_fiscal_tenant_fkey. Histórico continua vindo da carga pedida; sem trocar a origem por uma view que apagaria tentativas antigas na reimpressão.
+
+Sem migration, RPC nova, Edge, alteração de saldo, exclusão de dados ou emissão fiscal. Peso/paletes persistidos foram conferidos e não apresentam a multiplicação de valores do relatório. Retorno possível ao frontend 37539717; não há banco para reverter. Nenhum registro real foi gravado como teste.
+
+Validação local: 23 testes focados aprovados. Cobrem 28 produtos em uma NF, exemplo de 186 produtos em 11 notas, números fiscais iguais com identidades diferentes, separação por carga, itens manuais, pesos zero/nulos, mais de 1.000 produtos com paginação e falha de página. Integração PGlite executa a expansão SQL real e passa essas linhas ao renderizador, conferindo uma NF, valor único e manutenção dos dois produtos. Impressão HTML continua escapando texto e preservando o formato visual. Typecheck/lint e gate integral serão registrados no PR e artefato externo.
+
+Promoção exige validate, oito shards unitários e database-and-e2e do mesmo candidato, árvore da merge idêntica e alias release.json/backend conferidos. Não ignorar testes, aumentar limites de bundle ou reescrever SQL/manifestos aplicados. Limite: sem entrega ou emissão fiscal de teste em produção; após publicar, gerar novamente o romaneio para obter a versão corrigida.
