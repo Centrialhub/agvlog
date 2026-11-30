@@ -12,7 +12,10 @@ insert into public.fiscal_documents(id,tenant_id,document_type,invoice_number,st
  ('94000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001','inbound','QA-PRODUCTS-NATIVE','confirmed',90,3,180,
  '{"invoice_products":{"version":1,"items":[{"line":1,"code":"SAB","description":"Sabonete","quantity":12,"unit":"CX","total":120},{"line":2,"code":"DES","description":"Desodorante","quantity":3,"unit":"UN","total":60}]}}');
 set local role authenticated;
-select public.assign_fiscal_documents_to_load_v2('20000000-0000-4000-8000-000000000001','70000000-0000-4000-8000-000000000001',array['94000000-0000-4000-8000-000000000001'::uuid]);
+do $attach$ declare tenant constant uuid:='20000000-0000-4000-8000-000000000001';load_id constant uuid:='70000000-0000-4000-8000-000000000001';doc constant uuid:='94000000-0000-4000-8000-000000000001';context jsonb;begin
+ context:=public.get_load_document_change_context(tenant,load_id,array[doc]);
+ perform public.change_load_documents_v2(jsonb_build_object('tenant_id',tenant,'load_id',load_id,'document_ids',jsonb_build_array(doc),'request_id',gen_random_uuid(),'action','attach','revision',context->>'revision','reason','QA produtos individuais','target_stop',jsonb_build_object('mode','existing','stop_id','82000000-0000-4000-8000-000000000001')));
+end;$attach$;
 select public.assign_fiscal_documents_to_load_v2('20000000-0000-4000-8000-000000000001','70000000-0000-4000-8000-000000000001',array['94000000-0000-4000-8000-000000000001'::uuid]);
 do $products$ begin
  if (select count(*) from public.load_items where fiscal_document_id='94000000-0000-4000-8000-000000000001')<>2
@@ -23,7 +26,6 @@ do $products$ begin
   raise exception 'invoice_product_native_assignment_failed';end if;
 end;$products$;
 reset role;
-insert into public.dispatch_stop_documents(tenant_id,dispatch_stop_id,fiscal_document_id,load_id) values('20000000-0000-4000-8000-000000000001','82000000-0000-4000-8000-000000000001','94000000-0000-4000-8000-000000000001','70000000-0000-4000-8000-000000000001');
 select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000003',true);
 select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000003","role":"authenticated","active_tenant_id":"20000000-0000-4000-8000-000000000001"}',true);
 select set_config('request.headers','{"x-agvlog-tenant-id":"20000000-0000-4000-8000-000000000001"}',true);
