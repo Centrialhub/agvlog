@@ -44,6 +44,7 @@ it('moves the entire invoice with its CT-e directly between loads and preserves 
  const p={tenant_id:i.tenant,source_load_id:source,target_load_id:target,item_ids:itemIds,expected_document_ids:[doc],revision:context.revision,request_id:i.request2,reason:'Remanejo operacional conferido QA',target_stop:{mode:'unassigned'}};
  const before=await fiscal();await expect(command('replan_load_items',p)).rejects.toThrow('replanning_requires_fiscal_review');
  await forward();const result=await command('replan_load_items',p);expect(result.moved).toBe(2);expect(await command('replan_load_items',p)).toEqual(result);expect(await fiscal()).toBe(before);
+ expect((await db.query('select load_id,cte_emitted_outbound_id from fiscal_documents where id=$1',[doc])).rows).toEqual([{load_id:target,cte_emitted_outbound_id:cte}]);
 });
 it.each(['delivered','returned','cancelled'])('does not erase final result %s during operational movement',async status=>{
  await forward();await db.query('update fiscal_documents set status=$1 where id=$2',[status,doc]);

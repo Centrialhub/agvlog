@@ -46,11 +46,13 @@ do $movement$ declare f remanagement_fixture_ids%rowtype;p jsonb;r jsonb;item_id
   'revision',public.get_load_replanning_context(f.t,f.l2,f.l)->>'revision','request_id',gen_random_uuid(),'reason','QA remanejo direto com CT-e preservado','target_stop',jsonb_build_object('mode','unassigned'));
  r:=public.replan_load_items(p);
  if public.replan_load_items(p) is distinct from r or (r->>'moved')::int<>2 then raise exception 'cte_move_or_replay_failed';end if;
- if (select load_id from public.fiscal_documents where id=f.d) is distinct from f.l
-  or (select cte_emitted_outbound_id from public.fiscal_documents where id=f.d) is distinct from f.c
-  or (select to_jsonb(c) from public.cte_documents c where c.id=f.c) is distinct from f.cte_before
-  or (select to_jsonb(d) from public.fiscal_documents d where d.id=f.c) is distinct from f.out_before
-  or (select to_jsonb(b) from public.cte_batches b where b.id=f.b) is distinct from f.batch_before then raise exception 'issued_fiscal_identity_changed';end if;
+ if (select load_id from public.fiscal_documents where id=f.d) is distinct from f.l then raise exception 'invoice_target_not_preserved';end if;
+ if (select cte_emitted_outbound_id from public.fiscal_documents where id=f.d) is distinct from f.c then raise exception 'invoice_cte_link_changed';end if;
+ if (select to_jsonb(c) from public.cte_documents c where c.id=f.c) is distinct from f.cte_before then
+  raise exception 'cte_catalog_changed keys=%',(select array_agg(a.key) from jsonb_each(f.cte_before) a where a.value is distinct from (select to_jsonb(c)->a.key from public.cte_documents c where c.id=f.c));end if;
+ if (select to_jsonb(d) from public.fiscal_documents d where d.id=f.c) is distinct from f.out_before then
+  raise exception 'cte_outbound_changed keys=%',(select array_agg(a.key) from jsonb_each(f.out_before) a where a.value is distinct from (select to_jsonb(d)->a.key from public.fiscal_documents d where d.id=f.c));end if;
+ if (select to_jsonb(b) from public.cte_batches b where b.id=f.b) is distinct from f.batch_before then raise exception 'cte_batch_changed';end if;
 end;$movement$;
 reset role;
 rollback;
