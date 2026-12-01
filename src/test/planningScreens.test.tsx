@@ -75,6 +75,7 @@ vi.mock('@/integrations/supabase/client',()=>({supabase:{rpc:mock.rpc,from:(tabl
 const trip='80000000-0000-4000-8000-000000000001';let client:QueryClient;
 beforeEach(()=>{vi.clearAllMocks();localStorage.clear();mock.tripId=null;mock.loadError=false;mock.tripLinksError=false;mock.itemsError=false;mock.load.status='ready';
   mock.assertPlan.mockResolvedValue(undefined);
+  mock.itemRefetch.mockResolvedValue({data:mock.items,error:null});
   mock.prepare.mockResolvedValue({name:'Carga QA',stops:[{id:'stop-0',recipient_name:'Destino QA',destination:'Destino QA',
     load_ids:['load'],fiscal_document_ids:['doc-1','doc-2'],invoice_numbers:[],total_weight_kg:30,total_volume_m3:2,
     total_pallet_count:2,total_value:0,service_time_minutes:20,priority:0,risk_level:'normal'}]});
@@ -94,6 +95,28 @@ async function seedPending(){
   await expect(outbox.dispatch('tenant','actor','load:load',body)).rejects.toThrow('Offline');
 }
 describe('real planning screens with isolated transport (not authenticated browser E2E)',()=>{
+  it('confirms direct dispatch with saved personnel and one canonical send, without opening the editor',async()=>{
+    mock.prepare.mockResolvedValueOnce({name:'Carga QA',draftId:'draft',draftVersion:'v1',stops:[{id:'s1',recipient_name:'Destino QA',destination:'Destino QA',
+      load_ids:['load'],fiscal_document_ids:['doc-1','doc-2'],invoice_numbers:[],total_weight_kg:30,total_volume_m3:2,total_pallet_count:2,total_value:0,
+      service_time_minutes:20,priority:0,risk_level:'normal',latitude:null,longitude:null,location_source:'legacy_coordinates',
+      location_address:'Rua documental QA',location_exception_reason:'Operação confirmou endereço documental para despacho.'}]});
+    show('load');fireEvent.click(await screen.findByRole('button',{name:'Despachar'}));const dialog=await screen.findByRole('dialog');
+    expect(mock.prepare).not.toHaveBeenCalled();expect(within(dialog).queryByRole('combobox')).not.toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole('button',{name:'Sim, despachar'}));
+    await waitFor(()=>expect(dispatchCalls()).toHaveLength(1));
+    expect(mock.prepare.mock.calls[0][5]).toEqual({direct:true});
+    expect(dispatchCalls()[0][1]._payload).toMatchObject({driver_id:'driver',vehicle_id:'vehicle',planning_draft_id:'draft',
+      stops:[{fiscal_document_ids:['doc-1','doc-2'],location_address:'Rua documental QA',latitude:null,longitude:null}]});
+  });
+  it('cancels direct confirmation without preparing or dispatching and blocks when fresh notes fail',async()=>{
+    show('load');fireEvent.click(await screen.findByRole('button',{name:'Despachar'}));
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button',{name:'Cancelar'}));
+    expect(mock.prepare).not.toHaveBeenCalled();expect(dispatchCalls()).toHaveLength(0);
+    mock.itemRefetch.mockResolvedValueOnce({data:undefined,error:new Error('failed')});
+    fireEvent.click(screen.getByRole('button',{name:'Despachar'}));fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button',{name:'Sim, despachar'}));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Não foi possível atualizar');
+    expect(mock.prepare).not.toHaveBeenCalled();expect(dispatchCalls()).toHaveLength(0);
+  });
   it('authorizes pending locations together while lookup is slow, cancels it, preserves confirmed points and sends textual addresses',async()=>{
     const stop=(id:string,doc:string)=>({id,destination:id,recipient_name:id,client_id:id,load_ids:['load'],
       fiscal_document_ids:[doc],invoice_numbers:[],location_address:`Rua documental ${id}, 50, Cidade QA`,total_weight_kg:0,total_volume_m3:0,
@@ -103,7 +126,7 @@ describe('real planning screens with isolated transport (not authenticated brows
     mock.prepare.mockImplementationOnce((_tenant,_load,_items,s,onPrepared)=>{
       signal=s;onPrepared(plan);return new Promise(resolve=>{finish=resolve;});
     });
-    show('load');fireEvent.click(await screen.findByRole('button',{name:'Despachar'}));const dialog=await screen.findByRole('dialog');
+    show('load');fireEvent.click(await screen.findByRole('button',{name:'Revisar despacho'}));const dialog=await screen.findByRole('dialog');
     fireEvent.click(await within(dialog).findByRole('button',{name:'Liberar despacho sem ajustar o mapa'}));
     const authorize=within(dialog).getByRole('button',{name:'Autorizar despacho com 1 local(is) pendente(s)'});
     const reason=within(dialog).getByLabelText('Justificativa da liberação das paradas pendentes');
@@ -128,7 +151,7 @@ describe('real planning screens with isolated transport (not authenticated brows
     mock.prepare.mockResolvedValueOnce({name:'QA',stops:[stop('s1','doc-1'),stop('s2','doc-2')],locationWarning:'Busca interrompida.'});
     mock.resolveLocations.mockImplementationOnce(async(stops)=>stops.map((s:Record<string,unknown>)=>({...s,
       latitude:-16,longitude:-44,location_source:'address_geocoded'})));
-    show('load');fireEvent.click(await screen.findByRole('button',{name:'Despachar'}));const dialog=await screen.findByRole('dialog');
+    show('load');fireEvent.click(await screen.findByRole('button',{name:'Revisar despacho'}));const dialog=await screen.findByRole('dialog');
     const create=await within(dialog).findByRole('button',{name:/Criar Viagem com 2/});expect(create).toBeDisabled();
     fireEvent.click(within(dialog).getAllByRole('button',{name:'Confirmar endereço ou ponto no mapa'})[0]);
     fireEvent.click(within(dialog).getByLabelText('Selecionar localização dispatch-stop-0'));
@@ -147,7 +170,7 @@ describe('real planning screens with isolated transport (not authenticated brows
       load_ids:['load'],fiscal_document_ids:['doc-1','doc-2'],invoice_numbers:[],total_weight_kg:30,total_volume_m3:2,
       total_pallet_count:2,total_value:0,service_time_minutes:20,priority:0,risk_level:'normal',
       location_address:'Rua anterior, 10',latitude:-16,longitude:-44,location_source:'map_selected'}]});
-    show('load');fireEvent.click(await screen.findByRole('button',{name:'Despachar'}));const dialog=await screen.findByRole('dialog');
+    show('load');fireEvent.click(await screen.findByRole('button',{name:'Revisar despacho'}));const dialog=await screen.findByRole('dialog');
     await within(dialog).findByRole('button',{name:'Local verificado — revisar'});
     fireEvent.change(within(dialog).getByLabelText('Destino parada 1'),{target:{value:'Rua nova, 20'}});
     expect(within(dialog).queryByText('Rua anterior, 10')).not.toBeInTheDocument();
@@ -166,7 +189,7 @@ describe('real planning screens with isolated transport (not authenticated brows
     mock.prepare.mockImplementationOnce((_tenant,_load,_items,_signal,onPrepared:(plan:LoadDispatchPreparation)=>void)=>{
       onPrepared(plan);return new Promise(resolve=>{finish=()=>resolve({...plan,locationWarning:'Serviço indisponível. As notas continuam distribuídas.'});});
     });
-    show('load');fireEvent.click(await screen.findByRole('button',{name:'Despachar'}));const dialog=await screen.findByRole('dialog');
+    show('load');fireEvent.click(await screen.findByRole('button',{name:'Revisar despacho'}));const dialog=await screen.findByRole('dialog');
     expect(await within(dialog).findByRole('status')).toHaveTextContent('Notas distribuídas. Consultando os locais');
     expect(within(dialog).getByRole('button',{name:/Criar Viagem com 1/})).toBeDisabled();
     fireEvent.click(within(dialog).getByText(/Notas distribuídas automaticamente/));
@@ -182,7 +205,7 @@ describe('real planning screens with isolated transport (not authenticated brows
       latitude:-16,longitude:-44,location_source:'map_selected',planned_arrival_at:'2030-01-01T12:00:00Z',delivery_window_start:'08:00'});
     mock.prepare.mockResolvedValueOnce({name:'Rota já planejada',draftId:'draft',draftVersion:'v1',driverId:'driver',vehicleId:'vehicle',
       plannedStart:'2030-01-01T10:00:00Z',stops:[stop('Entrega 2','doc-2'),stop('Entrega 1','doc-1')]});
-    show('load');fireEvent.click(await screen.findByRole('button',{name:'Despachar'}));const dialog=await screen.findByRole('dialog');
+    show('load');fireEvent.click(await screen.findByRole('button',{name:'Revisar despacho'}));const dialog=await screen.findByRole('dialog');
     fireEvent.click(await within(dialog).findByRole('button',{name:/Criar Viagem com 2/}));
     await waitFor(()=>expect(dispatchCalls()).toHaveLength(1));
     expect(dispatchCalls()[0][1]._payload).toMatchObject({planning_draft_id:'draft',route_name:'Rota já planejada',planned_start_at:'2030-01-01T10:00:00.000Z',
@@ -191,7 +214,7 @@ describe('real planning screens with isolated transport (not authenticated brows
   });
   it('LoadDetail does not dispatch when the saved route changed in another screen',async()=>{
     mock.assertPlan.mockRejectedValueOnce(new Error('A rota foi alterada em outra tela.'));
-    show('load');fireEvent.click(await screen.findByRole('button',{name:'Despachar'}));const dialog=await screen.findByRole('dialog');
+    show('load');fireEvent.click(await screen.findByRole('button',{name:'Revisar despacho'}));const dialog=await screen.findByRole('dialog');
     fireEvent.click(await within(dialog).findByRole('button',{name:'Confirmar endereço ou ponto no mapa'}));
     fireEvent.click(within(dialog).getByLabelText('Selecionar localização dispatch-stop-0'));
     fireEvent.click(await within(dialog).findByRole('button',{name:/Criar Viagem com 1/}));
@@ -200,7 +223,7 @@ describe('real planning screens with isolated transport (not authenticated brows
   });
   it('LoadDetail keeps preparation failures visible and blocks empty fallback dispatch',async()=>{
     mock.prepare.mockRejectedValueOnce(new Error('Não foi possível carregar o planejamento.'));
-    show('load');fireEvent.click(await screen.findByRole('button',{name:'Despachar'}));const dialog=await screen.findByRole('dialog');
+    show('load');fireEvent.click(await screen.findByRole('button',{name:'Revisar despacho'}));const dialog=await screen.findByRole('dialog');
     expect(await within(dialog).findByRole('alert')).toHaveTextContent('Não foi possível carregar o planejamento.');
     expect(within(dialog).getByRole('button',{name:/Criar Viagem/})).toBeDisabled();expect(dispatchCalls()).toHaveLength(0);
   });
@@ -215,7 +238,7 @@ describe('real planning screens with isolated transport (not authenticated brows
     expect(screen.queryByText('Crie uma viagem antes de colocar a carga em trânsito.')).not.toBeInTheDocument();
   });
   it('LoadDetail sends every document through the shared durable dispatch client',async()=>{
-    show('load');fireEvent.click(await screen.findByRole('button',{name:'Despachar'}));
+    show('load');fireEvent.click(await screen.findByRole('button',{name:'Revisar despacho'}));
     const dialog=await screen.findByRole('dialog');expect(within(dialog).getByLabelText('Motorista')).toHaveAttribute('role','combobox');
     await within(dialog).findByRole('button',{name:/Criar Viagem com 1/});
     expect(within(dialog).getByLabelText('Veículo')).toHaveAttribute('role','combobox');
@@ -232,7 +255,7 @@ describe('real planning screens with isolated transport (not authenticated brows
     await waitFor(()=>expect(mock.toast).toHaveBeenCalledWith({title:'Viagem criada com sucesso'}));
   });
   it('LoadDetail does not create an empty extra stop with all documents silently left on the first',async()=>{
-    show('load');fireEvent.click(await screen.findByRole('button',{name:'Despachar'}));const dialog=await screen.findByRole('dialog');
+    show('load');fireEvent.click(await screen.findByRole('button',{name:'Revisar despacho'}));const dialog=await screen.findByRole('dialog');
     await within(dialog).findByRole('button',{name:/Criar Viagem com 1/});
     fireEvent.click(within(dialog).getByRole('button',{name:'+ Parada'}));
     fireEvent.change(within(dialog).getByLabelText('Destino parada 2'),{target:{value:'Destino adicional'}});
@@ -251,14 +274,14 @@ describe('real planning screens with isolated transport (not authenticated brows
     await waitFor(()=>expect(mock.toast).toHaveBeenCalledWith({title:'Despacho confirmado'}));
   });
   it('LoadDetail blocks dispatch before transport when the physical stop has no coordinates',async()=>{
-    show('load');fireEvent.click(await screen.findByRole('button',{name:'Despachar'}));const dialog=await screen.findByRole('dialog');
+    show('load');fireEvent.click(await screen.findByRole('button',{name:'Revisar despacho'}));const dialog=await screen.findByRole('dialog');
     await within(dialog).findByRole('button',{name:/Criar Viagem com 1/});
     expect(within(dialog).getByRole('button',{name:/Criar Viagem com 1/})).toBeDisabled();
     expect(within(dialog).getByText(/Falta confirmar 1 parada/)).toBeInTheDocument();
     expect(dispatchCalls()).toHaveLength(0);
   });
   it('LoadDetail sends a detailed audited exception when location cannot be verified',async()=>{
-    show('load');fireEvent.click(await screen.findByRole('button',{name:'Despachar'}));const dialog=await screen.findByRole('dialog');
+    show('load');fireEvent.click(await screen.findByRole('button',{name:'Revisar despacho'}));const dialog=await screen.findByRole('dialog');
     await within(dialog).findByRole('button',{name:/Criar Viagem com 1/});
     fireEvent.change(within(dialog).getByLabelText('Exceção operacional (mínimo 20 caracteres)'),{
       target:{value:'Acesso rural ainda sem endereço cartográfico confirmado.'},
@@ -271,7 +294,7 @@ describe('real planning screens with isolated transport (not authenticated brows
     })]);
   });
   it('LoadDetail assigns separate documents to two stops using the actual selector',async()=>{
-    show('load');fireEvent.click(await screen.findByRole('button',{name:'Despachar'}));const dialog=await screen.findByRole('dialog');
+    show('load');fireEvent.click(await screen.findByRole('button',{name:'Revisar despacho'}));const dialog=await screen.findByRole('dialog');
     await within(dialog).findByRole('button',{name:/Criar Viagem com 1/});
     fireEvent.click(within(dialog).getAllByRole('button',{name:'Confirmar endereço ou ponto no mapa'})[0]);
     fireEvent.click(within(dialog).getByLabelText('Selecionar localização dispatch-stop-0'));
