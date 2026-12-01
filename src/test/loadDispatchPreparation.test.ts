@@ -46,6 +46,24 @@ it('sem rascunho gera paradas por destinatário, ordena e distribui todas as not
  expect(plan.stops.every(s=>s.latitude===-16&&s.location_source==='address_geocoded')).toBe(true);
  expect(m.search).toHaveBeenCalledTimes(1);expect(m.filters).toHaveBeenCalledWith('fiscal_documents','tenant_id','tenant');
 });
+it('despacho direto recompõe o rascunho vazio e mantém todas as notas sem consultar o provedor',async()=>{
+ m.drafts=[{...draft(),route_config:{load_ids:['load'],loads:[{id:'load'}]}}];
+ const plan=await prepareLoadDispatch('tenant',{id:'load',load_number:'1',destination:'Rota'},items,new AbortController().signal,undefined,{direct:true});
+ expect(plan).toMatchObject({draftId:'draft',draftVersion:'v1'});
+ expect(plan.stops.flatMap(s=>s.fiscal_document_ids).sort()).toEqual(['d1','d2']);
+ expect(plan.stops.every(s=>s.latitude===null&&s.longitude===null&&s.location_exception_reason!.length>=20)).toBe(true);
+ expect(m.search).not.toHaveBeenCalled();
+});
+it('despacho direto recompõe notas alteradas mas preserva um planejamento completo e seus pontos verificados',async()=>{
+ m.drafts=[draft()];
+ const rebuilt=await prepareLoadDispatch('tenant',{id:'load',load_number:'1',destination:null},items,new AbortController().signal,undefined,{direct:true});
+ expect(rebuilt.stops.flatMap(s=>s.fiscal_document_ids).sort()).toEqual(['d1','d2']);
+ m.drafts=[draft([stop(),{...stop('s2','d2'),client_id:'c2'}])];
+ const valid=await prepareLoadDispatch('tenant',{id:'load',load_number:'1',destination:null},items,new AbortController().signal,undefined,{direct:true});
+ expect(valid.stops[0]).toMatchObject({latitude:-16,longitude:-44,location_source:'map_selected'});
+ expect(m.search).not.toHaveBeenCalled();
+ expect(()=>savedLoadDispatchPlan([{...draft(),load_ids:['load','another']}],'tenant','load',['d1'],true)).toThrow('outras cargas');
+});
 it('publica todas as vinculações antes de aguardar a consulta lenta de endereços',async()=>{
  let finish!:(value:unknown)=>void;
  const prepared=vi.fn();m.search.mockImplementationOnce(()=>new Promise(resolve=>{finish=resolve;}));

@@ -28,7 +28,7 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import {
   ArrowLeft, ArrowRight, FileText, Truck, User,
-  MapPin, Calendar, AlertTriangle, Send, Route as RouteIcon,
+  MapPin, Calendar, AlertTriangle, Route as RouteIcon,
 } from 'lucide-react';
 import { getErrorMessage } from '@/lib/errors';
 import {
@@ -45,6 +45,7 @@ import {DispatchDocumentAssignments,assignDispatchDocument} from '@/components/l
 import {GeocodingAttribution} from '@/components/maps/GeocodingAttribution';
 import {DispatchPendingLocationRelease} from '@/components/loads/DispatchPendingLocationRelease';
 import type {RouteStopDraft} from '@/lib/route-planning/routePlanningTypes';
+import {DirectLoadDispatch} from '@/components/loads/DirectLoadDispatch';
 
 interface DispatchStopInput {
   planned?: RouteStopDraft;
@@ -522,13 +523,18 @@ export default function LoadDetail() {
             </Button>
           )}
           {['ready', 'loaded', 'loading'].includes(load.status) && !load.trip_id && (
+            <><DirectLoadDispatch load={load} disabled={itemsQuery.isPending||itemsQuery.isError||createTrip.isPending||documentsQuery.isPending||!!documentsQuery.error}
+              refresh={async()=>{const [freshLoad,freshItems]=await Promise.all([refetch(),itemsQuery.refetch()]);
+                if(freshLoad.error||freshItems.error||!freshLoad.data||!freshItems.data)throw new Error('Não foi possível atualizar a carga e as notas. Tente novamente.');
+                return {load:freshLoad.data,items:freshItems.data};}}
+              onConfirmed={()=>{toast({title:'Carga despachada com sucesso'});void refetch();void qc.invalidateQueries({queryKey:['loads']});}}/>
             <Dialog open={dispatchOpen} onOpenChange={(v) => { setDispatchOpen(v); if (v) void populateStopsFromItems(); else preparationAbort.current?.abort(); }}>
               <DialogTrigger asChild>
                 <Button 
                   size="sm" 
                   disabled={itemsQuery.isPending||itemsQuery.isError||createTrip.isPending || documentsQuery.isPending || !!documentsQuery.error}
                 >
-                  <Send className="h-3 w-3 mr-1" /> Despachar
+                  <RouteIcon className="h-3 w-3 mr-1" /> Revisar despacho
                 </Button>
               </DialogTrigger>
               <DialogContent className="max-w-lg">
@@ -662,7 +668,7 @@ export default function LoadDetail() {
                   </Button>
                 </div>
               </DialogContent>
-            </Dialog>
+            </Dialog></>
           )}
         </div>
       </div>
