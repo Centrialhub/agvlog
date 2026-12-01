@@ -1,0 +1,7 @@
+{
+  "formatVersion": 1,
+  "purpose": "agvlog-planned-fiscal-detach-only",
+  "filename": "20261201113756_planned_fiscal_note_detach.sql",
+  "sha256": "0fa5a7dd0b8328c437c9b3acd3e7a72312adf517d3ca67c38078530c4ae5fa56",
+  "preservedPortalCnpjManifestSha256": "e27f40aa35b1ccae1521bc8107144bb2819127cd7706d8d9d04db96b0d7d4292"
+}

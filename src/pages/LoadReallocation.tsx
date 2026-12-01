@@ -1,3 +1,4 @@
+import { filterWholeLoadInvoices, summarizeMovementInvoice } from '@/lib/loads/movementInvoices';
 import { useState, useMemo, useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useLoadsPage, Load } from '@/hooks/useLoads';
@@ -64,7 +65,7 @@ function LoadColumn({ load, items, isLoading, vehicles, selectedItems, onToggleI
   const filteredItems = useMemo(() => {
     const q = search.trim().toLowerCase();
     if (!q) return items;
-    return items.filter(i => {
+    return filterWholeLoadInvoices(items, i => {
       const fd = fiscalDetails(i.fiscal_documents);
       const desc = (i.item_description || '').toLowerCase();
       const remitter = (fd?.remitter || '').toLowerCase();
@@ -320,7 +321,7 @@ function LoadColumn({ load, items, isLoading, vehicles, selectedItems, onToggleI
               const fd = fiscalDetails(item.fiscal_documents);
               const invoice = fd?.invoice_number;
               const orderNum = item.orders?.order_number;
-              const key = invoice ? `INV-${item.fiscal_document_id || item.id}-${invoice}` : (orderNum ? `ORD-${orderNum}` : `ID-${item.id}`);
+              const key = item.fiscal_document_id ? `INV-${item.fiscal_document_id}` : (orderNum ? `ORD-${orderNum}` : `ID-${item.id}`);
               
               if (!acc[key]) acc[key] = { items: [], totalValue: 0, invoice: invoice ?? null, countedDocuments: new Set<string>() };
               acc[key].items.push(item);
@@ -348,7 +349,7 @@ function LoadColumn({ load, items, isLoading, vehicles, selectedItems, onToggleI
                         </button>
                       )}
                       <span className="text-[9px] font-bold uppercase text-muted-foreground truncate flex-1 min-w-0">
-                        {group.invoice ? `NF ${group.invoice}` : group.items[0]?.orders?.order_number ? `PED ${group.items[0].orders.order_number}` : 'Itens sem Doc'}
+                        {group.items[0]?.fiscal_document_id ? `NF ${group.invoice || 'sem número'}` : group.items[0]?.orders?.order_number ? `PED ${group.items[0].orders.order_number}` : 'Itens sem Doc'}
                       </span>
                     </div>
                     {group.totalValue > 0 && (
@@ -359,13 +360,13 @@ function LoadColumn({ load, items, isLoading, vehicles, selectedItems, onToggleI
                   </div>
 
                   <div className="space-y-1">
-                    {group.items.map(item => {
-                      const selected = selectedItems.has(item.id);
+                    {summarizeMovementInvoice(group.items).map(item => {
+                      const selected = item.fiscal_document_id ? allSelected : selectedItems.has(item.id);
                       const fd = fiscalDetails(item.fiscal_documents);
                       return (
                         <button
                           key={item.id}
-                          onClick={() => onToggleItem(item.id)}
+                          onClick={() => { if (isTarget) return; if (item.fiscal_document_id) onSelectMany?.(group.items.map(i=>i.id), !allSelected); else onToggleItem(item.id); }}
                           className={`w-full text-left rounded border p-2 text-xs transition-all ${
                             selected
                               ? 'bg-primary/10 border-primary/30 ring-1 ring-primary/20 shadow-sm'
@@ -396,7 +397,7 @@ function LoadColumn({ load, items, isLoading, vehicles, selectedItems, onToggleI
                           {selected && <CheckCircle className="h-3 w-3 text-primary shrink-0" />}
                         </div>
                         <div className="flex items-center gap-2 mt-0.5 text-[10px] text-muted-foreground pl-5">
-                          <span>Qtd: {item.quantity}</span>
+                          <span>{item.fiscal_document_id ? `${group.items.length} produto(s) · nota completa` : `Qtd: ${item.quantity}`}</span>
                           {item.pallet_count > 0 && <span>• {item.pallet_count} PLT</span>}
                           {item.weight_kg > 0 && <span>• {item.weight_kg.toLocaleString('pt-BR')} kg</span>}
                           {fd?.recipient_city && (

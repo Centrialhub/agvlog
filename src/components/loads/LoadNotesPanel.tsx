@@ -151,7 +151,7 @@ export default function LoadNotesPanel({ load, documents, onSaved, onLoadRemoved
     ...(!drafts.stale.includes(document.id)?drafts.rows[document.id]?.changes:{}),
   }]));
   const [metadataReview,setMetadataReview]=useState<{scope:string;items:MetadataItem[];documentLabels:Record<string,string>}|null>(null);
-  const [inboundFilters, setInboundFilters] = useState({ invoice: '', recipient: '', neighborhood: '', city: '' });
+  const [inboundFilters, setInboundFilters] = useState({ invoice: '', recipient: '', neighborhood: '', city: '', remitter: '' });
   const [debouncedInboundFilters, setDebouncedInboundFilters] = useState(inboundFilters);
 
   useEffect(() => {
@@ -173,6 +173,7 @@ export default function LoadNotesPanel({ load, documents, onSaved, onLoadRemoved
       const fNeighborhood = normalizeStr(debouncedInboundFilters.neighborhood);
       const fCity = normalizeStr(debouncedInboundFilters.city);
 
+      if (debouncedInboundFilters.remitter && !normalizeStr(d.remitter || '').includes(normalizeStr(debouncedInboundFilters.remitter))) return false;
       if (fInvoice && !docInvoice.includes(fInvoice)) return false;
       if (fRecipient && !docRecipient.includes(fRecipient)) return false;
       if (fNeighborhood && !docNeighborhood.includes(fNeighborhood)) return false;
@@ -388,7 +389,7 @@ export default function LoadNotesPanel({ load, documents, onSaved, onLoadRemoved
         <Button variant="outline" disabled={outcomeBlocked} onClick={()=>drafts.drop(Array.from(dirty))}>Descartar rascunhos</Button>
       </section>:null}
       {/* FILTROS NF */}
-      <div className="grid grid-cols-4 gap-2 px-3 py-2 border-b bg-muted/5">
+      <div className="grid grid-cols-2 lg:grid-cols-5 gap-2 px-3 py-2 border-b bg-muted/5">
         <div className="relative">
           <Search className="absolute left-2 top-1/2 -translate-y-1/2 h-3 w-3 text-muted-foreground" />
           <Input 
@@ -398,6 +399,7 @@ export default function LoadNotesPanel({ load, documents, onSaved, onLoadRemoved
             onChange={e => setInboundFilters(f => ({ ...f, invoice: e.target.value }))}
           />
         </div>
+        <Input placeholder="Fornecedor..." aria-label="Filtrar fornecedor" className="h-7 text-[11px]" value={inboundFilters.remitter} onChange={e => setInboundFilters(f => ({ ...f, remitter: e.target.value }))} />
         <Input 
           placeholder="Destinatário..." 
           className="h-7 text-[11px]" 
