@@ -1,7 +1,7 @@
 -- Synthetic, rollback-only fixture on the reviewed disposable CI stack.
 begin;
 set local statement_timeout='30s';
-do $$begin if (select count(*) from auth.users)<>7 or (select count(*) from auth.users where email like '%@agvlog-e2e.invalid')<>7 then raise exception 'isolated_seed_required';end if;end;$;
+do $$begin if (select count(*) from auth.users)<>7 or (select count(*) from auth.users where email like '%@agvlog-e2e.invalid')<>7 then raise exception 'isolated_seed_required';end if;end;$$;
 select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000002',true);
 select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000002","role":"authenticated","aal":"aal1","active_tenant_id":"20000000-0000-4000-8000-000000000001"}',true);
 select set_config('request.headers','{"x-agvlog-tenant-id":"20000000-0000-4000-8000-000000000001"}',true);
@@ -27,5 +27,5 @@ begin
  if (select load_id from fiscal_documents where id=d) is distinct from l2 then raise exception 'fiscal_reattach_failed';end if;
  if (select to_jsonb(x) from cte_documents x where id=c) is distinct from before_cte or (select to_jsonb(x) from fiscal_documents x where id=c) is distinct from before_out then raise exception 'issued_fiscal_data_changed';end if;
  if has_function_privilege('authenticated','private.can_detach_planned_fiscal_document(uuid,uuid,uuid)','execute') then raise exception 'private_classifier_exposed';end if;
-end; $;
+end; $$;
 rollback;
