@@ -10,7 +10,7 @@ describe('agrupamento da realocação de cargas', () => {
   });
 
   it('separa notas homônimas pela identidade fiscal', () => {
-    expect(source).toContain('`INV-${item.fiscal_document_id || item.id}-${invoice}`');
+    expect(source).toContain('`INV-${item.fiscal_document_id}`');
   });
 
   it('soma o valor integral uma única vez por documento', () => {
