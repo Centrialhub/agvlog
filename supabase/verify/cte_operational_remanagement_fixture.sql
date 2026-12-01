@@ -28,11 +28,14 @@ insert into public.cte_batches(id,tenant_id,grouping_mode,load_ids) select b,t,1
 insert into public.cte_documents(id,tenant_id,batch_id,cte_number,cte_series,status,sefaz_status,load_ids,fiscal_document_ids,freight_value)
  select c,t,b,'999999997','1','authorized','authorized',array[l],array[d],10 from remanagement_fixture_ids;
 update public.fiscal_documents d set cte_emitted_outbound_id=f.c,cte_emitted_at=clock_timestamp() from remanagement_fixture_ids f where d.id=f.d;
-update remanagement_fixture_ids f set cte_before=to_jsonb(c),out_before=to_jsonb(d),batch_before=to_jsonb(b)
- from public.cte_documents c,public.fiscal_documents d,public.cte_batches b where c.id=f.c and d.id=f.c and b.id=f.b;
+-- Distinct relation aliases avoid resolving c/d/b to the fixture's UUID columns.
+update remanagement_fixture_ids f set cte_before=to_jsonb(catalog),out_before=to_jsonb(outbound),batch_before=to_jsonb(batch)
+ from public.cte_documents catalog,public.fiscal_documents outbound,public.cte_batches batch where catalog.id=f.c and outbound.id=f.c and batch.id=f.b;
 set local role authenticated;
 do $movement$ declare f remanagement_fixture_ids%rowtype;p jsonb;r jsonb;item_ids uuid[];begin
  select * into f from remanagement_fixture_ids;
+ if jsonb_typeof(f.cte_before) is distinct from 'object' or jsonb_typeof(f.out_before) is distinct from 'object'
+  or jsonb_typeof(f.batch_before) is distinct from 'object' then raise exception 'complete_fiscal_snapshots_required';end if;
  p:=jsonb_build_object('tenant_id',f.t,'load_id',f.l,'document_ids',jsonb_build_array(f.d),'request_id',gen_random_uuid(),'action','detach',
   'revision',public.get_load_document_change_context(f.t,f.l,array[f.d])->>'revision','reason','QA retirada operacional com CT-e preservado','target_stop',null);
  r:=public.change_load_documents_v2(p);
