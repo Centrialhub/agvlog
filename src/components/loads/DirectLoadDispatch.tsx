@@ -17,7 +17,7 @@ export function DirectLoadDispatch({load,disabled,refresh,onConfirmed}:Props){
  const scope=`${currentTenant?.id}:${user?.id}:${load.id}`;const latest=useRef(scope);latest.current=scope;
  const controller=useRef<AbortController|null>(null);const sending=useRef(false);
  useEffect(()=>{setOpen(false);setError('');setBusy(false);return()=>controller.current?.abort();},[scope]);
- async function confirm(){
+ async function confirmDispatch(){
   if(sending.current||!currentTenant||!user)return;
   sending.current=true;setBusy(true);setError('');const context=scope,abort=new AbortController();controller.current=abort;
   try{
@@ -49,7 +49,7 @@ export function DirectLoadDispatch({load,disabled,refresh,onConfirmed}:Props){
     {error?<p role="alert" className="text-destructive">{error}</p>:null}
     {busy?<p role="status">Preparando as notas e confirmando o despacho…</p>:null}
     <div className="flex justify-end gap-2"><Button variant="outline" disabled={busy} onClick={()=>setOpen(false)}>Cancelar</Button>
-     <Button disabled={busy||!assigned} onClick={()=>void confirm()}>{busy?'Despachando…':'Sim, despachar'}</Button></div>
+     <Button disabled={busy||!assigned} onClick={()=>void confirmDispatch()}>{busy?'Despachando…':'Sim, despachar'}</Button></div>
    </div>
   </DialogContent></Dialog></>;
 }
