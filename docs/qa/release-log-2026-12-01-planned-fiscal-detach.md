@@ -19,3 +19,9 @@ O gate completo exige validate, oito shards e database-and-e2e. Fontes/manifesto
 Retorno compatível: manter forward e histórico; frontend antigo ignora a coluna adicional do contexto. Comandos antigos com revisão pendente podem exigir atualização, sem replay automático; respostas idempotentes anteriores continuam válidas. Em incidente, retirar o novo frontend/fluxo e manter os dados fiscais; não limpar CT-es ou retornar campos de emissão a nulo.
 
 Entrega operacional: guia com passos de Retirar da carga → Puxar NF em outra carga planejada; Mover cargas para seleção completa da NF; filtro de fornecedor. Situações fora do planejamento ou com entrega devem ser revisadas no fluxo específico e não recebem promessa de retirada irrestrita.
+
+## Complemento de segurança exigido pelo gate em 01/12
+
+O primeiro run foi interrompido pelo npm audit por avisos publicados/atualizados no dia: React Router e cross-spawn. Foram alteradas somente as resoluções necessárias: react-router-dom/react-router 7.18.5, cross-spawn 7.1.2 e o patch transitivo set-cookie-parser 2.7.3. Permanecem as bibliotecas major atuais, os backports vendorizados e o limite original do audit. `npm audit --audit-level=high --package-lock-only` passou, sem avisos high/critical; os avisos moderate preexistentes continuam declarados. A instalação/teste das dependências novas será feita em checkout de validação separado, preservando o node_modules compartilhado original.
+
+Referências: [React Router](https://github.com/advisories/GHSA-2rq8-3rm6-2w8f), [cross-spawn](https://github.com/advisories/GHSA-ghv9-86vm-4v8m).
