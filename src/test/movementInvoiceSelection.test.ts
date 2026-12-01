@@ -21,7 +21,7 @@ describe('selecting complete invoices instead of duplicated product rows',()=>{
 describe('explain an authoritative fiscal restriction before submitting removal',()=>{
  it('identifies the exact invoice and distinguishes fiscal linkage from a final result',()=>{
   expect(documentRemovalRestrictions({documents:[{id:'a',invoice_number:'462530',status:'confirmed',cte_emitted_outbound_id:'cte'},{id:'b',invoice_number:'9',status:'delivered'}]})).toEqual([
-   {id:'a',label:'NF 462530',reason:'CT-e emitido ou vinculado'},{id:'b',label:'NF 9',reason:'resultado final de entrega ou cancelamento'}]);
+   {id:'b',label:'NF 9',reason:'resultado final de entrega ou cancelamento'}]);
  });
  it('allows the server-reviewed planned detach while retaining final-result protection',()=>{expect(documentRemovalRestrictions({documents:[{id:'a',status:'confirmed',cte_emitted_at:'date',can_detach_preserving_fiscal:true}]})).toEqual([]);expect(documentRemovalRestrictions({documents:[{id:'a',status:'delivered',cte_emitted_at:'date',can_detach_preserving_fiscal:true}]})).toHaveLength(1);});
  it('does not mistake imported or confirmed NF-es for issued CT-es',()=>{expect(documentRemovalRestrictions({documents:[{id:'a',status:'confirmed'},{id:'b',status:'imported',cte_emitted_at:null}]})).toEqual([]);});

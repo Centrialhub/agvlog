@@ -1,4 +1,3 @@
-import {Link} from 'react-router-dom';
 import {documentRemovalRestrictions} from '@/lib/loads/documentRemovalRestrictions';
 import {useEffect,useState} from 'react';
 import {useQuery} from '@tanstack/react-query';
@@ -34,7 +33,7 @@ export function DocumentChangeDialog({api,loadId,selection,onClose,onConfirmed,o
    const {data,error:failure}=await supabase.rpc('get_load_document_change_context',{
     _tenant_id:currentTenant!.id,_load_id:loadId,_document_ids:selection!.documentIds,
    }).abortSignal(signal);
-   if(failure)throw failure;return {...parseDocumentChangeContext(data,loadId,selection!.documentIds),restrictions:selection!.action==='detach'?documentRemovalRestrictions(data):[],preservesFiscal:isRecord(data)&&Array.isArray(data.documents)&&data.documents.some(d=>isRecord(d)&&d.can_detach_preserving_fiscal===true)};
+   if(failure)throw failure;return {...parseDocumentChangeContext(data,loadId,selection!.documentIds),restrictions:selection!.action==='detach'?documentRemovalRestrictions(data):[],preservesFiscal:isRecord(data)&&Array.isArray(data.documents)&&data.documents.some(d=>isRecord(d)&&!!(d.cte_emitted_at||d.cte_emitted_outbound_id))};
   }});
  const trip=query.data?.loads.find(load=>load.id===loadId)?.trip_id;
  const stops=query.data?.stops.filter(stop=>stop.dispatch_trip_id===trip&&stop.status==='pending')??[];
@@ -80,8 +79,8 @@ export function DocumentChangeDialog({api,loadId,selection,onClose,onConfirmed,o
     {currentTenant?<LocationPicker tenantId={currentTenant.id} address={destination} value={location}
      onAddressChange={setDestination} onChange={setLocation} disabled={api.isPending}/>:null}
    </>:null}
-   {selection?.action==='detach'&&query.data?.preservesFiscal?<p className="rounded-md border border-primary/30 bg-primary/5 p-3 text-sm">A retirada altera somente a carga planejada. O CT-e emitido continua vinculado à nota, com seus dados e histórico preservados. Depois, a nota poderá ser incluída em outra carga planejada.</p>:null}
-   {query.data?.restrictions.length?<div role="alert" className="space-y-2 rounded-md border border-warning/50 bg-warning/10 p-3 text-sm"><p className="font-semibold">Esta nota precisa de revisão antes de sair da carga</p><ul className="list-disc pl-4">{query.data.restrictions.map(row=><li key={row.id}>{row.label}: {row.reason}.</li>)}</ul><p>Abra a Consulta CT-e para conferir o documento vinculado e peça à operação fiscal a revisão. A emissão existente permanece registrada.</p><Button variant="outline" asChild><Link to="/cte-search">Abrir Consulta CT-e</Link></Button><p>Depois da revisão, reabra a carga e tente retirar a nota novamente.</p></div>:null}
+   {selection?.action==='detach'&&query.data?.preservesFiscal?<p className="rounded-md border border-primary/30 bg-primary/5 p-3 text-sm">O CT-e emitido não impede o remanejo. A retirada altera somente a composição operacional: o CT-e continua vinculado à nota, com seus dados e histórico preservados. Depois, a nota poderá ser incluída em outra carga.</p>:null}
+   {query.data?.restrictions.length?<div role="alert" className="space-y-2 rounded-md border border-warning/50 bg-warning/10 p-3 text-sm"><p className="font-semibold">Esta nota precisa de revisão antes de sair da carga</p><ul className="list-disc pl-4">{query.data.restrictions.map(row=><li key={row.id}>{row.label}: {row.reason}.</li>)}</ul><p>Peça à operação a revisão do resultado de entrega ou da NFS-e indicada. O CT-e emitido não bloqueia o remanejo.</p><p>Depois da revisão, reabra a carga e tente retirar a nota novamente.</p></div>:null}
    <div><Label htmlFor="document-change-reason">Motivo da alteração</Label><Textarea id="document-change-reason" value={reason} onChange={e=>setReason(e.target.value)} maxLength={2000} disabled={api.isPending}/></div>
    {error?<p role="alert">{error}</p>:null}
    <Button onClick={()=>void confirmDocumentChange()} disabled={api.isPending||unresolved||query.isFetching||!!query.data?.restrictions.length}>{api.isPending?'Confirmando…':'Confirmar alteração'}</Button>

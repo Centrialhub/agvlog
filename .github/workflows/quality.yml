@@ -216,6 +216,8 @@ jobs:
 
           psql "$AGVLOG_LOCAL_DB_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261201113756_planned_fiscal_note_detach.sql
           psql "$AGVLOG_LOCAL_DB_URL" -v ON_ERROR_STOP=1 -f supabase/verify/planned_fiscal_note_detach_fixture.sql
+          psql "$AGVLOG_LOCAL_DB_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261201133257_cte_operational_remanagement.sql
+          psql "$AGVLOG_LOCAL_DB_URL" -v ON_ERROR_STOP=1 -f supabase/verify/cte_operational_remanagement_fixture.sql
 
       - name: Database lint
         run: ./node_modules/.bin/supabase db lint --local --workdir .local-staging --network-id agvlog-local-staging-loopback --level error --fail-on error

@@ -1,0 +1,7 @@
+{
+  "formatVersion": 1,
+  "purpose": "agvlog-cte-operational-remanagement-only",
+  "filename": "20261201133257_cte_operational_remanagement.sql",
+  "sha256": "a44853f24f3f04460710da87846e2f6bc118265ee1c67f843f441825bccbe705",
+  "preservedPlannedDetachManifestSha256": "f6ca82f290ff51b7f6fa6c92f346ebfca8f935ffa13b4f0cdad76d6329a8d39a"
+}
