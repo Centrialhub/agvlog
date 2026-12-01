@@ -40,7 +40,7 @@ do $movement$ declare f remanagement_fixture_ids%rowtype;p jsonb;r jsonb;item_id
  if (select load_id from public.fiscal_documents where id=f.d) is not null then raise exception 'invoice_not_available';end if;
  perform public.change_load_documents_v2(jsonb_build_object('tenant_id',f.t,'load_id',f.l2,'document_ids',jsonb_build_array(f.d),'request_id',gen_random_uuid(),'action','attach',
   'revision',public.get_load_document_change_context(f.t,f.l2,array[f.d])->>'revision','reason','QA inclusão em outra carga pronta','target_stop',jsonb_build_object('mode','unassigned')));
- select array_agg(id order by id) into item_ids from public.current_load_items where fiscal_document_id=f.d and load_id=f.l2;
+ select array_agg(id order by id) into item_ids from public.load_items where fiscal_document_id=f.d and load_id=f.l2;
  if cardinality(item_ids)<>2 then raise exception 'invoice_products_lost';end if;
  p:=jsonb_build_object('tenant_id',f.t,'source_load_id',f.l2,'target_load_id',f.l,'item_ids',to_jsonb(item_ids),'expected_document_ids',jsonb_build_array(f.d),
   'revision',public.get_load_replanning_context(f.t,f.l2,f.l)->>'revision','request_id',gen_random_uuid(),'reason','QA remanejo direto com CT-e preservado','target_stop',jsonb_build_object('mode','unassigned'));
