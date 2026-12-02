@@ -1,0 +1,7 @@
+{
+  "formatVersion": 1,
+  "purpose": "agvlog-finance-operations-read-only",
+  "filename": "20261202101829_finance_operations_overview.sql",
+  "sha256": "fbb73572017d7d6ac5242eee571ce035a7bda680e24b69b23da48e85de8591e2",
+  "preservedCteRemanagementManifestSha256": "7dada42a975c14f6b77eaaaed6be162e611a8fa56fd74ac12647cebc6f361b4d"
+}
