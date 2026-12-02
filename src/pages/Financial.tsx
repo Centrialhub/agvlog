@@ -1,4 +1,5 @@
 import { FinanceSection } from '@/components/financial/FinanceSection';
+import { OperationsFinancePanel } from '@/components/financial/OperationsFinancePanel';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { CostDispositionsPanel } from '@/components/financial/CostDispositionsPanel';
@@ -109,6 +110,8 @@ function FinancialWorkspace() {
           <Button className={navigationButtonClass} variant="outline" onClick={() => navigate('/financial/movements')}>Movimentações</Button>
         </nav>
       </header>
+
+      {currentTenant && user && <OperationsFinancePanel key={`${currentTenant.id}:${user.id}`} tenant={currentTenant.id} actor={user.id} />}
 
       <form
         aria-label="Filtros do resumo financeiro"

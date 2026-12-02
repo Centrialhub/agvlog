@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import Financial from '@/pages/Financial';
+vi.mock('@/components/financial/OperationsFinancePanel', () => ({ OperationsFinancePanel: () => <p>Viagens com atualização independente</p> }));
 
 const mock = vi.hoisted(() => ({
   portfolio: vi.fn().mockResolvedValue({}),
