@@ -22,7 +22,7 @@ export function parseOperationsOverview(data: unknown, tenant: string, page: num
 }
 type Rpc = (name: string, args: Record<string, unknown>) => PromiseLike<{ data: unknown; error: unknown }>;
 export async function readOperationsOverview(tenant: string, page: number) {
-  const { data, error } = await (supabase.rpc as unknown as Rpc).call(supabase, 'get_finance_operations_overview', { _tenant_id: tenant, _page: page });
+  const { data, error } = await (supabase.rpc as unknown as Rpc).bind(supabase)('get_finance_operations_overview', { _tenant_id: tenant, _page: page });
   if (error) throw error;
   return parseOperationsOverview(data, tenant, page);
 }
