@@ -2,6 +2,7 @@ import { verifyPlannedFiscalDetachRelease } from './planned-fiscal-detach-releas
 import { verifyCteRemanagementRelease } from './cte-remanagement-release-manifest.mjs';
 import { verifyFinanceOperationsRelease } from './finance-operations-release-manifest.mjs';
 import { verifyFlexibleDeliveryRelease } from './flexible-delivery-release-manifest.mjs';
+import { verifyPortalOperationalRelease } from './portal-operational-release-manifest.mjs';
 import { verifyPortalCnpjRelease } from './portal-cnpj-release-manifest.mjs';
 import { createHash } from "node:crypto";
 import { readFile, readdir, writeFile } from "node:fs/promises";
@@ -128,11 +129,12 @@ export async function inspectBaselineCandidate(root = REPOSITORY_ROOT) {
   const cteRemanagementAddition = await verifyCteRemanagementRelease({ root, forwardFiles, entries: directoryEntries });
   const financeOperationsAddition = await verifyFinanceOperationsRelease({ root, forwardFiles, entries: directoryEntries });
   const flexibleDeliveryAddition = await verifyFlexibleDeliveryRelease({ root, forwardFiles, entries: directoryEntries });
+  const portalOperationalAddition = await verifyPortalOperationalRelease({ root, forwardFiles, entries: directoryEntries });
   const portalCnpjAddition = await verifyPortalCnpjRelease({ root, forwardFiles, entries: directoryEntries });
   const agentChatAddition = await verifyDriverAgentChatRelease({ root, forwardFiles, entries: directoryEntries });
   const supplementFiles = new Set(supplements?.forwards.map(({ filename }) => filename) ?? []);
   const followups = await verifyBaselineFollowups({ root, candidate,
-    forwardFiles: forwardFiles.filter((filename) => !supplementFiles.has(filename) && filename !== releaseAddition?.filename && filename !== subcontractingAddition?.filename && filename !== payerAddition?.filename && filename !== receiptOcrAddition?.filename && filename !== operationsReadAddition?.filename && filename !== openaiReceiptAddition?.filename && filename !== loadFieldsAddition?.filename && filename !== driverReadinessAddition?.filename && filename !== quickCargoAddition?.filename && filename !== drawnSignatureAddition?.filename && filename !== loadNoteCheckAddition?.filename && filename !== archiveAddition?.filename && filename !== arrivalAddition?.filename && filename !== invoiceProductsAddition?.filename && filename !== agentChatAddition?.filename && filename !== portalCnpjAddition?.filename && filename !== fiscalDetachAddition?.filename && filename !== cteRemanagementAddition?.filename && filename !== financeOperationsAddition?.filename && filename !== flexibleDeliveryAddition?.filename), entries: directoryEntries });
+    forwardFiles: forwardFiles.filter((filename) => !supplementFiles.has(filename) && filename !== releaseAddition?.filename && filename !== subcontractingAddition?.filename && filename !== payerAddition?.filename && filename !== receiptOcrAddition?.filename && filename !== operationsReadAddition?.filename && filename !== openaiReceiptAddition?.filename && filename !== loadFieldsAddition?.filename && filename !== driverReadinessAddition?.filename && filename !== quickCargoAddition?.filename && filename !== drawnSignatureAddition?.filename && filename !== loadNoteCheckAddition?.filename && filename !== archiveAddition?.filename && filename !== arrivalAddition?.filename && filename !== invoiceProductsAddition?.filename && filename !== agentChatAddition?.filename && filename !== portalCnpjAddition?.filename && filename !== fiscalDetachAddition?.filename && filename !== cteRemanagementAddition?.filename && filename !== financeOperationsAddition?.filename && filename !== flexibleDeliveryAddition?.filename && filename !== portalOperationalAddition?.filename), entries: directoryEntries });
   return { candidate, followups, supplements, releaseAddition, subcontractingAddition, payerAddition, receiptOcrAddition, operationsReadAddition, openaiReceiptAddition,loadFieldsAddition,driverReadinessAddition,quickCargoAddition,drawnSignatureAddition };
 }
 

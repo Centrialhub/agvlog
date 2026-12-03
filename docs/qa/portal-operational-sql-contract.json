@@ -1,0 +1,32 @@
+[
+  {
+    "signature": "get_public_shipment_status(uuid)",
+    "after": "4690ef784c1d1660bd514bef38bfa96e",
+    "acl": "{postgres=X/postgres,service_role=X/postgres}"
+  },
+  {
+    "signature": "get_client_portal_summary_v2(uuid,uuid,date,date)",
+    "after": "0c31e093a25320262a30d77a48a36eb4",
+    "acl": "{postgres=X/postgres,service_role=X/postgres,authenticated=X/postgres}"
+  },
+  {
+    "signature": "get_client_portal_upcoming_deliveries(uuid,uuid,integer)",
+    "after": "0d810bc24245c8e2b9ae9efe32199456",
+    "acl": "{postgres=X/postgres,service_role=X/postgres}"
+  },
+  {
+    "signature": "search_client_portal_shipments_v2(uuid,uuid,text,text[],date,date,text,text,boolean,boolean,integer,integer)",
+    "after": "aa46cf1244dc8a5d5f1a56ce7e4f20f8",
+    "acl": "{postgres=X/postgres,service_role=X/postgres,authenticated=X/postgres}"
+  },
+  {
+    "signature": "get_client_portal_shipment_detail_v2(uuid)",
+    "after": "49ae61de53d2e96834272fa3b43d9b84",
+    "acl": "{postgres=X/postgres,service_role=X/postgres,authenticated=X/postgres}"
+  },
+  {
+    "signature": "get_client_portal_tracking(uuid,uuid)",
+    "after": "2024ffba9b6241d73f4b9f2002c95f36",
+    "acl": "{postgres=X/postgres,service_role=X/postgres}"
+  }
+]

@@ -137,6 +137,8 @@ export function usePortalShipmentDetail(documentId?: string) {
     },
     enabled: !!documentId && !!tenantId && !!actorId,
     staleTime: 0,
+    refetchInterval: 60_000,
+    refetchIntervalInBackground: false,
     gcTime: 0,
   });
 }

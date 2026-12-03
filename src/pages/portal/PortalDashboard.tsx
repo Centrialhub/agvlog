@@ -31,6 +31,7 @@ export default function PortalDashboard() {
 
   return (
     <div className="space-y-6">
+      <div className="flex justify-end"><Button variant="outline" onClick={() => { void refetchSummary(); void refetchUpcoming(); void refetchAlerts(); }}>Atualizar painel</Button></div>
       <PortalSection title="Visão geral" description={contextDescription}>
         {summaryError ? (
           <div className="flex flex-col items-center gap-3 rounded-md border border-destructive/30 p-6 text-center text-sm text-destructive">
@@ -38,6 +39,9 @@ export default function PortalDashboard() {
             <Button size="sm" variant="outline" onClick={() => refetchSummary()}>Tentar novamente</Button>
           </div>
         ) : <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+          <PortalKpiCard label="Cargas ativas" value={summary?.active_loads ?? 0} icon={Truck} tone="text-sky-600" isLoading={isLoading} />
+          <PortalKpiCard label="Viagens em andamento" value={summary?.active_trips ?? 0} icon={Truck} tone="text-sky-600" isLoading={isLoading} />
+          <PortalKpiCard label="Em preparação" value={summary?.in_preparation ?? 0} icon={Inbox} tone="text-amber-600" isLoading={isLoading} />
           <PortalKpiCard label="Em trânsito" value={summary?.in_transit ?? 0} icon={Truck} tone="text-sky-600" isLoading={isLoading} />
           <PortalKpiCard label="Entregues" value={summary?.delivered ?? 0} icon={CheckCircle2} tone="text-emerald-600" isLoading={isLoading} />
           <PortalKpiCard label="Atrasadas" value={summary?.delayed ?? 0} icon={AlertTriangle} tone="text-rose-600" isLoading={isLoading} />
@@ -52,7 +56,8 @@ export default function PortalDashboard() {
         </div>}
       </PortalSection>
 
-      <PortalSection title="Próximas entregas" description="Documentos com previsão de chegada nas próximas horas.">
+      <PortalSection title="Próximas entregas" description="Prioridade para as viagens em andamento, inclusive entregas atrasadas ou sem previsão informada.">
+        <Button asChild variant="outline" size="sm"><Link to="/portal/shipments">Ver todas as mercadorias</Link></Button>
         {requiresClientSelection ? (
           <PortalEmptyState title="Selecione um cliente" description="Escolha um cliente para consultar as próximas entregas." />
         ) : loadingUpcoming ? (

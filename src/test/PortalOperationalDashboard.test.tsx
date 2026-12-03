@@ -1,0 +1,20 @@
+import {cleanup,fireEvent,render,screen} from '@testing-library/react';
+import {MemoryRouter} from 'react-router-dom';
+import {afterEach,expect,it,vi} from 'vitest';
+import PortalDashboard from '@/pages/portal/PortalDashboard';
+const mock=vi.hoisted(()=>({summary:vi.fn(),upcoming:vi.fn(),alerts:vi.fn()}));
+vi.mock('@/hooks/portal/usePortalClientScope',()=>({usePortalClientScope:()=>({selectedClientId:'client',clients:[{id:'client',name:'Cliente'}]})}));
+vi.mock('@/hooks/portal/usePortalSummary',()=>({usePortalSummary:()=>({data:{active_loads:3,active_trips:2,in_preparation:4,in_transit:52},refetch:mock.summary})}));
+vi.mock('@/hooks/portal/usePortalUpcomingDeliveries',()=>({usePortalUpcomingDeliveries:()=>({data:[],refetch:mock.upcoming})}));
+vi.mock('@/hooks/portal/usePortalAlerts',()=>({usePortalAlerts:()=>({data:[],refetch:mock.alerts})}));
+vi.mock('@/components/portal/PortalLayout',()=>({PortalSection:({title,children}:{title:string;children:React.ReactNode})=><section><h2>{title}</h2>{children}</section>}));
+afterEach(()=>{cleanup();vi.clearAllMocks();});
+it('shows operational loads and trips separately from imported documents and refreshes all cards',()=>{
+ render(<MemoryRouter><PortalDashboard/></MemoryRouter>);
+ expect(screen.getByText('Cargas ativas').parentElement?.parentElement).toHaveTextContent('3');
+ expect(screen.getByText('Viagens em andamento').parentElement?.parentElement).toHaveTextContent('2');
+ expect(screen.getByText('Em preparação').parentElement?.parentElement).toHaveTextContent('4');
+ expect(screen.getByRole('link',{name:'Ver todas as mercadorias'})).toHaveAttribute('href','/portal/shipments');
+ fireEvent.click(screen.getByRole('button',{name:'Atualizar painel'}));
+ expect(mock.summary).toHaveBeenCalledTimes(1);expect(mock.upcoming).toHaveBeenCalledTimes(1);expect(mock.alerts).toHaveBeenCalledTimes(1);
+});

@@ -35,7 +35,7 @@ type QuickChip = {
 };
 
 const QUICK_CHIPS: QuickChip[] = [
-  { id: 'in_transit', label: 'Em trânsito', status: ['in_transit', 'loading', 'loaded'] },
+  { id: 'in_transit', label: 'Em trânsito', status: ['in_transit', 'out_for_delivery', 'arrived_at_destination'] },
   { id: 'out_for_delivery', label: 'Saiu para entrega', status: ['out_for_delivery'] },
   { id: 'delivered', label: 'Entregues', status: ['delivered'] },
   { id: 'pod_pending', label: 'Canhoto pendente', status: ['delivered'], hasPod: false },

@@ -71,5 +71,7 @@ export function usePortalShipments(filters: ShipmentFilters = {}) {
       return data as unknown as { rows: ShipmentRow[]; total: number };
     },
     enabled: !!currentTenant,
+    refetchInterval: 60_000,
+    refetchIntervalInBackground: false,
   });
 }

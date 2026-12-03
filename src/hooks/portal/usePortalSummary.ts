@@ -3,6 +3,9 @@ import { supabase } from '@/integrations/supabase/client';
 import { useTenant } from '@/hooks/useTenant';
 
 export interface PortalSummary {
+  active_loads: number;
+  active_trips: number;
+  in_preparation: number;
   in_transit: number;
   delivered: number;
   delayed: number;
@@ -26,6 +29,7 @@ export function usePortalSummary(opts?: { clientId?: string | null; startDate?: 
     queryFn: async (): Promise<PortalSummary> => {
       const empty: PortalSummary = {
         in_transit: 0, delivered: 0, delayed: 0,
+        active_loads: 0, active_trips: 0, in_preparation: 0,
         pending_pickup: 0, scheduled_pickups: 0,
         pending_pod: 0, open_occurrences: 0, client_action_required: 0,
         deliveries_today: 0, deliveries_tomorrow: 0, documents_last_7_days: 0,
