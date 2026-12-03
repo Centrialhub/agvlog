@@ -25,7 +25,7 @@ it.each(['delivered','partial_delivery'])('records %s without arrival, GPS, sign
  expect((await run(outcome,d)).rows[0].result).toMatchObject({event_id:a.rows[0].result.event_id,replayed:true});
  const p=(await db.query('select status,receiver_name,storage_path,metadata from proof_of_delivery where dispatch_stop_id=$1',[stop])).rows[0];
  expect(p).toMatchObject({status:'missing',receiver_name:details.receiver_name,storage_path:null,metadata:{evidence_mode:'receiver_declaration'}});
- expect((await db.query('select actual_arrival_at from dispatch_stops where id=$1',[stop])).rows[0].actual_arrival_at).toBeNull();
+ expect((await db.query<{actual_arrival_at:string|null}>('select actual_arrival_at from dispatch_stops where id=$1',[stop])).rows[0].actual_arrival_at).toBeNull();
 });
 it('still requires receiver and rejects unrelated attached files',async()=>{
  for(const change of [{receiver_name:''},{photo_paths:['another-tenant/forged.jpg']}]){await db.exec('savepoint rejected');await expect(run('delivered',{...details,...change})).rejects.toBeDefined();await db.exec('rollback to savepoint rejected');}
