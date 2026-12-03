@@ -297,9 +297,9 @@ describe('delivery frontend submission contract', () => {
     await expect(createDeliverySubmission(input()).submit()).resolves.toMatchObject({queued:true});
     expect(mocks.rpc).not.toHaveBeenCalled();
   });
-  it.each(['entregue','devolucao_parcial'])('requires an accepted receipt scan for %s before uploading', eventKey => {
-    expect(() => createDeliverySubmission({...input(),eventKey,receiptScan:null})).toThrow('canhoto legível');
-    expect(() => createDeliverySubmission({...input(),eventKey,receiptScan:{...receiptScan(),quality:{...receiptScan().quality,accepted:false}}})).toThrow('canhoto legível');
+  it.each(['entregue','devolucao_parcial'])('accepts optional scan for %s while retaining attached image checks', eventKey => {
+    expect(() => createDeliverySubmission({...input(),eventKey,receiptScan:null})).not.toThrow();
+    expect(() => createDeliverySubmission({...input(),eventKey,receiptScan:{...receiptScan(),quality:{...receiptScan().quality,accepted:false}}})).toThrow('Confira a foto');
     expect(mocks.upload).not.toHaveBeenCalled();
   });
   it('submits a receipt without drawing or fabricating a signature',async()=>{
@@ -318,12 +318,15 @@ describe('delivery frontend submission contract', () => {
     expect(mocks.rpc).toHaveBeenCalledTimes(1);expect(mocks.rpc.mock.calls[0][1]._details.signature_path).toBeNull();
     expect(mocks.offline.size).toBe(0);
   });
-  it.each(['entregue','devolucao_parcial'])('requires a valid GPS snapshot for %s before durable release', eventKey => {
-    expect(() => createDeliverySubmission({...input(),eventKey,details:{receiver_name:'Recebedor',notes:'Entregue'}})).toThrow('localização GPS válida');
-    expect(mocks.offlineSave).not.toHaveBeenCalled();
+  it.each(['entregue','devolucao_parcial'])('durably submits %s without GPS or any photos', async eventKey => {
+    await createDeliverySubmission({...input(),eventKey,photos:[],receiptScan:null,signatureDataUrl:null,
+      details:{receiver_name:'Recebedor',notes:'Entregue',returned_items:eventKey==='devolucao_parcial'?{item:1}:{}}}).submit();
+    expect(mocks.offlineSave).toHaveBeenCalled();
+    expect(mocks.upload).not.toHaveBeenCalled();
+    expect(mocks.rpc).toHaveBeenCalledWith('driver_record_delivery_outcome',expect.objectContaining({_details:expect.objectContaining({receiver_name:'Recebedor',photo_paths:[],signature_path:null,receipt_processed_path:null})}));
   });
-  it.each(['devolucao_total','cliente_recusou'])('requires photographic evidence for %s', eventKey => {
-    expect(() => createDeliverySubmission({...input(),eventKey,photos:[]})).toThrow('comprovar a recusa ou devolução total');
+  it.each(['devolucao_total','cliente_recusou'])('allows %s without a photo but with returned items', eventKey => {
+    expect(() => createDeliverySubmission({...input(),eventKey,photos:[],details:{...input().details,returned_items:{item:1}}})).not.toThrow();
     expect(mocks.offlineSave).not.toHaveBeenCalled();
   });
   it.each(['devolucao_total','cliente_recusou'])('requires returned item evidence for %s before uploading', eventKey => {

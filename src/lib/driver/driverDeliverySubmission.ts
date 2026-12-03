@@ -205,19 +205,11 @@ export function createDeliverySubmission(input: DeliverySubmissionInput, options
   if (signatureFile) validateUploadFile(signatureFile,'image');
   if (requiresReceipt) {
     if (typeof details.receiver_name !== 'string' || details.receiver_name.trim().length < 2) throw new Error('Informe o recebedor.');
-    if (!isReceiptScanAcceptable(receiptScan)) throw new Error('Digitalize um canhoto legível para comprovar a entrega.');
-    const latitude=details.latitude,longitude=details.longitude,accuracy=details.accuracy_m;
-    if (typeof latitude !== 'number' || !Number.isFinite(latitude) || latitude < -90 || latitude > 90
-      || typeof longitude !== 'number' || !Number.isFinite(longitude) || longitude < -180 || longitude > 180
-      || typeof accuracy !== 'number' || !Number.isFinite(accuracy) || accuracy < 0 || accuracy > 150) {
-      throw new Error('Obtenha uma localização GPS válida para confirmar a entrega.');
-    }
+    if (receiptScan && !isReceiptScanAcceptable(receiptScan)) throw new Error('Confira a foto anexada ou remova-a para continuar sem canhoto.');
   }
   if (outcome !== 'delivered' && (typeof details.notes !== 'string' || details.notes.trim().length < 3)) {
     throw new Error('Informe o motivo ou a descrição da comunicação.');
   }
-  if ((eventKey === 'avaria' || eventKey === 'coleta_realizada') && !photos.length) throw new Error('Adicione uma foto.');
-  if (requiresOutcomePhoto && !photos.length) throw new Error('Adicione uma foto para comprovar a recusa ou devolução total.');
   if (requiresOutcomePhoto) {
     const returnedItems = details.returned_items;
     if (!returnedItems || typeof returnedItems !== 'object' || Array.isArray(returnedItems)

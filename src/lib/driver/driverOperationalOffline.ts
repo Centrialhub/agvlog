@@ -17,7 +17,7 @@ const operationalKinds = ['arrival', 'departure', 'journey', 'checklist', 'occur
 export type DriverOperationalOfflineKind = typeof operationalKinds[number];
 
 export type DriverArrivalCommand = {
-  trip_id: string; stop_id: string; latitude: number; longitude: number; accuracy_m: number;
+  trip_id: string; stop_id: string; latitude: number | null; longitude: number | null; accuracy_m: number | null;
 };
 export type DriverDepartureCommand = { trip_id: string; stop_id: string; notes: string | null };
 export type DriverJourneyCommand = {

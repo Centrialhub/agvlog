@@ -14,7 +14,6 @@ import { isStopTerminal } from '@/lib/status/stopStatus';
 import { isDocumentTerminal } from '@/lib/status/documentStatus';
 import { readDriverDeliveryItems, type DriverDeliveryItem } from '@/lib/driver/driverDeliveryItems';
 import { createDeliverySubmission, deliveryOutcome, deliveryErrorMessage, invalidateDeliveryQueries, replayPendingDeliverySubmissions } from '@/lib/driver/driverDeliverySubmission';
-import { getCurrentDriverLocation } from '@/lib/driverLocation';
 import { DRIVER_TRIP_SELECT, normalizeDriverTrip, isDriverTripStarted } from '@/lib/driverTrip';
 import { confirmReceiptScanQuality } from '@/lib/driver/receiptScan';
 import { baselineReceiptScanQualityPolicy, resolveReceiptScanQualityPolicy } from '@/lib/driver/receiptQualityPolicy';
@@ -239,10 +238,9 @@ export default function DriverDeliveries() {
         throw new Error('A parada foi encerrada ou reatribuída. Atualize a viagem antes de enviar.');
       }
       if (eventForm.eventKey === 'chegada_no_cliente') {
-        const location=await getCurrentDriverLocation();
         assertCurrent();
         const arrival=await operationalCommands.submit({kind:'arrival',aggregateId:trip.id,payload:{trip_id:trip.id,
-          stop_id:eventForm.stop.id,latitude:location.latitude,longitude:location.longitude,accuracy_m:location.accuracyM}});
+          stop_id:eventForm.stop.id,latitude:null,longitude:null,accuracy_m:null}});
         return {arrival:true as const,queued:arrival.queued};
       }
       if (!submissionRef.current) {
@@ -260,14 +258,12 @@ export default function DriverDeliveries() {
         const fiscalSnapshot=deliveryFiscalSnapshotQuery.data?.[eventForm.stop.id]
           ?? (snapshotMatches && operationalSnapshot?.tripId===trip.id?operationalSnapshot.deliveryFiscalSnapshotsByStop?.[eventForm.stop.id]:undefined);
         if(def.category==='finalizador'&&!fiscalSnapshot)throw new Error('O snapshot fiscal desta parada não está disponível. Conecte-se antes de confirmar.');
-        const deliveryLocation=def.requiresReceipt ? await getCurrentDriverLocation() : null;
         const stopAtSubmission = assertCurrent();
         submissionRef.current = createDeliverySubmission({tenantId:currentTenant.id,actorId:user!.id,tripId:trip.id,stopId:eventForm.stop.id,
           expectedStatus:stopAtSubmission!.status,eventKey:def.key,photos:draft.photos,receiptScan:draft.receiptScan?confirmReceiptScanQuality(draft.receiptScan):null,signatureDataUrl:draft.signatureDataUrl,details:{
             event_subtype:def.key,event_label:def.label,notes:reason,return_reason:draft.returnReason.trim() || null,
             receiver_name:draft.receiverName.trim() || null,receiver_document:draft.receiverDoc.trim() || null,
-            latitude:deliveryLocation?.latitude ?? null,longitude:deliveryLocation?.longitude ?? null,
-            accuracy_m:deliveryLocation?.accuracyM ?? null,
+            latitude:null,longitude:null,accuracy_m:null,
             ...(def.category==='finalizador'&&fiscalSnapshot?{
               fiscal_document_links:fiscalDocumentLinks,
               fiscal_snapshot:fiscalSnapshotAsJson(fiscalSnapshot),
@@ -369,10 +365,8 @@ export default function DriverDeliveries() {
   const fiscalSnapshotLoading = deliveryFiscalSnapshotQuery.isLoading && !hasFiscalSnapshot;
   const canSubmit = !!def && isDriverTripStarted(trip.status,trip.actual_start_at)
     && !!currentFormStop && !isStopTerminal(currentFormStop.status) && !stopContextRefreshing && !stopContextError
-    && (!mappedOutcome || !!currentFormStop.actual_arrival_at)
     && (!def.requiresReceiver || draft.receiverName.trim().length>=2)
-    && (!def.requiresReceipt || (!isOnline || (!receiptQualityPolicyQuery.isPending && !receiptQualityPolicyQuery.error)))
-    && (!def.requiresReceipt || !!draft.receiptScan?.quality.accepted)
+    && (!draft.receiptScan || !!draft.receiptScan.quality.accepted)
     && (!def.requiresPhoto || draft.photos.length>0) && (!def.requiresSignature || !!draft.signatureDataUrl)
     && (def.key==='entregue' || def.key==='chegada_no_cliente' || reason.length>=3)
     && (!requiresFiscalSnapshot || (hasDeliveryItemSnapshot && !deliveryItemsLoading && !deliveryItemsError
