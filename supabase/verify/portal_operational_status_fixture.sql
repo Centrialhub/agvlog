@@ -36,7 +36,9 @@ do $portal$ declare t constant uuid:='20000000-0000-4000-8000-000000000001';c co
  if jsonb_array_length(u)<>1 or u->0->>'fiscal_document_id'<>d::text or u->0->>'public_status'<>'in_transit' then raise exception 'portal_upcoming_not_operational_or_leaked: %',u;end if;
  if shipments->>'total'<>'1' or shipments->'rows'->0->>'fiscal_document_id'<>d::text then raise exception 'portal_transit_filter_still_uses_fiscal_status';end if;
  if jsonb_array_length(tracking->'items')<>1 or jsonb_array_length(tracking->'items'->0->'documents')<>1 or tracking->'items'->0->'documents'->0->>'fiscal_document_id'<>d::text then raise exception 'portal_cnpj_tracking_missing_or_mixed';end if;
- if detail->'document'->>'public_status'<>'in_transit' or detail->'document'->'value' is distinct from 'null'::jsonb then raise exception 'portal_detail_status_or_financial_privacy_failed';end if;
+ -- Seed includes a public open occurrence for this exact note. Keep its warning
+ -- precedence while the trip itself remains in transit, without financial data.
+ if detail->'document'->>'public_status'<>'exception' or detail->'trip'->>'status'<>'in_transit' or detail->'document'->'value' is distinct from 'null'::jsonb then raise exception 'portal_detail_status_or_financial_privacy_failed: status %, trip %, financial permission %',detail->'document'->>'public_status',detail->'trip'->>'status',detail->'permissions'->>'can_view_financial';end if;
  if u->0->'driver_name' is distinct from 'null'::jsonb or u->0->'vehicle_plate' is distinct from 'null'::jsonb or tracking->'items'->0->'driver_name' is distinct from 'null'::jsonb or tracking->'items'->0->'lat' is distinct from 'null'::jsonb then raise exception 'portal_contact_or_tracking_permissions_broadened';end if;
  if public.get_client_portal_summary_v2(t,c) is distinct from s then raise exception 'portal_read_replay_changed_data';end if;
  begin perform public.get_client_portal_summary_v2(t,'40000000-0000-4000-8000-000000000002');raise exception 'foreign_client_accepted';exception when raise_exception then if sqlerrm<>'not_authorized_for_client' then raise;end if;end;
