@@ -32,7 +32,7 @@ export default function DeliveryReceiptScanner({value,qualityPolicy,onChange,onE
   finally{active.current=false;if(mounted.current)setBusy(false);}
  }
  return <section className="space-y-3 rounded-md border p-3" aria-labelledby="receipt-scan-title" aria-busy={busy}>
-  <p id="receipt-scan-title" className="text-sm font-semibold">Foto do canhoto <span className="text-destructive">*</span></p>
+  <p id="receipt-scan-title" className="text-sm font-semibold">Foto do canhoto (opcional)</p>
   <p className="text-xs text-muted-foreground">Fotografe o papel inteiro, com boa luz. A digitalização é automática.</p>
   {preview?<img src={preview} alt="Prévia do canhoto digitalizado" className="max-h-64 w-full rounded border object-contain"/>:null}
   {value?.quality.accepted?<p role="status" className="flex items-center gap-2 text-xs text-primary"><FileCheck2 className="h-4 w-4"/>Foto preparada. Confira a prévia e confirme a entrega.</p>:null}
@@ -40,6 +40,7 @@ export default function DeliveryReceiptScanner({value,qualityPolicy,onChange,onE
   {value?.quality.accepted&&value.quality.requiresConfirmation?<p className="text-xs text-muted-foreground">{value.quality.warnings[0]} Ao confirmar o envio, você confirma que consegue ler o canhoto da prévia.</p>:null}
   <Button type="button" className="w-full min-h-12" disabled={busy} onClick={()=>camera.current?.click()}><Camera className="mr-2 h-5 w-5"/>{busy?'Digitalizando…':value?'Tirar outra foto':'Tirar foto do canhoto'}</Button>
   <Button type="button" variant="ghost" className="w-full text-xs" disabled={busy} onClick={()=>gallery.current?.click()}><ImageIcon className="mr-2 h-4 w-4"/>Usar foto já tirada</Button>
+  {value && <Button type="button" variant="outline" className="w-full" disabled={busy} onClick={()=>onChange(null)}>Remover foto e continuar sem canhoto</Button>}
   {busy?<p role="status" className="text-xs text-muted-foreground">Preparando a foto…</p>:null}
   <input ref={camera} aria-label="Fotografar canhoto pela câmera nativa" type="file" accept="image/*" capture="environment" className="hidden" onChange={select}/>
   <input ref={gallery} aria-label="Selecionar foto do canhoto" type="file" accept="image/*" className="hidden" onChange={select}/>

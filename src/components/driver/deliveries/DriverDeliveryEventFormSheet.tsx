@@ -253,7 +253,7 @@ export function DriverDeliveryEventFormSheet({
               </div>
             )}
             {!submissionLocked && (!currentStop || isStopTerminal(currentStop.status)) && <p role="alert" className="text-sm">A parada foi encerrada ou reatribuída. Os campos preenchidos foram preservados.</p>}
-            {mappedOutcome && currentStop && !currentStop.actual_arrival_at && <p role="alert" className="text-sm">Registre a chegada antes do resultado da entrega.</p>}
+            {mappedOutcome && <p className="text-sm text-muted-foreground">Você pode registrar de qualquer local. Fotos são opcionais e complementam o registro.</p>}
             {mappedOutcome === 'partial_delivery' && !(totalReturnedQuantity > 0 && totalReturnedQuantity < totalProductQuantity) && <p role="alert" className="text-sm">Na entrega parcial, devolva uma quantidade maior que zero e menor que o total.</p>}
             {def.key !== 'entregue' && def.key !== 'chegada_no_cliente' && reason.length < 3 && <p className="text-sm">Informe um motivo ou descrição com pelo menos três caracteres.</p>}
 
@@ -261,8 +261,7 @@ export function DriverDeliveryEventFormSheet({
               <div className="bg-muted/50 rounded-md px-3 py-2 space-y-0.5">
                 {def.requiresReceiver && draft.receiverName.trim().length < 2 && <ValidationHint>Informe o nome do recebedor</ValidationHint>}
                 {def.requiresPhoto && draft.photos.length === 0 && <ValidationHint>Adicione pelo menos 1 foto</ValidationHint>}
-                {def.requiresReceipt && !draft.receiptScan?.quality.accepted && <ValidationHint>Digitalize um canhoto legível</ValidationHint>}
-                {def.requiresReceipt && receiptQualityPolicyLoading && <ValidationHint>Aguarde a câmera ficar pronta</ValidationHint>}
+                {draft.receiptScan && !draft.receiptScan.quality.accepted && <ValidationHint>Confira a foto anexada ou remova-a para continuar</ValidationHint>}
                 {def.requiresSignature && !draft.signatureDataUrl && <ValidationHint>Capture a assinatura</ValidationHint>}
               </div>
             )}
@@ -270,7 +269,7 @@ export function DriverDeliveryEventFormSheet({
             <Button size="lg" className="w-full" onClick={onSubmit} disabled={(!canSubmit && !submissionLocked) || submitting || stopsLoading}>
               {submitting ? 'Confirmando...' : submissionLocked ? 'Tentar novamente o mesmo envio' : def.key === 'entregue' ? 'Confirmar entrega' : 'Lançar evento'}
             </Button>
-            <p className="text-xs text-muted-foreground">{def.requiresReceipt ? 'Ao confirmar, você confirma que o canhoto da prévia está legível e o recebedor está correto.' : 'Solicitações são registradas para análise da operação. O envio não representa aprovação.'}</p>
+            <p className="text-xs text-muted-foreground">{def.requiresReceiver ? 'Confira o recebedor e os dados informados. A foto do canhoto é um complemento opcional.' : 'Solicitações são registradas para análise da operação. O envio não representa aprovação.'}</p>
           </div>
         )}
       </SheetContent>

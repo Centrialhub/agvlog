@@ -17,7 +17,6 @@ import { NavigationLauncher } from '@/components/driver/NavigationLauncher';
 
 import { isStopTerminal, STOP_STATUS_LABELS } from '@/lib/status';
 import { DRIVER_TRIP_SELECT, isDriverTripStarted, normalizeDriverTrip } from '@/lib/driverTrip';
-import { getCurrentDriverLocation } from '@/lib/driverLocation';
 import { useDriverOperationalOffline } from '@/hooks/useDriverOperationalOffline';
 import { deliveryErrorMessage, invalidateDeliveryQueries } from '@/lib/driver/driverDeliverySubmission';
 import {
@@ -182,11 +181,10 @@ export default function DriverStops() {
       const stop=effectiveStops.find(item=>item.id===stopId);
       if (!stop || isStopTerminal(stop.status)) throw new Error('Parada encerrada ou reatribuída. Atualize a viagem.');
       if (action === 'arrival') {
-        const location = await getCurrentDriverLocation();
         return offlineCommands.submit({
           kind: 'arrival', aggregateId: effectiveTrip.id,
-          payload: { trip_id: effectiveTrip.id, stop_id: stopId, latitude: location.latitude,
-            longitude: location.longitude, accuracy_m: location.accuracyM },
+          payload: { trip_id: effectiveTrip.id, stop_id: stopId, latitude: null,
+            longitude: null, accuracy_m: null },
         });
       }
       if (action === 'depart') {
@@ -233,7 +231,7 @@ export default function DriverStops() {
           Carga {effectiveTrip?.loads?.load_number || '—'} · {effectiveStops.length} parada(s)
         </p>
         <p className="text-[11px] text-muted-foreground" role="status">
-          A chegada exige GPS e validação de proximidade com a parada.
+          Registre a chegada ou a entrega de qualquer local, sem depender do GPS.
         </p>
         {effectiveTrip && !tripStarted && effectiveTrip.status!=='completed' && (
           <p role="alert" className="text-sm text-destructive">Inicie a viagem antes de registrar chegada ou saída.</p>

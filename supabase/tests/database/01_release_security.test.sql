@@ -815,16 +815,14 @@ select throws_ok(
   'driver cannot associate an occurrence with a stop from another tenant'
 );
 
-select throws_ok(
+select lives_ok(
   $$select public.driver_mark_arrival(
     '82000000-0000-4000-8000-000000000003',
     -19.932,
     -44.053,
     10
   )$$,
-  '23514',
-  null,
-  'driver cannot record arrival remotely outside the stop radius'
+  'assigned driver may report arrival remotely under the explicit operational policy'
 );
 
 select lives_ok(
@@ -850,8 +848,8 @@ select is(
      and event_type = 'arrival'
    order by event_at desc
    limit 1),
-  'true',
-  'arrival persists verified GPS evidence'
+  'false',
+  'manual arrival does not claim verified GPS proximity'
 );
 
 select throws_ok(

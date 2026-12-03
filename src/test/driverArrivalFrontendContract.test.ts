@@ -26,24 +26,20 @@ describe('driver arrival frontend contract', () => {
     expect(directRpcCallers).toEqual(['src/lib/driver/driverArrival.ts']);
   });
 
-  it('keeps the delivery screen on the durable shared GPS gateway', () => {
+  it('keeps manual arrival durable without requesting GPS', () => {
     const source = readFileSync(join(projectRoot, 'src/pages/driver/DriverDeliveries.tsx'), 'utf8');
-    expect(source).toContain("import { getCurrentDriverLocation } from '@/lib/driverLocation'");
+    expect(source).not.toContain('getCurrentDriverLocation');
     expect(source).toContain('const operationalCommands = useDriverOperationalOffline()');
     expect(source).toContain("operationalCommands.submit({kind:'arrival'");
-    expect(source).toContain('latitude:location.latitude');
-    expect(source).toContain('longitude:location.longitude');
-    expect(source).toContain('accuracy_m:location.accuracyM');
+    expect(source).toContain('latitude:null,longitude:null,accuracy_m:null');
   });
 
-  it('captures GPS evidence before queuing an idempotent arrival from the stops screen', () => {
+  it('queues manual arrival from the stops screen without a GPS prerequisite', () => {
     const source = readFileSync(join(projectRoot, 'src/pages/driver/DriverStops.tsx'), 'utf8');
-    expect(source).toContain("import { getCurrentDriverLocation } from '@/lib/driverLocation'");
-    expect(source).toContain('const location = await getCurrentDriverLocation()');
+    expect(source).not.toContain('getCurrentDriverLocation');
     expect(source).toContain("kind: 'arrival'");
-    expect(source).toContain('latitude: location.latitude');
-    expect(source).toContain('longitude: location.longitude');
-    expect(source).toContain('accuracy_m: location.accuracy');
+    expect(source).toContain('latitude: null');
+    expect(source).toContain('longitude: null, accuracy_m: null');
   });
 
   it('keeps offline arrival replay behind the server-side GPS gateway', () => {

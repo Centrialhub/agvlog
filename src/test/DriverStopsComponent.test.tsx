@@ -73,11 +73,11 @@ describe('driver stops rendered frontend',()=>{
     expect(mocks.eq).toHaveBeenCalledWith('dispatch_stops','tenant_id','tenant');
     expect(mocks.eq).toHaveBeenCalledWith('dispatch_stops','dispatch_trip_id','selected-trip');
   });
-  it.each(['pending','planned','arriving'])('offers GPS arrival for %s stops',async status=>{
+  it.each(['pending','planned','arriving'])('offers manual arrival for %s stops without GPS',async status=>{
     mocks.stop={...mocks.stop,status,actual_arrival_at:null};renderPage();
     fireEvent.click(await screen.findByRole('button',{name:'Cheguei'}));
     await waitFor(()=>expect(mocks.submit).toHaveBeenCalledWith(expect.objectContaining({kind:'arrival',aggregateId:'trip',
-      payload:expect.objectContaining({trip_id:'trip',stop_id:'stop',latitude:-15.8,longitude:-43.3,accuracy_m:10})})));
+      payload:expect.objectContaining({trip_id:'trip',stop_id:'stop',latitude:null,longitude:null,accuracy_m:null})})));
     expect(mocks.rpc).not.toHaveBeenCalled();
   });
   it('surfaces a GPS/geofence rejection and permits an identical retry',async()=>{
