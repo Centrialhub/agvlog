@@ -7,6 +7,12 @@ end;$guard$;
 select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000003',true);
 select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000003","role":"authenticated","active_tenant_id":"20000000-0000-4000-8000-000000000001"}',true);
 select set_config('request.headers','{"x-agvlog-tenant-id":"20000000-0000-4000-8000-000000000001"}',true);
+-- Paging seed has document links but no physical products. Supply explicit,
+-- synthetic quantities for this partial-return scenario, on the same attempt.
+insert into public.load_items(tenant_id,load_id,fiscal_document_id,delivery_attempt_id,item_description,quantity,pallet_count,weight_kg,volume_m3)
+select d.tenant_id,d.load_id,d.fiscal_document_id,d.delivery_attempt_id,'Produto de teste de devolução',4,0,0,0
+from public.dispatch_stop_documents d where d.dispatch_stop_id='82000000-0000-4000-8000-000000000001'
+ and not exists(select 1 from public.load_items i where i.tenant_id=d.tenant_id and i.load_id=d.load_id and i.fiscal_document_id=d.fiscal_document_id and i.delivery_attempt_id is not distinct from d.delivery_attempt_id);
 set local role authenticated;
 do $start$ declare t constant uuid:='80000000-0000-4000-8000-000000000001';p jsonb;begin
  perform public.driver_save_checklist(t,'pre','{"schema_version":2,"checklist_model":"vehicle_readiness_v1","checked_items":[0,1,2,3,4,5],"total_items":6,"answers":[true,true,true,true,true,true],"expected_checklist_id":null,"expected_boundary_id":null}');
@@ -33,6 +39,7 @@ select public.driver_mark_arrival('82000000-0000-4000-8000-000000000001',null,nu
 rollback to savepoint manual_arrival;
 reset role;
 create temporary table flexible_return_items as select jsonb_object_agg(id::text,quantity/2) items from public._delivery_items_for_stop('82000000-0000-4000-8000-000000000001');
+do $items$ begin if (select items from flexible_return_items) is null then raise exception 'fixture_products_required';end if;end;$items$;
 grant select on flexible_return_items to authenticated;
 savepoint partial_outcome;
 set local role authenticated;
