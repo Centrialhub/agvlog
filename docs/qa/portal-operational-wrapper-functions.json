@@ -1,0 +1,12 @@
+[
+  {
+    "signature": "get_client_portal_upcoming_deliveries_v2(uuid,uuid,integer)",
+    "acl": "{postgres=X/postgres,service_role=X/postgres,authenticated=X/postgres}",
+    "definition": "CREATE OR REPLACE FUNCTION public.get_client_portal_upcoming_deliveries_v2(_tenant_id uuid, _client_id uuid, _limit integer DEFAULT 8)\n RETURNS jsonb\n LANGUAGE plpgsql\n STABLE SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\nBEGIN\n  IF _client_id IS NULL THEN\n    RAISE EXCEPTION 'client_id is required';\n  END IF;\n  PERFORM public._portal_assert_client_access(_tenant_id, _client_id);\n  RETURN public.get_client_portal_upcoming_deliveries(_tenant_id, _client_id, _limit);\nEND;\n$function$\n"
+  },
+  {
+    "signature": "get_client_portal_tracking_v2(uuid,uuid)",
+    "acl": "{postgres=X/postgres,service_role=X/postgres,authenticated=X/postgres}",
+    "definition": "CREATE OR REPLACE FUNCTION public.get_client_portal_tracking_v2(_tenant_id uuid, _client_id uuid)\n RETURNS jsonb\n LANGUAGE plpgsql\n STABLE SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\nBEGIN\n  IF _client_id IS NULL THEN\n    RAISE EXCEPTION 'client_id is required';\n  END IF;\n  PERFORM public._portal_assert_client_access(_tenant_id, _client_id);\n  RETURN public.get_client_portal_tracking(_tenant_id, _client_id);\nEND;\n$function$\n"
+  }
+]

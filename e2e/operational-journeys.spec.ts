@@ -488,9 +488,9 @@ test("client portal reports an RPC failure and retries instead of showing zero K
   await page.goto("/portal");
 
   await expect(page.getByText(/Erro ao carregar os indicadores/)).toBeVisible({ timeout: 20_000 });
-  await expect(page.getByText("Em trânsito")).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Indicadores operacionais" })).toHaveCount(0);
 
   await page.unroute("**/rest/v1/rpc/get_client_portal_summary_v2");
   await page.getByRole("button", { name: "Tentar novamente" }).first().click();
-  await expect(page.getByText("Em trânsito")).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole("region", { name: "Indicadores operacionais" }).getByText("Em trânsito", { exact: true })).toBeVisible({ timeout: 20_000 });
 });
