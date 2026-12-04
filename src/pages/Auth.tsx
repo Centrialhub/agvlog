@@ -61,7 +61,7 @@ export default function Auth() {
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <div className="mb-4 flex flex-wrap gap-2">
+            <div className="mb-4 flex flex-wrap justify-center gap-2">
               <Button type="button" variant={driverAccess ? 'default' : 'outline'} disabled={loading} aria-pressed={driverAccess} onClick={() => setParams({ access: 'driver' }, { replace: true })}>Motorista</Button>
               <Button type="button" variant={!driverAccess && !clientAccess ? 'default' : 'outline'} disabled={loading} aria-pressed={!driverAccess && !clientAccess} onClick={() => setParams({}, { replace: true })}>Admin</Button>
               <Button type="button" variant={clientAccess ? 'default' : 'outline'} disabled={loading} aria-pressed={clientAccess} onClick={() => setParams({ access: 'client' }, { replace: true })}>Cliente</Button>
