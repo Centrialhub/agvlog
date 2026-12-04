@@ -31,7 +31,7 @@ describe('driver app access incident discriminators',()=>{
   render(<MemoryRouter initialEntries={['/auth?access=driver']}><Auth/></MemoryRouter>);
   fireEvent.change(screen.getByLabelText('Usuário'),{target:{value:'legacy@example.test'}});fireEvent.change(screen.getByLabelText('Senha'),{target:{value:'synthetic-password-only'}});fireEvent.click(screen.getByRole('button',{name:'Entrar'}));
   await waitFor(()=>expect(f.error).toHaveBeenCalled());expect(f.login).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole('button',{name:'Painel e clientes'}));fireEvent.change(screen.getByLabelText('Email'),{target:{value:'legacy@example.test'}});fireEvent.change(screen.getByLabelText('Senha'),{target:{value:'synthetic-password-only'}});fireEvent.click(screen.getByRole('button',{name:'Entrar'}));
+  fireEvent.click(screen.getByRole('button',{name:'Admin'}));fireEvent.change(screen.getByLabelText('Email'),{target:{value:'legacy@example.test'}});fireEvent.change(screen.getByLabelText('Senha'),{target:{value:'synthetic-password-only'}});fireEvent.click(screen.getByRole('button',{name:'Entrar'}));
   await waitFor(()=>expect(f.login).toHaveBeenCalledWith({email:'legacy@example.test',password:'synthetic-password-only'}));
  });
  it('dispatches normalized new username to Auth without tenant guessing',async()=>{
