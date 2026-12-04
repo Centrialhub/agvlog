@@ -1,3 +1,4 @@
+import { portalOperationalRefresh } from '@/lib/portal/portalRefresh';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
@@ -136,9 +137,8 @@ export function usePortalShipmentDetail(documentId?: string) {
       return data;
     },
     enabled: !!documentId && !!tenantId && !!actorId,
+    ...portalOperationalRefresh,
     staleTime: 0,
-    refetchInterval: 60_000,
-    refetchIntervalInBackground: false,
     gcTime: 0,
   });
 }
