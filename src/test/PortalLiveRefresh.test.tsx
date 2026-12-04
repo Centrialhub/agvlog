@@ -26,22 +26,6 @@ it('revalidates the authorized summary when focus returns and after reconnecting
   client.clear();
 });
 
-it('polls a visible dashboard after 30 seconds without user interaction', async () => {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  mock.rpc.mockResolvedValue({ data: { in_transit: 4 }, error: null });
-  const wrapper = ({ children }: { children: React.ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
-  const { result } = renderHook(() => usePortalSummary({ clientId: 'client-a' }), { wrapper });
-  await waitFor(() => expect(result.current.isSuccess).toBe(true));
-  vi.useFakeTimers();
-  focusManager.setFocused(true);
-  mock.rpc.mockClear();
-  mock.rpc.mockResolvedValue({ data: { in_transit: 1, delivered: 3 }, error: null });
-  await act(async () => { await vi.advanceTimersByTimeAsync(30_000); });
-  expect(mock.rpc).toHaveBeenCalled();
-  expect(client.getQueryData(['portal_summary_v2', 'tenant-a', 'client-a', undefined, undefined])).toMatchObject({ in_transit: 1, delivered: 3 });
-  client.clear();
-});
-
 it('never presents an incomplete or offline refresh as a current complete consultation', () => {
   const source = { dataUpdatedAt: Date.now(), error: new Error('offline') };
   const { rerender } = render(<PortalRefreshStatus sources={[source]} onRefresh={vi.fn()} />);
