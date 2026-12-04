@@ -52,7 +52,7 @@ export function usePortalShipments(filters: ShipmentFilters = {}) {
   const { selectedClientId } = usePortalClientScope();
   return useQuery({
     queryKey: ['portal_shipments', currentTenant?.id, selectedClientId, filters],
-    queryFn: async (): Promise<{ rows: ShipmentRow[]; total: number }> => {
+    queryFn: async ({ signal }): Promise<{ rows: ShipmentRow[]; total: number }> => {
       if (!currentTenant) return { rows: [], total: 0 };
       const { data, error } = await supabase.rpc('search_client_portal_shipments_v2', {
         _tenant_id: currentTenant.id,
@@ -67,11 +67,13 @@ export function usePortalShipments(filters: ShipmentFilters = {}) {
         _has_occurrence: filters.hasOccurrence,
         _limit: filters.limit ?? 50,
         _offset: filters.offset ?? 0,
-      });
+      }).abortSignal(signal);
       if (error) throw error;
       return data as unknown as { rows: ShipmentRow[]; total: number };
     },
     enabled: !!currentTenant,
     ...portalOperationalRefresh,
+    retry: false,
+    refetchInterval: query => query.state.error ? false : portalOperationalRefresh.refetchInterval,
   });
 }
