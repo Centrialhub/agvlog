@@ -38,7 +38,7 @@ export default function PortalDashboard() {
             <span>Erro ao carregar os indicadores: {(summaryError as Error).message}</span>
             <Button size="sm" variant="outline" onClick={() => refetchSummary()}>Tentar novamente</Button>
           </div>
-        ) : <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+        ) : <div role="region" aria-label="Indicadores operacionais" className="grid grid-cols-2 md:grid-cols-4 gap-3">
           <PortalKpiCard label="Cargas ativas" value={summary?.active_loads ?? 0} icon={Truck} tone="text-sky-600" isLoading={isLoading} />
           <PortalKpiCard label="Viagens em andamento" value={summary?.active_trips ?? 0} icon={Truck} tone="text-sky-600" isLoading={isLoading} />
           <PortalKpiCard label="Em preparação" value={summary?.in_preparation ?? 0} icon={Inbox} tone="text-amber-600" isLoading={isLoading} />

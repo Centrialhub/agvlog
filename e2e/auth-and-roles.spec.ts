@@ -54,7 +54,7 @@ test("@critical client is routed to its scoped portal", async ({ page }) => {
   await loginThroughUi(page, accounts.client);
   await expect(page).toHaveURL(/\/portal$/);
   await expect(page.getByRole("heading", { name: "Visão geral" })).toBeVisible({ timeout: 20_000 });
-  await expect(page.getByText("Em trânsito", { exact: true })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Indicadores operacionais" }).getByText("Em trânsito", { exact: true })).toBeVisible();
 });
 
 test("@critical owner signs in with password and retains tenant-scoped management access", async ({ page, request }) => {
