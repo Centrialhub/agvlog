@@ -1,3 +1,4 @@
+import { portalOperationalRefresh } from '@/lib/portal/portalRefresh';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useTenant } from '@/hooks/useTenant';
@@ -35,8 +36,6 @@ export function usePortalUpcomingDeliveries(opts?: { clientId?: string | null; l
       return (data as unknown as UpcomingDelivery[]) ?? [];
     },
     enabled: !!currentTenant && !!clientId,
-    staleTime: 60_000,
-    refetchInterval: 60_000,
-    refetchIntervalInBackground: false,
+    ...portalOperationalRefresh,
   });
 }

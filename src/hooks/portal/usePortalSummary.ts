@@ -1,3 +1,4 @@
+import { portalOperationalRefresh } from '@/lib/portal/portalRefresh';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useTenant } from '@/hooks/useTenant';
@@ -47,8 +48,6 @@ export function usePortalSummary(opts?: { clientId?: string | null; startDate?: 
       return { ...empty, ...(data as unknown as PortalSummary) };
     },
     enabled: !!currentTenant,
-    staleTime: 60_000,
-    refetchInterval: 60_000,
-    refetchIntervalInBackground: false,
+    ...portalOperationalRefresh,
   });
 }
