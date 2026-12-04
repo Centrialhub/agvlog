@@ -1,0 +1,7 @@
+{
+  "formatVersion": 1,
+  "purpose": "agvlog-portal-shipments-paged-read",
+  "filename": "20261204160806_portal_shipments_paged_read.sql",
+  "sha256": "3eae52d974a2661b440477691d881d8cf4eb97c1776213b561e44d47f4d32508",
+  "preservedPortalOperationalManifestSha256": "f738f22c29018c623d984a3abe461d351e264995f49f1f154612908b9a59aa64"
+}

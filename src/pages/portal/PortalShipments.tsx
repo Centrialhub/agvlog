@@ -114,7 +114,7 @@ export default function PortalShipments() {
             </Button>
           )}
           <Badge variant="outline" className="text-[10px] ml-auto">
-            {isLoading ? '...' : `${total} documento(s)`}
+            {isLoading ? '...' : error ? 'Indisponível' : `${total} documento(s)`}
           </Badge>
         </div>
 

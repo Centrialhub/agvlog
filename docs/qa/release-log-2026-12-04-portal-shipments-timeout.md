@@ -1,0 +1,13 @@
+# Mercadorias: consulta paginada e tempo limite — 2026-12-04
+
+Base publicada 108ec0b493853b37131c0c24bdd7f21e2e5df5ac. Checkout isolado em C:, publicação autorizada. Projeto alvo qcvnsdrbcchaxvawcngk. Diagnóstico de leitura: 4.624 documentos, duas inscrições e uma concessão CNPJ ativa no cenário reproduzido. Consulta publicada e contagem isolada por predicados de acesso canceladas em 5 segundos. Corpo anterior, assinatura, ACL e hash capturados em portal-shipments-timeout-before.json.
+
+Forward único substitui apenas search_client_portal_shipments_v2. Materializa as concessões válidas do ator uma vez, reproduzindo as regras legadas e CNPJ, inclusive ativação, cliente ativo, normalização, tipo de concessão, tenant e seleção de cliente. Nenhuma alteração nos predicados compartilhados, grants ou inscrição. Mantém verificação inicial de acesso e limites de paginação. Aplica filtros antes da paginação; enriquece apenas a página com financeiro, parada, canhoto, ocorrência e estado público. Ordenação ganha desempate por ID. Mesmos campos JSON e mascaramento financeiro, com ACL preservada e search_path vazio.
+
+Consulta candidata executada como SELECT dentro de transação revertida, com contexto do cliente existente, sem DDL ou escrita de dados: total 52, página 50, 507–637 ms; filtro em trânsito total 4, 63 ms. Consulta anterior excedia 5.000 ms. Não aumenta timeouts de produção. Após aplicar, repetir a RPC real para confirmar contrato e tempos.
+
+Frontend consome AbortSignal ao trocar consulta, não repete automaticamente consultas com erro, mantém atualização de 30s após sucesso e permite tentar novamente. Erro mostra Indisponível no contador, nunca zero confirmado.
+
+Validação: SQL real em PGlite com funções e predicados reais anteriores, equivalência de campos/filtros, isolamento, CNPJ e financeiro; escala com 2.200 documentos e contagem de apenas 50 enriquecimentos na página. Fixture nativa em seed descartável de sete usuários, 4.600 documentos, concessão de remetente, duas páginas, filtros, repetição e revogação; rollback integral. Reexecutar fixture operacional anterior após o forward. Quality gate completo obrigatório no mesmo candidato, com captura final no PR/artefato privado.
+
+Publicação: conferir hash anterior/ACL, aplicar somente o forward específico, conferir hash final e ACL e executar leituras reais. Depois merge e alias Vercel/backend. Sem db push, Edge, emissão fiscal ou alteração de cargas/notas como teste. Retorno: definição anterior versionada; frontend anterior aceita o mesmo contrato JSON. Não retornar o leitor lento sem rever o incidente. Demais manifests e fontes preservados.
