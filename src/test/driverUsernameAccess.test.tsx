@@ -80,7 +80,7 @@ describe('driver login and password ownership', () => {
     await waitFor(() => expect(mock.error).toHaveBeenCalledWith('Usuário ou senha inválidos.'));
   });
   it('clears credentials when switching login modes', () => {
-    auth(); fireEvent.change(screen.getByLabelText('Usuário'), { target: { value: 'joao' } }); fireEvent.change(screen.getByLabelText('Senha'), { target: { value: password } }); fireEvent.click(screen.getByRole('button', { name: 'Painel e clientes' }));
+    auth(); fireEvent.change(screen.getByLabelText('Usuário'), { target: { value: 'joao' } }); fireEvent.change(screen.getByLabelText('Senha'), { target: { value: password } }); fireEvent.click(screen.getByRole('button', { name: 'Admin' }));
     expect(screen.getByLabelText('Email')).toHaveValue(''); expect(screen.getByLabelText('Senha')).toHaveValue('');
   });
   it('directs managed drivers from the personal password page to operations', () => {
