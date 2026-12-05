@@ -1,5 +1,4 @@
 import { z } from 'zod';
-import { isValidDeliveryDate } from '@/lib/driver/deliveryDate';
 import {requestWithDeadline} from '@/lib/requestWithDeadline';
 import { createDeliverySingleFlight, deliveryErrorMessage, deliveryFailure, deliveryRetryExhausted,
   deliveryRetryReady, errorCode, isAuthorizationFailure, isRemoteConflict, newDeliveryRetry } from '@/lib/driver/driverDeliveryRetryPolicy';
@@ -218,7 +217,6 @@ export function createDeliverySubmission(input: DeliverySubmissionInput, options
       throw new Error('Marque todos os itens devolvidos ou recusados antes de enviar.');
     }
   }
-  if (details.delivery_date !== undefined && (typeof details.delivery_date !== 'string' || !isValidDeliveryDate(details.delivery_date))) throw new Error('Informe uma data de entrega válida, até hoje.');
   const requestId = options.requestId ?? crypto.randomUUID();
   let prepared: Record<string, Json> | null = options.durableDraft?.synchronization?.preparedDetails ?? null;
   let dispatched = false;
