@@ -83,7 +83,7 @@ export default function DriverLayout({ children }: { children: ReactNode }) {
       <DriverDeliverySyncBanner />
       <Suspense fallback={null}><DriverOperationalSyncAgent /></Suspense>
       <DriverAppObservabilityAgent />
-      <Suspense fallback={null}><DriverIncomingChatNotifications /></Suspense>
+      <Suspense fallback={null}>{!location.pathname.startsWith('/driver/chat')&&<DriverIncomingChatNotifications />}</Suspense>
 
       {!isOnline && (
         <div
