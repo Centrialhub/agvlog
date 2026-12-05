@@ -1,0 +1,7 @@
+{
+  "formatVersion": 1,
+  "purpose": "agvlog-operator-pod-history-restore",
+  "filename": "20261205113719_restore_operator_pod_history.sql",
+  "sha256": "23c4cf54c4920747a3f34c38e473246b73065e85ee19d76d1c614e9d76d2037f",
+  "preservedDriverActualDateManifestSha256": "32798ef23697b90eb0bc3e28fdfbc3a3dc12d94a474ed9891f3f5578935ed7b8"
+}
