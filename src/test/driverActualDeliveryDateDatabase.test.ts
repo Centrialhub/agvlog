@@ -53,6 +53,8 @@ it.each(['delivered','partial_delivery'])('persists the actual day for %s while 
  expect(event.payload).toMatchObject({delivery_date:date,delivery_date_precision:'day'});
  const proof=(await db.query<{received_at:Date;metadata:Record<string,unknown>}>('select received_at,metadata from proof_of_delivery where dispatch_stop_id=$1',[stop])).rows[0];
  expect(new Date(proof.received_at).toISOString()).toBe(date+'T03:00:00.000Z');
+ expect(proof.metadata.captured_at_source).toBe('server_registration');
+ expect(new Date(proof.metadata.captured_at as string).getTime()).toBeGreaterThan(new Date(date+'T03:00:00Z').getTime());
  const history=(await db.query<{occurred_at:Date}>('select occurred_at from delivery_document_outcomes where dispatch_stop_id=$1',[stop])).rows;
  expect(history.length).toBeGreaterThan(0);for(const h of history)expect(new Date(h.occurred_at).toISOString()).toBe(date+'T03:00:00.000Z');
  expect((await db.query<{delivery_meta:Record<string,unknown>}>('select delivery_meta from fiscal_documents where id=$1',[i.doc])).rows[0].delivery_meta).toMatchObject({delivery_date:date,delivery_date_precision:'day'});

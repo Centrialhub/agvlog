@@ -2,6 +2,6 @@
   "formatVersion": 1,
   "purpose": "agvlog-driver-actual-delivery-date",
   "filename": "20261205104415_driver_actual_delivery_date.sql",
-  "sha256": "ab608416e6697f20061cf06bf824c05e4075d4d61df065439d8995861f56944b",
+  "sha256": "57d1865a04528cdcbab65b6694d065847577872bc9ff775282d186c901d6a378",
   "preservedPortalShipmentsPerformanceManifestSha256": "ebe0db130e3c5c94dbf905cf946a9f30d5a348ad6d5a4e977e85b0fb026aea34"
 }

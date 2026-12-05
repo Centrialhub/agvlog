@@ -177,7 +177,7 @@ begin
        proof_type='receiver_confirmation',status=case when jsonb_array_length(v_photos)>0 then 'uploaded' else 'missing' end,storage_bucket='receipts',storage_path=coalesce(v_signature,v_photos->>0),
        receiver_name=v_receiver,receiver_document=nullif(btrim(_details->>'receiver_document'),''),
        receiver_role=nullif(btrim(_details->>'receiver_role'),''),received_at=coalesce(v_delivered_at,clock_timestamp()),
-       metadata=jsonb_build_object('photo_paths',v_photos,'signature_path',v_signature,'event_id',v_event,'outcome',v_doc_outcome,'evidence_mode',case when jsonb_array_length(v_photos)>0 then 'photo_attached' else 'receiver_declaration' end)||case when v_delivery_date is not null then jsonb_build_object('delivery_date',v_delivery_date,'delivery_date_precision','day','delivery_recorded_at',v_recorded_at) else '{}'::jsonb end,
+       metadata=jsonb_build_object('photo_paths',v_photos,'signature_path',v_signature,'event_id',v_event,'outcome',v_doc_outcome,'evidence_mode',case when jsonb_array_length(v_photos)>0 then 'photo_attached' else 'receiver_declaration' end)||case when v_delivery_date is not null then jsonb_build_object('delivery_date',v_delivery_date,'delivery_date_precision','day','delivery_recorded_at',v_recorded_at,'captured_at',v_recorded_at,'captured_at_source','server_registration') else '{}'::jsonb end,
        created_by=auth.uid(),updated_at=clock_timestamp() where id=v_pod;
       v_pods:=array_append(v_pods,v_pod);
     end if;

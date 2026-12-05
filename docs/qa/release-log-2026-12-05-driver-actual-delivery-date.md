@@ -28,3 +28,5 @@ Retorno preferencial: frontend anterior, mantendo o forward compatível com clie
 ## Orientação operacional
 
 Na baixa, ajuste Data da entrega para o dia em que a mercadoria foi entregue, preencha o recebedor e confirme. Exemplo: entrega em 01/12 lançada em 05/12 continua com entrega em 01/12 e lançamento auditado em 05/12. A alteração vale para novas baixas; não inventa datas para eventos já gravados.
+
+A sincronização de canhotos mantém captured_at no relógio de registro do servidor, com captured_at_source=server_registration explicitamente marcado. Não confundir esse fallback com horário físico da fotografia ou com o dia retroativo da entrega.
