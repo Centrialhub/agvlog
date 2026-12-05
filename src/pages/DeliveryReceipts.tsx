@@ -50,6 +50,7 @@ const digitalLabels:Record<string,string>={pending_upload:'Aguardando envio',upl
 const physicalLabels:Record<string,string>={pending_return:'Papel pendente',received:'Papel recebido',missing:'Papel ausente',waived:'Dispensado'};
 const emailLabels:Record<string,string>={not_sent:'Não enviado',queued:'Na fila',sent:'Enviado',delivered:'Entregue',bounced:'Devolvido',failed:'Falhou'};
 const fmt=(value:string)=>format(parseISO(value),'dd/MM/yyyy HH:mm',{locale:ptBR});
+const deliveryDay=(value:string)=>new Date(value).toLocaleDateString('pt-BR',{timeZone:'America/Sao_Paulo'});
 interface EmailAttachment {receiptId:string;fileName:string;documents:Array<{kind:string;number?:string|null;operational_reference?:string|null}>}
 interface EmailComposer {supplierKey:string;supplier:string;attachments:EmailAttachment[];recipients:string;subject:string;body:string;cover:DeliveryReceiptCoverConfig}
 const parseRecipients=(value:string)=>[...new Set(value.split(/[;,\n]/).map(item=>item.trim().toLowerCase()).filter(Boolean))];
@@ -264,9 +265,9 @@ export default function DeliveryReceipts(){
       {rows.map(row=><Card key={row.id}><CardHeader className="pb-2">
         <ReceiptRecognitionPanel reading={readings.data?.find(r=>r.receipt_id===row.id)} error={readings.isError} loading={readings.isFetching}/>
         <div className="flex flex-wrap items-start justify-between gap-2">
-        <div className="flex items-start gap-2"><input aria-label={`Selecionar canhoto da entrega ${fmt(row.delivered_at)}`} className="mt-1" type="checkbox"
+        <div className="flex items-start gap-2"><input aria-label={`Selecionar canhoto da entrega ${deliveryDay(row.delivered_at)}`} className="mt-1" type="checkbox"
           disabled={row.digital_status!=='validated'||!row.has_pdf} checked={selected.includes(row.id)} onChange={event=>{const checked=event.target.checked;setSelected(current=>checked?
-            [...current,row.id]:current.filter(id=>id!==row.id));}}/><div><CardTitle className="text-base">Entrega em {fmt(row.delivered_at)}</CardTitle><p className="text-xs text-muted-foreground">{row.destination||'Destino não informado'}</p></div></div>
+            [...current,row.id]:current.filter(id=>id!==row.id));}}/><div><CardTitle className="text-base">Entrega em {deliveryDay(row.delivered_at)}</CardTitle><p className="text-xs text-muted-foreground">{row.destination||'Destino não informado'}</p></div></div>
         <div className="flex gap-2"><Badge variant="outline">{digitalLabels[row.digital_status]??row.digital_status}</Badge>
           <Badge variant="outline">{physicalLabels[row.physical_status]??row.physical_status}</Badge><Badge variant="outline">{emailLabels[row.email_status]??row.email_status}</Badge></div></div></CardHeader>
         <CardContent className="space-y-3">

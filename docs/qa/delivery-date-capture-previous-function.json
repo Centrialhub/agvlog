@@ -1,0 +1,8 @@
+[
+  {
+    "signature": "_capture_driver_document_outcomes()",
+    "definition": "CREATE OR REPLACE FUNCTION public._capture_driver_document_outcomes()\n RETURNS trigger\n LANGUAGE plpgsql\n SET search_path TO ''\nAS $function$\r\ndeclare v_doc uuid;\r\nbegin\r\n if new.payload->>'source'='driver_app' and new.payload ? 'delivery_result' and not(old.payload ? 'delivery_result')\r\n  and new.event_type in('delivery_delivered','stop_partial_delivery','stop_returned','stop_refused','stop_failed','stop_skipped','stop_cancelled') then\r\n  for v_doc in select fiscal_document_id from public.dispatch_stop_documents where dispatch_stop_id=new.dispatch_stop_id\r\n    and (new.payload->'delivery_result'->'applied_document_ids') ? fiscal_document_id::text order by fiscal_document_id loop\r\n   perform public._snapshot_delivery_document_outcome(new.id,v_doc,'driver',new.event_at);\r\n  end loop;\r\n end if;\r\n return new;\r\nend;\r\n$function$\n",
+    "md5": "38534923111d7712746f12240f926915",
+    "acl": "{postgres=X/postgres}"
+  }
+]

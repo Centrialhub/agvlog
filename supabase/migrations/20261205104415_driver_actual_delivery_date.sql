@@ -1,0 +1,236 @@
+-- Actual delivery calendar day; registration clocks, access and fiscal guards are preserved.
+CREATE OR REPLACE FUNCTION public.driver_record_delivery_outcome_without_fiscal_gate_v1(_stop_id uuid, _outcome text, _details jsonb DEFAULT '{}'::jsonb, _client_event_id uuid DEFAULT NULL::uuid, _expected_status text DEFAULT NULL::text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare
+  v_delivery_date date; v_delivered_at timestamptz; v_recorded_at timestamptz;
+  v_stop public.dispatch_stops%rowtype; v_trip public.dispatch_trips%rowtype;
+  v_existing public.dispatch_events%rowtype; v_event uuid; v_occurrence uuid; v_pod uuid;
+  v_pods uuid[] := array[]::uuid[]; v_docs uuid[]; v_loads uuid[];
+  v_details jsonb; v_request jsonb; v_result jsonb; v_photos jsonb; v_items jsonb;
+  v_notes text; v_receiver text; v_signature text; v_path text; v_prefix text;
+  v_fd record; v_item record; v_quantity numeric; v_returned numeric := 0; v_total numeric;
+  v_doc_total numeric; v_doc_returned numeric; v_doc_outcome text; v_single_load uuid;
+  v_preserved uuid[]:=array[]::uuid[];v_applied uuid[]:=array[]::uuid[];v_stop_outcome text;
+begin
+  select * into v_stop from public._lock_driver_delivery_stop(_stop_id);
+  select * into v_trip from public.dispatch_trips where id=v_stop.dispatch_trip_id;
+  if _outcome is null or _outcome not in('delivered','partial_delivery','returned','refused','failed','skipped','cancelled') then
+    raise exception 'Resultado de entrega inválido' using errcode='22023'; end if;
+  if _details is null or jsonb_typeof(_details)<>'object' or octet_length(_details::text)>131072 then
+    raise exception 'Dados de entrega inválidos' using errcode='22023'; end if;
+  if exists(select 1 from jsonb_each(_details) x where x.key in('notes','return_reason','receiver_name','receiver_document','receiver_role','signature_path','event_label')
+    and jsonb_typeof(x.value) not in('string','null')) then
+    raise exception 'Campo de texto inválido' using errcode='22023'; end if;
+  -- The delivery day is separate from the immutable registration clock.
+  if _details ? 'delivery_date' then
+    if _outcome not in('delivered','partial_delivery') or jsonb_typeof(_details->'delivery_date')<>'string'
+      or (_details->>'delivery_date') !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' then
+      raise exception 'Informe uma data de entrega válida, até hoje' using errcode='22023';end if;
+    begin v_delivery_date:=(_details->>'delivery_date')::date;
+    exception when others then raise exception 'Data de entrega inválida' using errcode='22023';end;
+    if v_delivery_date>(clock_timestamp() at time zone 'America/Sao_Paulo')::date then
+      raise exception 'Data de entrega não pode estar no futuro' using errcode='22023';end if;
+    v_delivered_at:=v_delivery_date::timestamp at time zone 'America/Sao_Paulo';
+  end if;
+  v_notes:=coalesce(nullif(btrim(_details->>'notes'),''),nullif(btrim(_details->>'return_reason'),''));
+  v_receiver:=nullif(btrim(coalesce(_details->>'receiver_name','')),'');
+  v_signature:=nullif(btrim(coalesce(_details->>'signature_path','')),'');
+  v_photos:=coalesce(_details->'photo_paths','[]'::jsonb);
+  v_items:=coalesce(_details->'returned_items','{}'::jsonb);
+  if jsonb_typeof(v_photos)<>'array' or jsonb_array_length(v_photos)>5 or jsonb_typeof(v_items)<>'object'
+    or length(coalesce(v_notes,''))>2000 or length(coalesce(v_receiver,''))>160
+    or length(coalesce(_details->>'receiver_document',''))>80 or length(coalesce(_details->>'receiver_role',''))>80 then
+    raise exception 'Dados de entrega inválidos' using errcode='22023'; end if;
+  v_details:=_details || jsonb_build_object('notes',v_notes,'receiver_name',v_receiver,'signature_path',v_signature,
+    'photo_paths',v_photos,'returned_items',v_items);
+  v_request:=jsonb_build_object('outcome',_outcome,'details',v_details);
+  -- Resolve a lost response before checking files again: a committed result is immutable.
+  select * into v_existing from public.dispatch_events
+    where tenant_id=v_stop.tenant_id and created_by=auth.uid()
+      and event_type in('delivery_note','delivery_delivered','stop_partial_delivery','stop_returned','stop_refused','stop_failed','stop_skipped','stop_cancelled')
+      and ((_client_event_id is not null and payload->>'client_event_id'=_client_event_id::text)
+        or (_client_event_id is null and dispatch_stop_id=_stop_id and payload->'delivery_request'=v_request))
+      and payload ? 'delivery_result' order by event_at desc,created_at desc,id desc limit 1;
+  if found then
+    if v_existing.dispatch_stop_id<>_stop_id or v_existing.payload->'delivery_request' is distinct from v_request then
+      raise exception 'Identificador reutilizado para outra entrega' using errcode='23505'; end if;
+    return (v_existing.payload->'delivery_result') || jsonb_build_object('replayed',true);
+  end if;
+  if _expected_status is not null and _expected_status is distinct from v_stop.status then
+    raise exception 'A parada mudou. Atualize antes de confirmar.' using errcode='40001'; end if;
+  if v_stop.status is null or v_stop.status=any(public.stop_terminal_statuses()) or v_trip.status='completed' then
+    raise exception 'Parada já finalizada; solicite revisão à operação' using errcode='23514'; end if;
+  if _outcome<>'delivered' and length(coalesce(v_notes,''))<3 then
+    raise exception 'Informe o motivo do resultado da entrega' using errcode='22023'; end if;
+  if _outcome in('delivered','partial_delivery') and length(coalesce(v_receiver,''))<2 then
+    raise exception 'Informe o recebedor' using errcode='22023'; end if;
+  v_recorded_at:=clock_timestamp();
+  -- Server metadata is added after replay comparison; the original request stays immutable.
+  v_details:=v_details-'delivery_date_precision'-'delivery_recorded_at';
+  if v_delivery_date is not null then
+    v_details:=v_details||jsonb_build_object('delivery_date_precision','day','delivery_recorded_at',v_recorded_at);
+  end if;
+  v_prefix:=v_stop.tenant_id::text || '/deliveries/' || v_trip.id::text || '/' || _stop_id::text || '/';
+  if exists(select 1 from jsonb_array_elements(v_photos) p where jsonb_typeof(p)<>'string') then
+    raise exception 'Caminho de foto inválido' using errcode='22023'; end if;
+  for v_path in select value from jsonb_array_elements_text(v_photos) union all select v_signature where v_signature is not null loop
+    if v_path is null or length(v_path)>500 or position('..' in v_path)>0 or left(v_path,length(v_prefix))<>v_prefix
+      or not exists(select 1 from storage.objects where bucket_id='receipts' and name=v_path) then
+      raise exception 'Comprovante inexistente ou fora desta entrega' using errcode='42501'; end if;
+  end loop;
+  -- Lock quantities in stable order before validating item-level outcomes.
+  perform li.id from public.load_items li where exists(select 1 from public.dispatch_stop_documents d
+    where d.dispatch_stop_id=_stop_id and d.fiscal_document_id=li.fiscal_document_id and d.load_id=li.load_id
+     and d.delivery_attempt_id is not distinct from li.delivery_attempt_id) order by li.id for share;
+  if exists(select 1 from public._delivery_items_for_stop(_stop_id) li join public.fiscal_documents f on f.id=li.fiscal_document_id
+    join public.dispatch_stop_documents d on d.fiscal_document_id=f.id where d.dispatch_stop_id=_stop_id
+    and (li.tenant_id is distinct from v_stop.tenant_id or (li.load_id is not null and coalesce(d.load_id,f.load_id) is not null
+      and li.load_id<>coalesce(d.load_id,f.load_id)))) then
+    raise exception 'Itens fora do vínculo de carga da parada' using errcode='23514'; end if;
+  -- History is immutable. A legacy current-status edit cannot silently become
+  -- a second attempt or change the meaning of an already recorded outcome.
+  if exists(select 1 from public.current_delivery_document_outcomes h
+    join public.delivery_allocation_documents f on f.allocation_id=h.dispatch_stop_document_id
+    where h.dispatch_stop_id=_stop_id and (h.tenant_id is distinct from v_stop.tenant_id or h.outcome is distinct from f.status)) then
+    raise exception 'Histórico da nota diverge do estado atual; solicite revisão à operação' using errcode='23514';end if;
+  select coalesce(array_agg(distinct f.id),array[]::uuid[]) into v_preserved
+    from public.dispatch_stop_documents d join public.delivery_allocation_documents f on f.allocation_id=d.id
+    where d.dispatch_stop_id=_stop_id and d.tenant_id=v_stop.tenant_id
+      and f.status in('delivered','returned','refused','partial_delivery','failed','cancelled','not_delivered')
+      and exists(select 1 from public.current_delivery_document_outcomes h where h.dispatch_stop_id=_stop_id
+        and h.fiscal_document_id=f.id and h.tenant_id=v_stop.tenant_id and h.outcome=f.status);
+  if exists(select 1 from jsonb_object_keys(v_items) k join public._delivery_items_for_stop(_stop_id) li on li.id::text=k
+    join public.current_delivery_document_outcomes h on h.fiscal_document_id=li.fiscal_document_id
+    where h.dispatch_stop_id=_stop_id) then
+    raise exception 'Itens com resultado já registrado não podem ser devolvidos novamente' using errcode='23514';end if;
+  for v_item in select key,value from jsonb_each(v_items) loop
+    if v_item.key !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+      or jsonb_typeof(v_item.value)<>'number' then raise exception 'Item devolvido inválido' using errcode='22023'; end if;
+    select li.quantity into v_quantity from public._delivery_items_for_stop(_stop_id) li
+      where li.id=v_item.key::uuid and li.tenant_id=v_stop.tenant_id and exists(select 1 from public.dispatch_stop_documents d
+        where d.dispatch_stop_id=_stop_id and d.tenant_id=v_stop.tenant_id and d.fiscal_document_id=li.fiscal_document_id) for share;
+    if not found or v_quantity is null or (v_item.value::text)::numeric<=0 or (v_item.value::text)::numeric>v_quantity then
+      raise exception 'Quantidade devolvida fora dos itens desta parada' using errcode='22023'; end if;
+    v_returned:=v_returned+(v_item.value::text)::numeric;
+  end loop;
+  if _outcome in('delivered','failed','skipped','cancelled') and v_returned>0 then
+    raise exception 'Resultado incompatível com itens devolvidos' using errcode='22023'; end if;
+  if _outcome='partial_delivery' then
+    select sum(li.quantity) into v_total from public._delivery_items_for_stop(_stop_id) li where li.tenant_id=v_stop.tenant_id
+      and not(li.fiscal_document_id=any(v_preserved)) and exists(
+      select 1 from public.dispatch_stop_documents d where d.dispatch_stop_id=_stop_id and d.fiscal_document_id=li.fiscal_document_id and d.tenant_id=v_stop.tenant_id);
+    if v_returned<=0 or v_total is null or v_returned>=v_total then
+      raise exception 'Entrega parcial exige quantidade devolvida menor que o total' using errcode='22023'; end if;
+  end if;
+  if _outcome in('returned','refused') and v_returned>0 then
+    if exists(select 1 from public._delivery_items_for_stop(_stop_id) li where not(li.fiscal_document_id=any(v_preserved)) and exists(select 1 from public.dispatch_stop_documents d
+      where d.dispatch_stop_id=_stop_id and d.fiscal_document_id=li.fiscal_document_id)
+      and (li.quantity is null or li.quantity<=0 or coalesce((v_items->>li.id::text)::numeric,0)<>li.quantity)) then
+      raise exception 'Devolução total exige todos os itens, ou apenas o motivo quando não detalhados' using errcode='22023'; end if;
+  end if;
+  select case when count(*)=1 then (array_agg(load_id))[1] end into v_single_load
+    from public.dispatch_trip_loads where dispatch_trip_id=v_trip.id and tenant_id=v_stop.tenant_id;
+  select array_agg(distinct fiscal_document_id) into v_docs from public.dispatch_stop_documents
+    where dispatch_stop_id=_stop_id and tenant_id=v_stop.tenant_id;
+  select array_agg(distinct coalesce(d.load_id,f.load_id,v_single_load)) filter(where coalesce(d.load_id,f.load_id,v_single_load) is not null)
+    into v_loads from public.dispatch_stop_documents d join public.delivery_allocation_documents f on f.allocation_id=d.id
+    where d.dispatch_stop_id=_stop_id and d.tenant_id=v_stop.tenant_id;
+  if v_loads is null and v_single_load is not null then v_loads:=array[v_single_load]; end if;
+  -- Route the operational message before trip closure; the occurrence API requires an active trip.
+  v_occurrence:=public.driver_create_operational_occurrence(v_trip.id,_outcome,
+    coalesce(v_notes,'Entrega concluída por ' || v_receiver),case when _outcome='delivered' then 'low' else 'medium' end,_stop_id,null);
+  update public.operational_events set
+    load_id=case when cardinality(v_loads)=1 then v_loads[1] else null end,
+    report_details=v_details || jsonb_build_object('label',coalesce(_details->>'event_label',_outcome),
+      'has_photo',jsonb_array_length(v_photos)>0,'has_signature',v_signature is not null,'stop_name',v_stop.destination),
+    payload=payload || jsonb_build_object('delivery_outcome',_outcome,'document_ids',coalesce(to_jsonb(v_docs),'[]'::jsonb),
+      'load_ids',coalesce(to_jsonb(v_loads),'[]'::jsonb))
+    where id=v_occurrence and tenant_id=v_stop.tenant_id;
+  insert into public.dispatch_events(tenant_id,dispatch_trip_id,dispatch_stop_id,event_type,notes,payload,created_by,event_at)
+    values(v_stop.tenant_id,v_trip.id,_stop_id,case when _outcome='delivered' then 'delivery_delivered' else 'stop_'||_outcome end,
+      v_notes,v_details || jsonb_build_object('source','driver_app','client_event_id',_client_event_id,'delivery_request',v_request,'operational_event_id',v_occurrence),
+      auth.uid(),clock_timestamp()) returning id into v_event;
+  for v_fd in select f.id,coalesce(d.load_id,f.load_id,v_single_load) load_id,f.status from public.dispatch_stop_documents d
+    join public.delivery_allocation_documents f on f.allocation_id=d.id
+    where d.dispatch_stop_id=_stop_id and d.tenant_id=v_stop.tenant_id order by f.id loop
+    -- Operation can confirm notes individually. Preserve those canonical results
+    -- and proofs while the driver confirms only the remaining cargo.
+    if v_fd.id=any(v_preserved) then continue;end if;
+    v_doc_outcome:=case when _outcome='skipped' then 'not_delivered' else _outcome end;
+    if _outcome='partial_delivery' then
+      select sum(li.quantity),sum(coalesce((v_items->>li.id::text)::numeric,0)) into v_doc_total,v_doc_returned
+        from public._delivery_items_for_stop(_stop_id) li where li.fiscal_document_id=v_fd.id and li.tenant_id=v_stop.tenant_id;
+      if v_doc_total is null or v_doc_total<=0 or exists(select 1 from public._delivery_items_for_stop(_stop_id)
+        where fiscal_document_id=v_fd.id and (quantity is null or quantity<=0)) then
+        raise exception 'Documento sem quantidades confiáveis para entrega parcial' using errcode='23514'; end if;
+      v_doc_outcome:=case when v_doc_returned=0 then 'delivered' when v_doc_returned=v_doc_total then 'returned' else 'partial_delivery' end;
+    end if;
+    if v_fd.status in('delivered','returned','refused','partial_delivery','failed','cancelled','not_delivered') and v_fd.status<>v_doc_outcome then
+      raise exception 'Documento possui resultado final divergente' using errcode='23514'; end if;
+    if v_doc_outcome in('delivered','partial_delivery') then
+      v_pod:=public._prepare_delivery_proof(v_stop.tenant_id,v_fd.id,v_trip.id,_stop_id);
+      update public.proof_of_delivery set load_id=v_fd.load_id,dispatch_trip_id=v_trip.id,dispatch_stop_id=_stop_id,
+       proof_type='receiver_confirmation',status=case when jsonb_array_length(v_photos)>0 then 'uploaded' else 'missing' end,storage_bucket='receipts',storage_path=coalesce(v_signature,v_photos->>0),
+       receiver_name=v_receiver,receiver_document=nullif(btrim(_details->>'receiver_document'),''),
+       receiver_role=nullif(btrim(_details->>'receiver_role'),''),received_at=coalesce(v_delivered_at,clock_timestamp()),
+       metadata=jsonb_build_object('photo_paths',v_photos,'signature_path',v_signature,'event_id',v_event,'outcome',v_doc_outcome,'evidence_mode',case when jsonb_array_length(v_photos)>0 then 'photo_attached' else 'receiver_declaration' end)||case when v_delivery_date is not null then jsonb_build_object('delivery_date',v_delivery_date,'delivery_date_precision','day','delivery_recorded_at',v_recorded_at) else '{}'::jsonb end,
+       created_by=auth.uid(),updated_at=clock_timestamp() where id=v_pod;
+      v_pods:=array_append(v_pods,v_pod);
+    end if;
+    v_applied:=array_append(v_applied,v_fd.id);
+    update public.fiscal_documents set status=v_doc_outcome,
+      delivery_meta=case when v_delivery_date is not null and v_doc_outcome in('delivered','partial_delivery') then
+        coalesce(delivery_meta,'{}'::jsonb)||jsonb_build_object('delivered_at',v_delivered_at,'delivery_date',v_delivery_date,
+          'delivery_date_precision','day','delivery_recorded_at',v_recorded_at) else delivery_meta end,
+      updated_at=clock_timestamp() where id=v_fd.id and tenant_id=v_stop.tenant_id;
+    perform public._log_entity_audit(v_stop.tenant_id,'fiscal_document',v_fd.id,'status_change_by_driver',
+      jsonb_build_object('status',v_fd.status),jsonb_build_object('status',v_doc_outcome,'stop_id',_stop_id),'delivery_outcome');
+  end loop;
+  v_stop_outcome:=_outcome;
+  if cardinality(v_preserved)>0 then
+    select public._delivery_result_from_statuses(array_agg(case when f.status='not_delivered' then 'failed' else f.status end))
+      into v_stop_outcome from public.dispatch_stop_documents d join public.delivery_allocation_documents f on f.allocation_id=d.id
+      where d.dispatch_stop_id=_stop_id;
+    if v_stop_outcome is null then raise exception 'Parada ainda possui notas sem resultado' using errcode='23514';end if;
+    update public.operational_events set payload=payload||jsonb_build_object('delivery_outcome',v_stop_outcome,
+      'preserved_document_ids',to_jsonb(v_preserved),'applied_document_ids',to_jsonb(v_applied)) where id=v_occurrence;
+  end if;
+  update public.dispatch_stops set status=v_stop_outcome,notes=coalesce(v_notes,notes),
+    actual_departure_at=case when actual_arrival_at is not null then coalesce(actual_departure_at,clock_timestamp()) else actual_departure_at end,
+    updated_at=clock_timestamp() where id=_stop_id and tenant_id=v_stop.tenant_id;
+  perform public._log_entity_audit(v_stop.tenant_id,'dispatch_stop',_stop_id,'status_change',
+    jsonb_build_object('status',v_stop.status),jsonb_build_object('status',v_stop_outcome,'event_id',v_event),'delivery_outcome');
+  perform public._derive_driver_delivery_result(v_stop.tenant_id,v_trip.id);
+  v_result:=jsonb_build_object('event_id',v_event,'operational_event_id',v_occurrence,'pod_ids',to_jsonb(v_pods),
+    'updated_stop_id',_stop_id,'updated_document_ids',coalesce(to_jsonb(v_docs),'[]'::jsonb),
+    'updated_load_ids',coalesce(to_jsonb(v_loads),'[]'::jsonb),
+    'preserved_document_ids',to_jsonb(v_preserved),'applied_document_ids',to_jsonb(v_applied),'stop_outcome',v_stop_outcome,
+    'trip_completed',(select status='completed' from public.dispatch_trips where id=v_trip.id),'replayed',false);
+  update public.dispatch_events set event_type=case when v_stop_outcome='delivered' then 'delivery_delivered' else 'stop_'||v_stop_outcome end,
+    payload=payload || jsonb_build_object('delivery_result',v_result,'actual_stop_outcome',v_stop_outcome) where id=v_event;
+  return v_result;
+end;
+$function$;
+
+CREATE OR REPLACE FUNCTION public._capture_driver_document_outcomes()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SET search_path TO ''
+AS $function$
+declare v_doc uuid; v_occurred_at timestamptz;
+begin
+ if new.payload->>'source'='driver_app' and new.payload ? 'delivery_result' and not(old.payload ? 'delivery_result')
+  and new.event_type in('delivery_delivered','stop_partial_delivery','stop_returned','stop_refused','stop_failed','stop_skipped','stop_cancelled') then
+  v_occurred_at:=case when new.payload->>'delivery_date_precision'='day' then (new.payload->>'delivery_date')::date::timestamp at time zone 'America/Sao_Paulo' else new.event_at end;
+  for v_doc in select fiscal_document_id from public.dispatch_stop_documents where dispatch_stop_id=new.dispatch_stop_id
+    and (new.payload->'delivery_result'->'applied_document_ids') ? fiscal_document_id::text order by fiscal_document_id loop
+   perform public._snapshot_delivery_document_outcome(new.id,v_doc,'driver',v_occurred_at);
+  end loop;
+ end if;
+ return new;
+end;
+$function$;

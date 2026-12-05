@@ -12,6 +12,7 @@ export type DriverEventView = {
   document?: string;
   observation?: string;
   occurredAt: string;
+  deliveryDate?: string;
   hasPhoto: boolean;
   hasSignature: boolean;
 };
@@ -94,6 +95,7 @@ export function mapOperationalEventToDriverEvent(
     document: stringValue(details, 'receiver_document'),
     observation: row.description ?? undefined,
     occurredAt: row.created_at,
+    deliveryDate: stringValue(details, 'delivery_date'),
     hasPhoto: details.has_photo === true,
     hasSignature: details.has_signature === true,
   };

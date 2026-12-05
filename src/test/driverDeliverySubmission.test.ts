@@ -52,6 +52,18 @@ beforeEach(() => {
 });
 
 describe('delivery frontend submission contract', () => {
+  it('freezes the delivery day before offline storage and carries it through replay', async () => {
+    Object.defineProperty(navigator,'onLine',{configurable:true,value:false});
+    const data=input(); data.details.delivery_date='2026-01-02';
+    data.photos=[];data.receiptScan=null;data.signatureDataUrl=null;
+    const submission=createDeliverySubmission(data);
+    data.details.delivery_date='2026-01-03';
+    expect(await submission.submit()).toMatchObject({queued:true});
+    expect([...mocks.offline.values()][0].details.delivery_date).toBe('2026-01-02');
+    Object.defineProperty(navigator,'onLine',{configurable:true,value:true});
+    await replayPendingDeliverySubmissions('tenant','driver-user');
+    expect(mocks.rpc).toHaveBeenCalledWith('driver_record_delivery_outcome',expect.objectContaining({_details:expect.objectContaining({delivery_date:'2026-01-02'})}));
+  });
   it('preserves the receipt and waits for its pending arrival before uploading or dispatching', async () => {
     const store=createMemoryDriverDeliveryOfflineStore();
     const predecessor=vi.fn().mockResolvedValue(true);

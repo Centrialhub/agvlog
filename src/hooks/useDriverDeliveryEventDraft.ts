@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { validateUploadFile } from '@/lib/uploadPolicy';
+import { deliveryToday } from '@/lib/driver/deliveryDate';
 import type { ReceiptScanResult } from '@/lib/driver/receiptScan';
 import { getDriverDeliveryEvent } from '@/components/driver/deliveries/driverDeliveryEvents';
 
 export function useDriverDeliveryEventDraft() {
+  const [deliveryDate, setDeliveryDate] = useState(deliveryToday);
   const [receiverName, setReceiverName] = useState('');
   const [receiverDoc, setReceiverDoc] = useState('');
   const [notes, setNotes] = useState('');
@@ -28,6 +30,7 @@ export function useDriverDeliveryEventDraft() {
   }, []);
 
   const reset = () => {
+    setDeliveryDate(deliveryToday());
     setReceiverName('');
     setReceiverDoc('');
     setNotes('');
@@ -74,6 +77,7 @@ export function useDriverDeliveryEventDraft() {
   };
 
   return {
+    deliveryDate, setDeliveryDate,
     receiverName, setReceiverName,
     receiverDoc, setReceiverDoc,
     notes, setNotes,
