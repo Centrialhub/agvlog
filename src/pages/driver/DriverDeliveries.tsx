@@ -278,7 +278,7 @@ export default function DriverDeliveries() {
       setSubmissionLocked(true);
       setSearchParams({trip:trip.id},{replace:true});
       const attempt = submissionRef.current;
-      try { return await attempt.submit(); }
+      try { return await (draft.receiptScan || draft.photos.length || draft.signatureDataUrl ? attempt.enqueue() : attempt.submit()); }
       catch (error) {
         if (context === latestContext.current && submissionRef.current === attempt && attempt.canRevise) {
           submissionRef.current=null; setSubmissionLocked(false);
@@ -301,8 +301,9 @@ export default function DriverDeliveries() {
           toast({title:'Envio requer conferência',description:'Os documentos da parada mudaram. O registro e os anexos foram preservados, sem confirmar a entrega.',variant:'destructive'});
           return;
         }
-        toast({title:'Registro salvo no aparelho',description:'Você pode prosseguir. A confirmação da operação permanece pendente até a conexão voltar.'});
+        toast({title:'Registro salvo com segurança',description:'Você pode prosseguir. O envio continua em segundo plano; a confirmação aparece após a sincronização.'});
         resetForm(); closeCatalog();
+        setTimeout(()=>{void outboxReplayQuery.refetch({cancelRefetch:false});},0);
         return;
       }
       if (result) setLastEventId(result.operational_event_id);

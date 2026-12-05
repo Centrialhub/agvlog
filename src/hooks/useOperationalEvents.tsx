@@ -77,6 +77,9 @@ export function useOperationalEvents() {
   const { currentTenant } = useTenant();
   const { user } = useAuth();
   return useQuery({
+    refetchInterval:15000,
+    refetchOnWindowFocus:'always',
+    refetchOnReconnect:'always',
     queryKey: ['operational_events', currentTenant?.id, user?.id],
     queryFn: async () => {
       if (!currentTenant || !user) return [];
@@ -147,6 +150,9 @@ export function useOperationalEventsFiltered(filters: OperationalEventsFilters, 
   const fromKey = filters.dateFrom ? datePickerInputValue(filters.dateFrom) : null;
   const toKey = filters.dateTo ? datePickerInputValue(filters.dateTo) : null;
   return useQuery({
+    refetchInterval:15000,
+    refetchOnWindowFocus:'always',
+    refetchOnReconnect:'always',
     queryKey: [
       'operational_events_filtered',
       currentTenant?.id,

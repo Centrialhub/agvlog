@@ -1,4 +1,5 @@
 import { useScopedAlerts } from '@/hooks/useAlertStore';
+import {DriverOccurrenceInbox} from '@/components/operational-events/DriverOccurrenceInbox';
 import { useMemo, useRef, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
@@ -252,6 +253,7 @@ export default function MerchandiseShortages() {
           </div>
         </div>
 
+        <DriverOccurrenceInbox shortagesOnly/>
         {cases.isLoading ? (
           <Card><CardContent className="py-10 text-center text-sm text-muted-foreground">Carregando faltas de mercadoria…</CardContent></Card>
         ) : cases.isError ? (

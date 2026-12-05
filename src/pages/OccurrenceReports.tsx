@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import {DriverOccurrenceInbox} from '@/components/operational-events/DriverOccurrenceInbox';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -284,6 +285,8 @@ export default function OccurrenceReports() {
           Consulte tratativas finalizadas, gere protocolos de devolução, notas sem saída e faltas/sobras.
         </p>
       </div>
+
+      <DriverOccurrenceInbox/>
 
       <Card>
         <CardHeader><CardTitle className="text-base">Filtros globais</CardTitle></CardHeader>

@@ -17,6 +17,16 @@ function receipt(replayed = false) {
 }
 
 describe('driver operational offline command service', () => {
+  it('coalesces concurrent recoveries from the screen and the global sync agent',async()=>{
+    const outbox=createMemoryDriverOfflineOutbox();let resolve!:(value:unknown)=>void;
+    const send=vi.fn(()=>new Promise<unknown>(done=>{resolve=done;}));
+    const deps={outbox,send,uuid:()=>request,now:()=>new Date('2026-09-10T12:00:00Z'),isOnline:()=>false};
+    await createDriverOperationalCommandService(deps).submit(tenant,actor,{kind:'departure',aggregateId:trip,payload:{trip_id:trip,stop_id:stop,notes:null}});
+    const first=createDriverOperationalCommandService({...deps,isOnline:()=>true}).recover(tenant,actor);
+    const second=createDriverOperationalCommandService({...deps,isOnline:()=>true}).recover(tenant,actor);
+    await vi.waitFor(()=>expect(send).toHaveBeenCalledTimes(1));resolve(receipt());await Promise.all([first,second]);
+    expect(send).toHaveBeenCalledTimes(1);expect(await outbox.list(tenant,actor)).toHaveLength(0);
+  });
   it('persists before returning offline and recovers the same request identity', async () => {
     const outbox = createMemoryDriverOfflineOutbox();
     let online = false;

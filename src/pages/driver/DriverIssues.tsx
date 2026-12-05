@@ -177,6 +177,10 @@ export default function DriverIssues() {
       } });
     },
     onSuccess: result => {
+      if(result.state==='needs_attention'){
+        toast({title:'Ocorrência não enviada à operação',description:result.error||'O registro foi preservado. Abra Sincronização para conferir.',variant:'destructive'});
+        setOpen(false);return;
+      }
       toast({ title: result.queued ? 'Ocorrência salva no aparelho' : 'Ocorrência registrada',
         description: result.queued ? 'Será enviada automaticamente quando houver conexão.' : undefined });
       setOpen(false);

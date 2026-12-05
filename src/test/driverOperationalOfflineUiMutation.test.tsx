@@ -1,12 +1,12 @@
 import { QueryClient, QueryClientProvider, onlineManager } from '@tanstack/react-query';
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import DriverJourney from '@/pages/driver/DriverJourney';
 import DriverIssues from '@/pages/driver/DriverIssues';
 import { DriverChecklistSection } from '@/components/driver/DriverChecklistSection';
 import { useDriverOperationalOffline } from '@/hooks/useDriverOperationalOffline';
-import { driverOfflineOutbox } from '@/lib/driver/driverOfflineOutbox';
+import { driverOfflineOutbox,driverOfflineScope } from '@/lib/driver/driverOfflineOutbox';
 
 const state = vi.hoisted(() => ({
   tenant: '72000000-0000-4000-8000-000000000001', actor: '72000000-0000-4000-8000-000000000002',
@@ -85,9 +85,20 @@ beforeEach(async () => {
     trip_id: args._payload.trip_id, entity_id: '72000000-0000-4000-8000-000000000006',
   }, error: null }));
 });
-afterEach(() => { cleanup(); client.clear(); onlineManager.setOnline(true); vi.restoreAllMocks(); });
+afterEach(() => { cleanup(); client.clear(); onlineManager.setOnline(true); vi.restoreAllMocks();vi.useRealTimers(); });
 
 describe('operational UI with real QueryClient, hook and command service (memory adapter, synthetic transport)', () => {
+  it('recovers a newly queued occurrence while the driver stays on another screen',async()=>{
+    vi.spyOn(navigator,'onLine','get').mockReturnValue(true);onlineManager.setOnline(true);vi.useFakeTimers();
+    const hook=renderHook(()=>useDriverOperationalOffline({autoRecover:true}));
+    await act(async()=>{await Promise.resolve();});
+    const id='72000000-0000-4000-8000-000000000099';
+    await act(async()=>{await driverOfflineOutbox.put({version:1,id,scopeKey:driverOfflineScope(tenant,actor),tenantId:tenant,actorId:actor,kind:'occurrence',aggregateId:state.trip,state:'queued',payload:{trip_id:state.trip,event_type:'missing_goods',description:'Faltam duas unidades do Produto QA',severity:'medium',stop_id:null,client_id:null},files:[],attempts:0,lastError:null,createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()});});
+    expect(state.rpc).not.toHaveBeenCalled();
+    await act(async()=>{await vi.advanceTimersByTimeAsync(15000);});
+    expect(state.rpc).toHaveBeenCalledTimes(1);expect(state.rpc).toHaveBeenCalledWith('driver_apply_offline_command_v1',expect.objectContaining({_request_id:id,_command:'occurrence'}));
+    expect(await driverOfflineOutbox.list(tenant,actor)).toHaveLength(0);hook.unmount();
+  });
   for (const mode of ['journey', 'checklist', 'occurrence'] as const) {
     it(`${mode}: stores before reconnection and replays the original scoped request`, async () => {
       const view = await mount(mode); await submit(mode);

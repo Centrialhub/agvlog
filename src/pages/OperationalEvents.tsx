@@ -596,19 +596,21 @@ export default function OperationalEvents() {
 
   // Realtime sync para sincronização ida/volta com app do motorista
   useEffect(() => {
-    if (!currentTenant) return undefined;
+    if (!currentTenant||!user) return undefined;
+    const tenant=currentTenant.id;let active=true;
     const channel = supabase
-      .channel('operational_events_live')
+      .channel(`operational_events_live:${tenant}:${user.id}`)
       .on('postgres_changes',
-        { event: '*', schema: 'public', table: 'operational_events', filter: `tenant_id=eq.${currentTenant.id}` },
+        { event: '*', schema: 'public', table: 'operational_events', filter: `tenant_id=eq.${tenant}` },
         () => {
-          qc.invalidateQueries({ queryKey: ['operational_events'] });
-          qc.invalidateQueries({ queryKey: ['operational_events_filtered'] });
+          if(!active)return;
+          qc.invalidateQueries({ queryKey: ['operational_events',tenant] });
+          qc.invalidateQueries({ queryKey: ['operational_events_filtered',tenant] });
         },
       )
       .subscribe();
-    return () => { supabase.removeChannel(channel); };
-  }, [currentTenant, qc]);
+    return () => { active=false;supabase.removeChannel(channel); };
+  }, [currentTenant?.id,user?.id, qc]);
 
   const [form, setForm] = useState({ ...EMPTY_OPERATIONAL_EVENT_FORM });
 

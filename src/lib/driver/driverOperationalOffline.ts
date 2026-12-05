@@ -116,8 +116,9 @@ function validateReceipt(record: OperationalEnvelope, value: unknown): DriverOpe
   return parsed.data;
 }
 
+const operationalFlights=new Map<string,Promise<DriverOperationalSubmitResult>>();
 export function createDriverOperationalCommandService(deps: DriverOperationalCommandDependencies) {
-  const syncOne = async (record: OperationalEnvelope): Promise<DriverOperationalSubmitResult> => {
+  const executeOne = async (record: OperationalEnvelope): Promise<DriverOperationalSubmitResult> => {
     await deps.outbox.update<Json>(record.id, current => ({
       ...current, state: 'syncing', attempts: current.attempts + 1,
       lastError: null, updatedAt: deps.now().toISOString(),
@@ -136,6 +137,12 @@ export function createDriverOperationalCommandService(deps: DriverOperationalCom
     }
   };
 
+  const syncOne=(record:OperationalEnvelope):Promise<DriverOperationalSubmitResult>=>{
+    const key=JSON.stringify([record.tenantId,record.actorId,record.id]),existing=operationalFlights.get(key);
+    if(existing)return existing;
+    const flight=Promise.resolve().then(()=>executeOne(record)).finally(()=>{if(operationalFlights.get(key)===flight)operationalFlights.delete(key);});
+    operationalFlights.set(key,flight);return flight;
+  };
   const submit = async (
     tenantId: string,
     actorId: string,

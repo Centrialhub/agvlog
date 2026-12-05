@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { useAuth } from '@/hooks/useAuth';
 import { useOnlineStatus } from '@/hooks/useOnlineStatus';
@@ -57,6 +57,8 @@ export function useDriverOperationalOffline(options: { autoRecover?: boolean } =
   const { user } = useAuth();
   const { currentTenant } = useTenant();
   const online = useOnlineStatus();
+  const scope=`${currentTenant?.id}:${user?.id}`,latestScope=useRef(scope);latestScope.current=scope;
+  const [commandScope,setCommandScope]=useState(scope),[error,setError]=useState<string|null>(null);
   const [pending, setPending] = useState(0);
   const [commands, setCommands] = useState<DriverOfflineEnvelope<Json>[]>([]);
   const [syncing, setSyncing] = useState(false);
@@ -67,31 +69,36 @@ export function useDriverOperationalOffline(options: { autoRecover?: boolean } =
     now: () => new Date(),
     isOnline: () => navigator.onLine,
   }), []);
+  useEffect(()=>{setCommands([]);setPending(0);setError(null);setCommandScope(scope);setSyncing(false);},[scope]);
 
   const refreshPending = useCallback(async () => {
     if (!currentTenant?.id || !user?.id) { setPending(0); setCommands([]); return; }
     try {
       const rows = await driverOfflineOutbox.list(currentTenant.id, user.id);
+      if(latestScope.current!==scope)return;
       const operational = rows.filter(row => ['arrival', 'departure', 'journey', 'checklist', 'occurrence'].includes(row.kind));
       setCommands(operational);
       setPending(operational.length);
+      setCommandScope(scope);setError(null);
     } catch {
-      setCommands([]);
-      setPending(0);
+      if(latestScope.current===scope)setError('Não foi possível ler os envios salvos. Abra Sincronização para conferir.');
     }
-  }, [currentTenant?.id, user?.id]);
+  }, [currentTenant?.id, user?.id,scope]);
 
   const recover = useCallback(async (includeNeedsAttention = false) => {
     if (!currentTenant?.id || !user?.id || !navigator.onLine) return { confirmed: 0, pending: 0 };
     setSyncing(true);
     try {
       const result = await service.recover(currentTenant.id, user.id, includeNeedsAttention);
-      setPending(result.pending);
+      if(latestScope.current===scope){setPending(result.pending);setCommandScope(scope);setError(null);}
       return result;
+    } catch(cause){
+      if(latestScope.current===scope)setError(cause instanceof Error?cause.message:'Falha na sincronização.');
+      throw cause;
     } finally {
-      setSyncing(false);
+      if(latestScope.current===scope)setSyncing(false);
     }
-  }, [currentTenant?.id, service, user?.id]);
+  }, [currentTenant?.id, service, user?.id,scope]);
 
   useEffect(() => {
     const refresh = () => { void refreshPending(); };
@@ -101,7 +108,11 @@ export function useDriverOperationalOffline(options: { autoRecover?: boolean } =
   }, [refreshPending]);
 
   useEffect(() => {
-    if (online && options.autoRecover) void recover();
+    if(!online||!options.autoRecover)return;
+    let active=true,running=false;
+    const retry=()=>{if(!active||running)return;running=true;void recover().catch(()=>{}).finally(()=>{running=false;});};
+    retry();const timer=setInterval(retry,15000);window.addEventListener('focus',retry);
+    return()=>{active=false;clearInterval(timer);window.removeEventListener('focus',retry);};
   }, [online, options.autoRecover, recover]);
 
   const submit = useCallback(async (command: DriverOperationalCommand) => {
@@ -111,5 +122,5 @@ export function useDriverOperationalOffline(options: { autoRecover?: boolean } =
     return result;
   }, [currentTenant?.id, refreshPending, service, user?.id]);
 
-  return { submit, recover, pending, commands, syncing, online };
+  return { submit, recover, pending:commandScope===scope?pending:0, commands:commandScope===scope?commands:[], syncing, online, error:commandScope===scope?error:null };
 }

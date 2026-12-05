@@ -14,7 +14,7 @@ function useDirectoryScope(driverId?:string){
 }
 export function useAgentChatContacts(driverId:string){
  const {tenant,actor,assert}=useDirectoryScope(driverId),client=useQueryClient();
- const query=useQuery({queryKey:['agent-chat-contacts',tenant,actor,driverId],enabled:!!tenant&&!!actor&&!!driverId,retry:false,refetchInterval:15000,
+ const query=useQuery({queryKey:['agent-chat-contacts',tenant,actor,driverId],enabled:!!tenant&&!!actor&&!!driverId,retry:false,refetchInterval:5000,refetchOnWindowFocus:'always',refetchOnReconnect:'always',
   queryFn:async({signal})=>{const {data,error}=await supabase.rpc('list_driver_chat_agents',{_tenant_id:tenant!,_driver_id:driverId}).abortSignal(signal);
    if(error)throw error;assert();return parseAgentContacts(data,tenant!,actor!,driverId);}});
  useEffect(()=>{if(!tenant||!actor||!driverId)return;
