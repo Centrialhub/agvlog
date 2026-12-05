@@ -17,7 +17,7 @@ vi.mock('@/hooks/useSonnerToast',()=>({useSonnerToast:()=>({success:mock.success
 vi.mock('@/lib/printLoadNotes',()=>({printLoadNotesReport:vi.fn()}));
 vi.mock('@/integrations/supabase/client',()=>({supabase:{rpc:mock.rpc,from:mock.from}}));
 let db:PGlite;let stop:string;let client:QueryClient;let transport:Promise<unknown>=Promise.resolve();
-beforeAll(async()=>{({db,stop}=await createDocumentMetadataDatabase());},30000);
+beforeAll(async()=>{({db,stop}=await createDocumentMetadataDatabase());await db.exec((await import('node:fs')).readFileSync('supabase/migrations/20261205140200_load_note_delivery_dates.sql','utf8'));},30000);
 afterAll(async()=>{await db?.close();vi.unstubAllGlobals();});
 beforeEach(async()=>{
  vi.clearAllMocks();localStorage.clear();mock.loseReply=false;mock.hideContext=false;mock.tenant=i.tenant;mock.actor=i.operator;
@@ -74,6 +74,16 @@ describe('real metadata conference frontend against local PostgreSQL',{timeout:1
   await waitFor(()=>expect(restored).not.toBeChecked());
   expect((await db.query('select checked,revision from load_note_check_events order by revision')).rows).toEqual([{checked:true,revision:1},{checked:false,revision:2}]);
   expect((await db.query('select status from fiscal_documents where id=$1',[i.doc])).rows[0]).toEqual({status:'confirmed'});
+ });
+ it('displays a driver outcome date from immutable history even when invoice metadata has no date',async()=>{
+  await seedUndelivered(db,stop);
+  const h=(await db.query<{occurred_at:Date}>('select occurred_at from active_delivery_document_outcomes where fiscal_document_id=$1',[i.doc])).rows[0];
+  const before=(await db.query('select delivery_meta from fiscal_documents where id=$1',[i.doc])).rows[0];
+  show();const input=await screen.findByLabelText('Data e hora auditadas da nota 111');
+  const {localDateTimeInputValue}=await import('@/lib/utils/formatDate');
+  expect(input).toHaveValue(localDateTimeInputValue(h.occurred_at));expect(input).toHaveAttribute('readonly');
+  expect((await db.query('select delivery_meta from fiscal_documents where id=$1',[i.doc])).rows[0]).toEqual(before);
+  expect(writes()).toHaveLength(0);expect(mock.from).not.toHaveBeenCalled();
  });
  it('opens without writes, stages XML suggestions, and saves both notes only after explicit review',async()=>{
   show();await screen.findByRole('row',{name:/111/});expect(mock.from).not.toHaveBeenCalled();expect(writes()).toHaveLength(0);

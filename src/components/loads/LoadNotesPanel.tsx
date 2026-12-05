@@ -1,3 +1,4 @@
+import {loadNoteOutcomeDate} from '@/lib/loads/loadNoteOutcomeDate';
 import { useMemo, useState, useEffect } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
@@ -41,7 +42,7 @@ type LoadNoteDocument = Pick<Tables<'fiscal_documents'>,
   'id' | 'document_type' | 'deleted_at' | 'delivery_meta' | 'client_load_source' |
   'invoice_number' | 'recipient' | 'recipient_city' | 'recipient_neighborhood' |
   'recipient_state' | 'reference_number' | 'remitter' | 'status' | 'value'
-> & { is_historical?: boolean; current_delivery_attempt_id?: string | null; operational_metadata?: unknown };
+> & { is_historical?: boolean; current_delivery_attempt_id?: string | null; operational_metadata?: unknown; operational_outcome?: unknown };
 
 interface Props {
   load: Load;
@@ -92,13 +93,6 @@ const getDocObservation = (document: LoadNoteDocument): string => {
   return String(source.observationSnippet || source.infCpl || source.observation || '');
 };
 
-const toLocalDT = (v?: string | null) => {
-  if (!v) return '';
-  const d = new Date(v);
-  if (isNaN(d.getTime())) return '';
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-};
 const fmtMoney = (n?: number | null) =>
   n == null ? 'R$ 0,00' : Number(n).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 
@@ -575,11 +569,11 @@ export default function LoadNotesPanel({ load, documents, onSaved, onLoadRemoved
                   </TableCell>
                   <TableCell className="p-1">
                     <Input
-                      type="datetime-local"
-                      value={toLocalDT(m.delivery_at||m.ne_at)}
+                      type={loadNoteOutcomeDate(d.operational_outcome,m).type}
+                      value={loadNoteOutcomeDate(d.operational_outcome,m).value}
                       readOnly
                       aria-label={'Data e hora auditadas da nota '+d.invoice_number}
-                      title="Use Registrar ou Corrigir resultado para alterar a data auditada."
+                      title={loadNoteOutcomeDate(d.operational_outcome,m).title}
                       className="h-7 text-xs w-40"
                     />
                   </TableCell>
