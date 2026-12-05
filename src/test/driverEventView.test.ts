@@ -104,3 +104,9 @@ describe('mapOperationalEventToDriverEvent', () => {
     expect(mapped).toMatchObject({ type: 'finalizador', label });
   });
 });
+
+it('keeps the reported delivery day separate from the server registration time', () => {
+ const view=mapOperationalEventToDriverEvent(event({report_details:{delivery_date:'2026-08-20',delivery_recorded_at:'forged'}}));
+ expect(view.deliveryDate).toBe('2026-08-20');
+ expect(view.occurredAt).toBe('2026-08-25T12:00:00Z');
+});

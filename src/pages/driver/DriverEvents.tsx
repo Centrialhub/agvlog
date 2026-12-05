@@ -1,3 +1,4 @@
+import { formatDeliveryDate } from '@/lib/driver/deliveryDate';
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
@@ -199,7 +200,7 @@ export default function DriverEvents() {
                     <div className="flex items-center gap-1 text-[10px] text-muted-foreground mt-0.5">
                       <Clock className="h-3 w-3 shrink-0" />
                       <span>
-                        {new Date(evt.occurredAt).toLocaleString('pt-BR', {
+                        {evt.deliveryDate ? `Entrega: ${formatDeliveryDate(evt.deliveryDate)} · Lançado em ` : ''}{new Date(evt.occurredAt).toLocaleString('pt-BR', {
                           day: '2-digit',
                           month: '2-digit',
                           hour: '2-digit',

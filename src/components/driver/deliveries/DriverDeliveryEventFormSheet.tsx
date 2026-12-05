@@ -9,6 +9,7 @@ import DeliveryReceiptScanner from '@/components/driver/DeliveryReceiptScanner';
 import SignaturePad from '@/components/driver/SignaturePad';
 import { cn } from '@/lib/utils';
 import { deliveryErrorMessage } from '@/lib/driver/driverDeliverySubmission';
+import { deliveryToday, isValidDeliveryDate } from '@/lib/driver/deliveryDate';
 import type { ReceiptScanQualityPolicy } from '@/lib/driver/receiptQualityPolicy';
 import { isStopTerminal } from '@/lib/status/stopStatus';
 import type { DriverDeliveryEventDraft } from '@/hooks/useDriverDeliveryEventDraft';
@@ -163,6 +164,15 @@ export function DriverDeliveryEventFormSheet({
                 totalReturnedQuantity={totalReturnedQuantity}
                 totalReturnValue={totalReturnValue}
               />
+
+              {['delivered', 'partial_delivery'].includes(mappedOutcome ?? '') && (
+                <div className="space-y-1.5">
+                  <Label htmlFor="delivery-actual-date" className="text-xs font-medium">Data da entrega <span className="text-destructive">*</span></Label>
+                  <Input id="delivery-actual-date" type="date" required max={deliveryToday()} value={draft.deliveryDate} onChange={(event) => draft.setDeliveryDate(event.target.value)} aria-invalid={!isValidDeliveryDate(draft.deliveryDate)} className="h-10 text-sm" />
+                  <p className="text-xs text-muted-foreground">Informe o dia em que a mercadoria foi entregue, mesmo que a baixa esteja sendo feita depois.</p>
+                  {!isValidDeliveryDate(draft.deliveryDate) && <p role="alert" className="text-xs text-destructive">Informe uma data de entrega válida, até hoje.</p>}
+                </div>
+              )}
 
               {def.requiresReceipt && (
                 receiptQualityPolicyLoading ? <p role="status" className="text-xs text-muted-foreground">Preparando a câmera…</p>

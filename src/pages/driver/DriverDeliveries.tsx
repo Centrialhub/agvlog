@@ -14,6 +14,7 @@ import { isStopTerminal } from '@/lib/status/stopStatus';
 import { isDocumentTerminal } from '@/lib/status/documentStatus';
 import { readDriverDeliveryItems, type DriverDeliveryItem } from '@/lib/driver/driverDeliveryItems';
 import { createDeliverySubmission, deliveryOutcome, deliveryErrorMessage, invalidateDeliveryQueries, replayPendingDeliverySubmissions } from '@/lib/driver/driverDeliverySubmission';
+import { isValidDeliveryDate } from '@/lib/driver/deliveryDate';
 import { DRIVER_TRIP_SELECT, normalizeDriverTrip, isDriverTripStarted } from '@/lib/driverTrip';
 import { confirmReceiptScanQuality } from '@/lib/driver/receiptScan';
 import { baselineReceiptScanQualityPolicy, resolveReceiptScanQualityPolicy } from '@/lib/driver/receiptQualityPolicy';
@@ -263,6 +264,7 @@ export default function DriverDeliveries() {
           expectedStatus:stopAtSubmission!.status,eventKey:def.key,photos:draft.photos,receiptScan:draft.receiptScan?confirmReceiptScanQuality(draft.receiptScan):null,signatureDataUrl:draft.signatureDataUrl,details:{
             event_subtype:def.key,event_label:def.label,notes:reason,return_reason:draft.returnReason.trim() || null,
             receiver_name:draft.receiverName.trim() || null,receiver_document:draft.receiverDoc.trim() || null,
+            ...(['delivered','partial_delivery'].includes(deliveryOutcome(def.key) ?? '') ? {delivery_date:draft.deliveryDate} : {}),
             latitude:null,longitude:null,accuracy_m:null,
             ...(def.category==='finalizador'&&fiscalSnapshot?{
               fiscal_document_links:fiscalDocumentLinks,
@@ -364,6 +366,7 @@ export default function DriverDeliveries() {
     ? new Error('O snapshot fiscal desta parada ainda não foi salvo no aparelho. Conecte-se antes de confirmar a entrega.') : null);
   const fiscalSnapshotLoading = deliveryFiscalSnapshotQuery.isLoading && !hasFiscalSnapshot;
   const canSubmit = !!def && isDriverTripStarted(trip.status,trip.actual_start_at)
+    && (!['delivered','partial_delivery'].includes(mappedOutcome ?? '') || isValidDeliveryDate(draft.deliveryDate))
     && !!currentFormStop && !isStopTerminal(currentFormStop.status) && !stopContextRefreshing && !stopContextError
     && (!def.requiresReceiver || draft.receiverName.trim().length>=2)
     && (!draft.receiptScan || !!draft.receiptScan.quality.accepted)

@@ -1,3 +1,4 @@
+import { formatDeliveryDate } from '@/lib/driver/deliveryDate';
 import { useNavigate, useParams } from 'react-router-dom';
 import {ReturnedProductRows} from '@/components/driver/ReturnedProductRows';
 import { useQuery } from '@tanstack/react-query';
@@ -138,7 +139,7 @@ export default function DriverEventDetail() {
             <Clock className="h-4 w-4 text-muted-foreground mt-0.5 shrink-0" />
             <div className="flex-1">
               <p className="text-[11px] uppercase text-muted-foreground tracking-wide">
-                Lançado em
+                {event.deliveryDate && <span className="block mb-2">Data da entrega: {formatDeliveryDate(event.deliveryDate)}</span>}Lançado em
               </p>
               <p className="text-sm font-medium">
                 {new Date(event.occurredAt).toLocaleString('pt-BR', {
