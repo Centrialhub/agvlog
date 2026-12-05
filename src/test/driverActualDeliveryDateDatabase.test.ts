@@ -9,12 +9,14 @@ const migration=readFileSync('supabase/migrations/20261205104415_driver_actual_d
 let db:PGlite,stop:string;
 beforeAll(async()=>{
  ({db,stop}=await createRedeliveryDatabase());
+ await db.exec(readFileSync('supabase/migrations/20260830151949_audit_delivery_document_metadata.sql','utf8'));
  await db.exec('alter table proof_of_delivery add column if not exists latitude numeric,add column if not exists longitude numeric,add column if not exists accuracy numeric');
  await db.exec(readFileSync('supabase/migrations/20260910182124_enforce_driver_delivery_gps_and_refusal_evidence.sql','utf8'));
  for(const f of previous){await db.exec(f.definition+';');await db.exec('revoke all on function '+f.signature+' from public,anon,authenticated,service_role;');
   for(const role of ['authenticated','anon','service_role'])if(f.acl.includes(role+'=X/'))await db.exec('grant execute on function '+f.signature+' to '+role);}
  await db.exec(readFileSync('supabase/migrations/20261203184352_driver_flexible_delivery.sql','utf8'));
  await db.exec(migration);
+ await db.exec(readFileSync('supabase/migrations/20261205140200_load_note_delivery_dates.sql','utf8'));
 },60000);
 beforeEach(async()=>{await db.exec('begin');await db.query("select set_config('request.jwt.claim.sub',$1,false)",[i.user]);await db.query("update dispatch_stops set status='pending',actual_arrival_at=null where id=$1",[stop]);});
 afterEach(async()=>{await db.exec('rollback');});afterAll(async()=>db?.close());
@@ -58,6 +60,12 @@ it.each(['delivered','partial_delivery'])('persists the actual day for %s while 
  const history=(await db.query<{occurred_at:Date}>('select occurred_at from delivery_document_outcomes where dispatch_stop_id=$1',[stop])).rows;
  expect(history.length).toBeGreaterThan(0);for(const h of history)expect(new Date(h.occurred_at).toISOString()).toBe(date+'T03:00:00.000Z');
  expect((await db.query<{delivery_meta:Record<string,unknown>}>('select delivery_meta from fiscal_documents where id=$1',[i.doc])).rows[0].delivery_meta).toMatchObject({delivery_date:date,delivery_date_precision:'day'});
+ await db.query("select set_config('request.jwt.claim.sub',$1,false)",[i.operator]);
+ const page=(await db.query<{result:{documents:Array<{id:string;operational_outcome:{outcome:string;occurred_at:string;delivery_date:string;delivery_date_precision:string}}>}}>('select get_load_operational_documents($1,$2) result',[i.tenant,i.load])).rows[0].result;
+ const shown=page.documents.find(row=>row.id===i.doc)!.operational_outcome;
+ expect(shown).toMatchObject({outcome,delivery_date:date,delivery_date_precision:'day'});
+ expect(new Date(shown.occurred_at).toISOString()).toBe(date+'T03:00:00.000Z');
+ await db.query("select set_config('request.jwt.claim.sub',$1,false)",[i.user]);
  expect((await run(outcome,d)).rows[0].result).toMatchObject({event_id:a.rows[0].result.event_id,replayed:true});
  await expect(run(outcome,{...d,delivery_date:'2026-01-03'})).rejects.toMatchObject({code:'23505'});
 });

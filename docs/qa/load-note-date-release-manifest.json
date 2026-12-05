@@ -1,0 +1,7 @@
+{
+  "formatVersion": 1,
+  "purpose": "agvlog-load-note-delivery-dates",
+  "filename": "20261205140200_load_note_delivery_dates.sql",
+  "sha256": "bb8bc043168847f250141b8432861d9176d13f4e08bc5cd2e35a9d23d9b7144e",
+  "preservedOperatorPodReaderManifestSha256": "83e06e497b3e6a504d566a5a6bbbdd8f47d7ac6d39318b12da0bfe7dd885f2fd"
+}
