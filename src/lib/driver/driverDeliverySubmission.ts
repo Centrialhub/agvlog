@@ -446,6 +446,13 @@ export function createDeliverySubmission(input: DeliverySubmissionInput, options
   return {
     get dispatched() { return dispatched; },
     get canRevise() { return canRevise; },
+    enqueue() {
+      if (!inFlight) inFlight = submitOnce(tenantId,actorId,requestId,async()=>{
+        await ensureDurableDraft();
+        return queuedResult();
+      }).finally(()=>{inFlight=null;});
+      return inFlight;
+    },
     submit() {
       if (!inFlight) inFlight = submitOnce(tenantId,actorId,requestId,run).finally(() => { inFlight=null; });
       return inFlight;

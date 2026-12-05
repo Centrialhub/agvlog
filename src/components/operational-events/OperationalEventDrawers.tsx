@@ -6,7 +6,8 @@ import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from '@/components/ui/sheet';
 import { DriverConversation, EventConversation } from '@/components/driver/DriverConversation';
 import { useToast } from '@/hooks/use-toast';
-import { formatOccurrenceReport } from '@/lib/occurrenceTemplate';
+import { clientOccurrenceText } from '@/lib/operationalEvents/clientOccurrenceText';
+import {Textarea} from '@/components/ui/textarea';
 import { fmtDateTimeInTimeZone } from '@/lib/utils/formatDate';
 import { EVENT_TYPE_LABELS, SEVERITY_LABELS, type OperationalEvent } from '@/hooks/useOperationalEvents';
 import type { Json } from '@/integrations/supabase/types';
@@ -78,7 +79,7 @@ export function EventDetailDrawer({ event, timeZone, onClose, onResolve, isResol
               </div>
             </SheetHeader>
 
-            <div className="p-5 space-y-3 border-b bg-muted/20">
+            <div className="max-h-[55dvh] shrink-0 overflow-y-auto p-5 space-y-3 border-b bg-muted/20">
               <div className="grid grid-cols-2 gap-3 text-sm">
                 <InfoRow icon={<Package className="h-3.5 w-3.5" />} label="Carga" value={event.loads?.load_number || '—'} />
                 <InfoRow
@@ -90,7 +91,7 @@ export function EventDetailDrawer({ event, timeZone, onClose, onResolve, isResol
                 <InfoRow icon={<User className="h-3.5 w-3.5" />} label="Motorista" value={event.drivers?.name || '—'} />
                 <InfoRow icon={<Truck className="h-3.5 w-3.5" />} label="Impacto" value={event.financial_impact ? `R$ ${Number(event.financial_impact).toLocaleString('pt-BR')}` : '—'} />
               </div>
-              <SupplierTextBlock event={event} />
+              <OccurrenceClientText event={event} />
               <ReturnedProductRows details={event.report_details}/>
               {event.description && (
                 <div className="text-sm bg-background rounded-md border p-3">
@@ -126,14 +127,13 @@ function InfoRow({ icon, label, value }: { icon: React.ReactNode; label: string;
   );
 }
 
-function SupplierTextBlock({ event }: { event: OperationalEvent }) {
+export function OccurrenceClientText({ event }: { event: OperationalEvent }) {
   const { toast } = useToast();
-  const text = formatOccurrenceReport(event.event_type, jsonRecord(event.report_details));
-  if (!text) return null;
+  const text = clientOccurrenceText(event,EVENT_TYPE_LABELS[event.event_type]);
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(text);
-      toast({ title: 'Texto copiado', description: 'Pronto para enviar ao fornecedor.' });
+      toast({ title: 'Texto copiado', description: 'Pronto para enviar ao cliente ou fornecedor.' });
     } catch {
       toast({ title: 'Não foi possível copiar', variant: 'destructive' });
     }
@@ -141,12 +141,12 @@ function SupplierTextBlock({ event }: { event: OperationalEvent }) {
   return (
     <div className="text-sm bg-background rounded-md border p-3">
       <div className="flex items-center justify-between mb-2">
-        <div className="text-[10px] uppercase tracking-wide text-muted-foreground">Texto para fornecedor</div>
+        <div className="text-[10px] uppercase tracking-wide text-muted-foreground">Texto para cliente / fornecedor</div>
         <Button size="sm" variant="outline" className="h-7 text-xs" onClick={copy}>
-          <Copy className="h-3 w-3 mr-1" /> Copiar
+          <Copy className="h-3 w-3 mr-1" /> Copiar texto
         </Button>
       </div>
-      <pre className="whitespace-pre-wrap font-sans text-xs leading-relaxed">{text}</pre>
+      <Textarea aria-label="Texto da ocorrência para cliente" readOnly value={text} rows={7} className="text-xs leading-relaxed" onFocus={event=>event.target.select()}/>
     </div>
   );
 }

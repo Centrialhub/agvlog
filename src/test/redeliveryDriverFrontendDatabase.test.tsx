@@ -84,7 +84,7 @@ async function submitReturn(){
  fireEvent.click(screen.getByRole('button',{name:'Marcar tudo'}));
  fireEvent.change(screen.getByLabelText('Motivo da devolução'),{target:{value:'Retorno físico conferido QA'}});
  fireEvent.change(screen.getByLabelText('Capturar foto da entrega'),{target:{files:[new File([new Uint8Array(16)],'devolucao.jpg',{type:'image/jpeg'})]}});
- fireEvent.click(screen.getByRole('button',{name:'Lançar evento'}));await screen.findByRole('button',{name:'Ver evento enviado à operação'});
+ fireEvent.click(screen.getByRole('button',{name:'Lançar evento'}));await waitFor(()=>expect(mock.toast).toHaveBeenCalledWith(expect.objectContaining({title:'Envio pendente confirmado'})));
 }
 describe('driver screen with real attempt readers and delivery RPCs (local fixture, not hosted E2E)',()=>{
  it('finishes the old stop using only its remaining note and preserves the released note',async()=>{

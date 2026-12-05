@@ -47,7 +47,8 @@ describe('delivery banner with a real QueryClient',()=>{
     await waitFor(()=>expect(mocks.replay).toHaveBeenCalledTimes(2));
     expect(mocks.upload).toHaveBeenCalledTimes(1);expect(mocks.rpc).not.toHaveBeenCalled();
     expect([...mocks.records.values()][0]).toMatchObject({requestId:saved.requestId,state:'needs_attention',attention:{kind:'upload_failure',code:'invalid_upload'}});
-    expect(screen.getByRole('link')).toHaveTextContent('1 envio salvo aguarda');
+    expect(screen.getByRole('alert')).toHaveTextContent('1 envio(s) precisam de revisão');
+    expect(screen.getByRole('link')).toHaveAttribute('href','/driver/sync');
   });
   it('coalesces idle events without cancelling an existing replay and cleans the listener on unmount',async()=>{
     const actual=mocks.replay.getMockImplementation()!;let release!:()=>void;

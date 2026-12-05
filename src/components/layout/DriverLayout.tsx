@@ -1,6 +1,6 @@
 import { DriverMoreMenu } from '@/components/driver/DriverMoreMenu';
 import { ChatRecoveryPanel } from '@/components/driver/ChatRecoveryPanel';
-import { ReactNode, useEffect } from 'react';
+import { ReactNode, lazy, Suspense, useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
 import { cn } from '@/lib/utils';
@@ -19,9 +19,10 @@ import { useOnlineStatus } from '@/hooks/useOnlineStatus';
 import { DriverPwaInstall } from '@/components/driver/DriverPwaInstall';
 import { DriverExpenseSyncAgent } from '@/components/driver/DriverExpenseSyncAgent';
 import { DriverDeliverySyncBanner } from '@/components/driver/DriverDeliverySyncBanner';
-import { DriverOperationalSyncAgent } from '@/components/driver/DriverOperationalSyncAgent';
+const DriverOperationalSyncAgent=lazy(()=>import('@/components/driver/DriverOperationalSyncAgent').then(module=>({default:module.DriverOperationalSyncAgent})));
 import { DriverAppObservabilityAgent } from '@/components/driver/DriverAppObservabilityAgent';
 import { DriverTenantSwitcher } from '@/components/driver/DriverTenantSwitcher';
+const DriverIncomingChatNotifications=lazy(()=>import('@/components/driver/DriverIncomingChatNotifications').then(module=>({default:module.DriverIncomingChatNotifications})));
 
 const driverNav: { label: string; href: string; icon: typeof Home; match?: string[] }[] = [
   { label: 'Início', href: '/driver', icon: Home },
@@ -80,8 +81,9 @@ export default function DriverLayout({ children }: { children: ReactNode }) {
       <DriverPwaInstall />
       <DriverExpenseSyncAgent />
       <DriverDeliverySyncBanner />
-      <DriverOperationalSyncAgent />
+      <Suspense fallback={null}><DriverOperationalSyncAgent /></Suspense>
       <DriverAppObservabilityAgent />
+      <Suspense fallback={null}>{!location.pathname.startsWith('/driver/chat')&&<DriverIncomingChatNotifications />}</Suspense>
 
       {!isOnline && (
         <div

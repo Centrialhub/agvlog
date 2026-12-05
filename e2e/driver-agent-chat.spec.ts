@@ -82,6 +82,13 @@ test('@critical driver selects agents and exchanges live private messages with a
    await composer.fill(quickReply);await composer.press('Enter');
   }else await popup.getByRole('button',{name:'Enviar mensagem',exact:true}).click();
   await expect(page.getByRole('log').getByText(quickReply,{exact:true})).toBeVisible({timeout:20000});
+  await page.goto('/driver/loads');
+  const outsideReply=`Aviso fora do chat ${nonce}`;await send(staff,outsideReply);
+  const driverPopup=page.getByRole('complementary',{name:'Mensagens da operação'});
+  await expect(driverPopup.getByText(outsideReply,{exact:true})).toBeVisible({timeout:20000});
+  await driverPopup.getByRole('button',{name:'Responder a Operator E2E',exact:true}).click();
+  await expect(driverPopup.getByRole('log').getByText(outsideReply,{exact:true})).toBeVisible();
+  await driverPopup.getByRole('button',{name:'Fechar mensagens da operação',exact:true}).click();
   await popup.getByRole('button',{name:'Minimizar chat dos motoristas',exact:true}).click();
   await expect(popup).toBeHidden();await staff.getByRole('button',{name:'Reabrir chat dos motoristas',exact:true}).click();
   await expect(popup).toBeVisible();await popup.getByRole('button',{name:'Fechar chat dos motoristas',exact:true}).click();

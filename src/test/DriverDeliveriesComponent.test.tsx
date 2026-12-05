@@ -105,7 +105,7 @@ beforeEach(()=>{
       error:mocks.readError?{message:'Falha de rede'}:null};
     return {abortSignal:async()=>result,then:(resolve:(value:typeof result)=>unknown)=>Promise.resolve(result).then(resolve)};
   });
-  mocks.create.mockReturnValue({submit:mocks.submit,dispatched:true,canRevise:false}); mocks.invalidate.mockResolvedValue(undefined);
+  mocks.create.mockReturnValue({submit:mocks.submit,enqueue:mocks.submit,dispatched:true,canRevise:false}); mocks.invalidate.mockResolvedValue(undefined);
   vi.stubGlobal('URL',Object.assign(URL,{createObjectURL:vi.fn(()=> 'blob:test'),revokeObjectURL:vi.fn()}));
   client=new QueryClient({defaultOptions:{queries:{retry:false},mutations:{retry:false}}});
 });
@@ -221,7 +221,7 @@ describe('driver deliveries rendered frontend',()=>{
     expect(await screen.findByText(/1 registro salvo neste aparelho aguardando sincronização/)).toBeInTheDocument();
     expect(screen.getByText('Sincronização pendente')).toBeInTheDocument();
     expect(screen.queryByRole('button',{name:'Ver evento enviado à operação'})).not.toBeInTheDocument();
-    expect(mocks.toast).toHaveBeenCalledWith(expect.objectContaining({title:'Registro salvo no aparelho'}));
+    expect(mocks.toast).toHaveBeenCalledWith(expect.objectContaining({title:'Registro salvo com segurança'}));
   });
   it('keeps a fiscal allocation conflict open for review and never acknowledges the delivery',async()=>{
     mocks.submit.mockResolvedValueOnce({queued:true,request_id:'10000000-0000-4000-8000-000000000001',stop_id:'stop',
@@ -248,7 +248,7 @@ describe('driver deliveries rendered frontend',()=>{
     expect(screen.queryByText(/Operação CD/)).not.toBeInTheDocument();
   });
   it('keeps form values editable after a confirmed rejection and creates a fresh corrected attempt',async()=>{
-    mocks.create.mockReturnValue({submit:mocks.submit,dispatched:true,canRevise:true});
+    mocks.create.mockReturnValue({submit:mocks.submit,enqueue:mocks.submit,dispatched:true,canRevise:true});
     mocks.submit.mockRejectedValueOnce({code:'23514',message:'Corrija os dados da entrega'});
     await openDelivery();await fillProof();fireEvent.click(screen.getByRole('button',{name:/^(Lançar evento|Confirmar entrega)$/}));
     await waitFor(()=>expect(mocks.toast).toHaveBeenCalledWith(expect.objectContaining({description:'Corrija os dados da entrega'})));
@@ -261,7 +261,7 @@ describe('driver deliveries rendered frontend',()=>{
     expect(mocks.create.mock.calls[1][0].details.receiver_name).toBe('Recebedor corrigido');
   });
   it('refreshes a rejected stop and uses its latest status without discarding proof fields',async()=>{
-    mocks.create.mockReturnValue({submit:mocks.submit,dispatched:true,canRevise:true});
+    mocks.create.mockReturnValue({submit:mocks.submit,enqueue:mocks.submit,dispatched:true,canRevise:true});
     mocks.submit.mockImplementationOnce(async()=>{
       mocks.stops=[{...mocks.stops[0],status:'servicing'}];
       throw {code:'40001',message:'Parada alterada durante o envio'};
@@ -276,7 +276,7 @@ describe('driver deliveries rendered frontend',()=>{
     expect(mocks.create.mock.calls[1][0].receiptScan).toMatchObject({quality:{accepted:true}});
   });
   it('blocks a new attempt if the refreshed stop is already terminal but preserves the draft',async()=>{
-    mocks.create.mockReturnValue({submit:mocks.submit,dispatched:true,canRevise:true});
+    mocks.create.mockReturnValue({submit:mocks.submit,enqueue:mocks.submit,dispatched:true,canRevise:true});
     mocks.submit.mockImplementationOnce(async()=>{
       mocks.stops=[{...mocks.stops[0],status:'delivered'}];
       throw {code:'40001',message:'Parada concluída em outra sessão'};
