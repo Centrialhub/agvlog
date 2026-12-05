@@ -1,4 +1,4 @@
-import {act,cleanup,render,renderHook,screen} from '@testing-library/react';
+import {act,cleanup,fireEvent,render,renderHook,screen} from '@testing-library/react';
 import {QueryClient,QueryClientProvider} from '@tanstack/react-query';
 import {MemoryRouter,Route,Routes} from 'react-router-dom';
 import type {PGlite} from '@electric-sql/pglite';
@@ -16,11 +16,11 @@ vi.hoisted(async()=>{
  const [{webcrypto},{Blob,File}]=await Promise.all([import('node:crypto'),import('node:buffer')]);
  vi.stubGlobal('crypto',webcrypto);vi.stubGlobal('Blob',Blob);vi.stubGlobal('File',File);
 });
-const mock=vi.hoisted(()=>({rpc:vi.fn(),from:vi.fn(),tenant:'',actor:'',lost:null as null|'create'|'resolve',
+const mock=vi.hoisted(()=>({rpc:vi.fn(),from:vi.fn(),signed:vi.fn(),tenant:'',actor:'',lost:null as null|'create'|'resolve',
  conflict:false,readError:false,podEmpty:false,delayPod:false,release:null as null|(()=>void)}));
 vi.mock('@/hooks/useTenant',()=>({useTenant:()=>({currentTenant:{id:mock.tenant,name:'Empresa QA'}})}));
 vi.mock('@/hooks/useAuth',()=>({useAuth:()=>({user:{id:mock.actor}})}));
-vi.mock('@/integrations/supabase/client',()=>({supabase:{rpc:mock.rpc,from:mock.from}}));
+vi.mock('@/integrations/supabase/client',()=>({supabase:{rpc:mock.rpc,from:mock.from,storage:{from:()=>({createSignedUrl:mock.signed})}}}));
 
 let db:PGlite,trip:string,stop:string,client:QueryClient,transport:Promise<unknown>=Promise.resolve();
 beforeAll(async()=>{({db,trip,stop}=await createOperatorEventDatabase());},40000);
@@ -109,6 +109,15 @@ function PodStory(){return <QueryClientProvider client={client}><MemoryRouter in
  <Route path="/traceability/:docId/pod" element={<PodHistory/>}/></Routes></MemoryRouter></QueryClientProvider>}
 
 describe('canonical POD history screen backed by the real SQL reader',{timeout:20000},()=>{
+ it('opens the selected private canhoto in the protected preview',async()=>{
+  await recordOperation(db,await operationPayload(db,stop));
+  const path=i.tenant+'/deliveries/qa/canhoto.jpg';
+  await db.query("update proof_of_delivery set storage_bucket='receipts',storage_path=$1 where fiscal_document_id=$2",[path,i.doc]);
+  mock.signed.mockResolvedValue({data:{signedUrl:'https://qa.invalid/canhoto.jpg'},error:null});
+  render(<PodStory/>);fireEvent.click((await screen.findAllByRole('button',{name:'Abrir canhoto'}))[0]);
+  expect(await screen.findByRole('img',{name:'Canhoto da entrega selecionada'})).toHaveAttribute('src','https://qa.invalid/canhoto.jpg');
+  expect(mock.signed).toHaveBeenCalledWith(path,300);
+ });
  it('keeps an arrived stop non-delivered when there is no canonical outcome',async()=>{
   render(<PodStory/>);await screen.findByText('Chegada sem resultado canônico');expect(screen.getAllByText('Pendente')).not.toHaveLength(0);
   expect(screen.queryByText('Entregue')).not.toBeInTheDocument();expect(mock.from).not.toHaveBeenCalled();

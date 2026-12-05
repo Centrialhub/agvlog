@@ -9,6 +9,7 @@ import {useAuth} from '@/hooks/useAuth';
 import {Badge} from '@/components/ui/badge';
 import {Button} from '@/components/ui/button';
 import {Card,CardContent,CardHeader,CardTitle} from '@/components/ui/card';
+import {ExpenseReceiptDialog} from '@/components/financial/ExpenseReceiptDialog';
 import {callOperatorEventRpc,operationalEventError,operationalEventReadError,parseOperatorPodCollections,parseOperatorPodHistory,type OperatorPodHistory} from '@/lib/operationalEvents/operatorEventCommands';
 
 type TimelineItem={key:string;at:string;title:string;detail?:string;badge?:string;icon:'truck'|'pin'|'check'|'clock'|'alert';status:'success'|'warning'|'info'|'muted'};
@@ -53,6 +54,7 @@ function buildTimeline(history:OperatorPodHistory):TimelineItem[]{
 }
 
 export default function PodHistory(){
+ const [selectedProof,setSelectedProof]=useState<{tenant:string;actor:string;document:string;path:string}|null>(null);
  const {docId}=useParams<{docId:string}>();const {currentTenant}=useTenant();const {user}=useAuth();
  const [historyPage,setHistoryPage]=useState(1);
  const paging=useRef<{snapshotAt:string;revision:string}|null>(null);
@@ -98,6 +100,14 @@ export default function PodHistory(){
    <Summary label="Tentativas / resultados" value={`${history.totals.attempts} / ${history.totals.outcomes}`} detail={history.document.current_delivery_attempt_id?'Há tentativa atual':'Fluxo original'}/>
    <Summary label="Comprovantes" value={String(history.totals.proofs)} detail={history.proof_available?'Arquivo confirmado':'Sem arquivo disponível'}/>
   </CardContent></Card>
+
+  <Card><CardHeader className="pb-3"><CardTitle className="text-base">Canhotos e comprovantes</CardTitle></CardHeader><CardContent className="space-y-3">
+   {history.proofs.length===0?<p className="text-sm text-muted-foreground">Nenhum canhoto nesta página do histórico.</p>:history.proofs.map(proof=><div key={proof.id} className="flex flex-wrap items-center justify-between gap-3 rounded border p-3">
+    <div><p className="text-sm font-medium">Canhoto v{proof.version} · {proof.is_active?'Atual':'Histórico'}</p><p className="text-xs text-muted-foreground">{proof.receiver_name||'Recebedor não informado'} · {fmt(proof.received_at)}</p></div>
+    {proof.storage_bucket==='receipts'&&proof.storage_path?<Button variant="outline" onClick={()=>setSelectedProof({tenant,actor,document:docId,path:proof.storage_path!})}>Abrir canhoto</Button>:<span className="text-xs text-muted-foreground">Sem arquivo anexado</span>}
+   </div>)}
+  </CardContent></Card>
+  {selectedProof&&selectedProof.tenant===tenant&&selectedProof.actor===actor&&selectedProof.document===docId&&history.proofs.some(proof=>proof.storage_path===selectedProof.path)&&<ExpenseReceiptDialog tenantId={tenant} path={selectedProof.path} onClose={()=>setSelectedProof(null)} title="Canhoto da entrega" description={`Comprovante da NF ${history.document.invoice_number||''}.`} alt="Canhoto da entrega selecionada"/>}
 
   <Card><CardHeader className="pb-3"><CardTitle className="text-base">Linha do tempo canônica ({timeline.length})</CardTitle></CardHeader><CardContent>
    {timeline.length===0?<p className="py-6 text-center text-sm text-muted-foreground">Nenhum evento canônico registrado para esta NF.</p>
