@@ -20,7 +20,7 @@ describe('secure upload safe retry error metadata',()=>{
   it('explains quota waiting without exposing response details',async()=>{
     mocks.invoke.mockResolvedValue({data:null,error:{context:new Response('{"error":"upload_rate_limited","private":"never forward"}',{status:429})}});
     const error=await uploadSecureFile(request()).catch(value=>value);
-    expect(error.message).toContain('Aguarde pelo menos um minuto');expect(error.message).not.toContain('never forward');
+    expect(error.message).toContain('Aguarde pelo menos um minuto');expect(error.message).not.toContain('never forward');expect(error.message).not.toContain('fotos estão salvas');
   });
   it('supports HTTP date Retry-After',async()=>{
     const now=Date.parse('2026-10-14T10:00:00Z');vi.spyOn(Date,'now').mockReturnValue(now);
