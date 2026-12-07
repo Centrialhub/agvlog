@@ -16,7 +16,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Textarea } from '@/components/ui/textarea';
 import LoadsKanban from '@/components/loads/LoadsKanban';
-import { printRomaneioRoutes } from '@/lib/romaneioPrint';
+import { printPreparedRomaneioRoutes } from '@/lib/romaneioPrint';
 import {buildLoadRomaneioDocuments} from '@/lib/loads/loadRomaneioDocuments';
 import {fetchLoadRomaneioItems} from '@/lib/loads/fetchLoadRomaneioItems';
 import { useToast } from '@/hooks/use-toast';
@@ -295,80 +295,91 @@ export default function Loads() {
     }
   };
 
+  const [printing, setPrinting] = useState(false);
   const printRomaneio = useCallback(async (loadId: string) => {
-    if (!currentTenant) return;
+    if (!currentTenant || printing) return;
+    setPrinting(true);
     try {
-      const { data: load, error: loadError } = await supabase
-        .from('loads')
-        .select('*, vehicles(plate, nickname, max_pallets), drivers(name)')
-        .eq('id', loadId)
-        .eq('tenant_id', currentTenant.id)
-        .maybeSingle();
-      if (loadError) throw loadError;
-      if (!load) throw new Error('Carga não encontrada');
+      await printPreparedRomaneioRoutes(async signal => {
+        const { data: load, error: loadError } = await supabase
+          .from('loads')
+          .select('*, vehicles(plate, nickname, max_pallets), drivers(name)')
+          .eq('id', loadId)
+          .eq('tenant_id', currentTenant.id)
+          .abortSignal(signal).maybeSingle();
+        if (loadError) throw loadError;
+        if (!load) throw new Error('Carga não encontrada');
 
-      const items = await fetchLoadRomaneioItems(currentTenant.id,[loadId]);
+        const items = await fetchLoadRomaneioItems(currentTenant.id,[loadId],signal);
 
-      const veh = load.vehicles;
-      const drv = load.drivers;
-
-
-      const docs = buildLoadRomaneioDocuments(items);
-
-      printRomaneioRoutes([{
-        routeName: load.destination || load.load_number,
-        vehicleInfo: veh ? `Veículo: ${veh.plate}${veh.nickname ? ` (${veh.nickname})` : ''}${veh.max_pallets ? ` - ${veh.max_pallets}p` : ''}` : undefined,
-        driverInfo: drv ? `Motorista: ${drv.name}` : undefined,
-        docs,
-      }], `Romaneio ${load.load_number}`);
-
-      toast({ title: 'Romaneio aberto para impressão' });
-    } catch (error: unknown) {
-      toast({ title: 'Erro ao gerar romaneio', description: getErrorMessage(error), variant: 'destructive' });
-    }
-  }, [currentTenant, toast]);
-
-  const printAllRomaneios = useCallback(async () => {
-    if (!currentTenant || filtered.length === 0) return;
-    try {
-      const loadIds = filtered.map(l => l.id);
-      const { data: fullLoads, error: loadsError } = await supabase
-        .from('loads')
-        .select('*, vehicles(plate, nickname, max_pallets), drivers(name)')
-        .eq('tenant_id', currentTenant.id)
-        .in('id', loadIds);
-      if (loadsError) throw loadsError;
-
-      const items = await fetchLoadRomaneioItems(currentTenant.id,loadIds);
-
-
-      const itemsByLoad = new Map<string, NonNullable<typeof items>>();
-      (items || []).forEach((item) => {
-        const current = itemsByLoad.get(item.load_id) || [];
-        current.push(item);
-        itemsByLoad.set(item.load_id, current);
-      });
-
-      const loadsById = new Map((fullLoads || []).map((load) => [load.id, load]));
-      const routes = loadIds.map(id => loadsById.get(id)).filter((load): load is NonNullable<typeof load> => Boolean(load)).map((load) => {
         const veh = load.vehicles;
         const drv = load.drivers;
-        const docs = buildLoadRomaneioDocuments(itemsByLoad.get(load.id)??[]);
 
-        return {
+
+        const docs = buildLoadRomaneioDocuments(items);
+
+        return [{
           routeName: load.destination || load.load_number,
           vehicleInfo: veh ? `Veículo: ${veh.plate}${veh.nickname ? ` (${veh.nickname})` : ''}${veh.max_pallets ? ` - ${veh.max_pallets}p` : ''}` : undefined,
           driverInfo: drv ? `Motorista: ${drv.name}` : undefined,
           docs,
-        };
-      });
+        }];
+      }, `Romaneio ${filtered.find(load => load.id === loadId)?.load_number ?? loadId}`);
 
-      printRomaneioRoutes(routes, 'Romaneios de Cargas');
+      toast({ title: 'Romaneio aberto para impressão' });
+    } catch (error: unknown) {
+      toast({ title: 'Erro ao gerar romaneio', description: getErrorMessage(error), variant: 'destructive' });
+    } finally {
+      setPrinting(false);
+    }
+  }, [currentTenant, filtered, printing, toast]);
+
+  const printAllRomaneios = useCallback(async () => {
+    if (!currentTenant || filtered.length === 0 || printing) return;
+    setPrinting(true);
+    try {
+      await printPreparedRomaneioRoutes(async signal => {
+        const loadIds = filtered.map(l => l.id);
+        const { data: fullLoads, error: loadsError } = await supabase
+          .from('loads')
+          .select('*, vehicles(plate, nickname, max_pallets), drivers(name)')
+          .eq('tenant_id', currentTenant.id)
+          .in('id', loadIds).abortSignal(signal);
+        if (loadsError) throw loadsError;
+
+        const items = await fetchLoadRomaneioItems(currentTenant.id,loadIds,signal);
+
+
+        const itemsByLoad = new Map<string, NonNullable<typeof items>>();
+        (items || []).forEach((item) => {
+          const current = itemsByLoad.get(item.load_id) || [];
+          current.push(item);
+          itemsByLoad.set(item.load_id, current);
+        });
+
+        const loadsById = new Map((fullLoads || []).map((load) => [load.id, load]));
+        const routes = loadIds.map(id => loadsById.get(id)).filter((load): load is NonNullable<typeof load> => Boolean(load)).map((load) => {
+          const veh = load.vehicles;
+          const drv = load.drivers;
+          const docs = buildLoadRomaneioDocuments(itemsByLoad.get(load.id)??[]);
+
+          return {
+            routeName: load.destination || load.load_number,
+            vehicleInfo: veh ? `Veículo: ${veh.plate}${veh.nickname ? ` (${veh.nickname})` : ''}${veh.max_pallets ? ` - ${veh.max_pallets}p` : ''}` : undefined,
+            driverInfo: drv ? `Motorista: ${drv.name}` : undefined,
+            docs,
+          };
+        });
+
+        return routes;
+      }, 'Romaneios de Cargas');
       toast({ title: 'Romaneios abertos para impressão' });
     } catch (error: unknown) {
       toast({ title: 'Erro ao gerar romaneios', description: getErrorMessage(error), variant: 'destructive' });
+    } finally {
+      setPrinting(false);
     }
-  }, [currentTenant, filtered, toast]);
+  }, [currentTenant, filtered, printing, toast]);
 
   const selectedCount = selected.size;
   const allFilteredSelected = filtered.length > 0 && filtered.every(l => selected.has(l.id));
@@ -435,8 +446,8 @@ export default function Loads() {
               <CheckSquare className="h-4 w-4 mr-1" /> Selecionar
             </Button>
           )}
-          <Button size="sm" variant="outline" onClick={printAllRomaneios} disabled={isLoading || filtered.length === 0}>
-            <Printer className="h-4 w-4 mr-1" /> Reimprimir página
+          <Button size="sm" variant="outline" onClick={printAllRomaneios} disabled={printing || isLoading || filtered.length === 0}>
+            <Printer className="h-4 w-4 mr-1" /> {printing ? 'Preparando impressão…' : 'Reimprimir página'}
           </Button>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
@@ -689,7 +700,7 @@ export default function Loads() {
                             <DropdownMenuItem onClick={e => { e.stopPropagation(); navigate(`/loads/${l.id}`); }}>
                               Abrir detalhes
                             </DropdownMenuItem>
-                            <DropdownMenuItem onClick={e => { e.stopPropagation(); printRomaneio(l.id); }}>
+                            <DropdownMenuItem disabled={printing} onClick={e => { e.stopPropagation(); printRomaneio(l.id); }}>
                               <Printer className="h-4 w-4 mr-2" /> Reimprimir romaneio
                             </DropdownMenuItem>
                             <DropdownMenuItem onClick={e => { e.stopPropagation(); navigate('/route-planning'); }}>
