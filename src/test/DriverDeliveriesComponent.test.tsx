@@ -1,3 +1,5 @@
+import {fillDriverDeliveryProof as fillProof} from './helpers/driverDeliveryForm';
+import {registerDriverNoteSelectionContract} from './helpers/driverNoteSelectionContract';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -78,7 +80,7 @@ let client:QueryClient;
 beforeEach(()=>{
   vi.clearAllMocks();mocks.realSheets=false;mocks.tenant='tenant';mocks.actor='driver-user'; mocks.status='in_transit';mocks.started=true;mocks.pending=false;mocks.readError=false;mocks.selectedTrip=null;
   mocks.online=true;mocks.liveDriver=true;mocks.liveTrip=true;mocks.snapshot=null;
-  mocks.documents=[];mocks.items=[];mocks.offlineCommands=[];
+  mocks.documents=[{fiscal_document_id:'invoice',fiscal_documents:{status:'in_transit'}}];mocks.items=[];mocks.offlineCommands=[];
   mocks.stops=[{id:'stop',tenant_id:'tenant',dispatch_trip_id:'trip',status:'arrived',destination:'Rua QA',actual_arrival_at:'2026-08-29T12:00:00Z',actual_departure_at:null,
     planned_arrival_at:null,dispatch_stop_documents:[],clients:{company_name:'Cliente QA'}}];
   mocks.stopRead.mockImplementation(async()=>mocks.pending?new Promise(()=>undefined):({data:structuredClone(mocks.stops),error:mocks.readError?{message:'Falha de rede'}:null}));
@@ -110,6 +112,7 @@ beforeEach(()=>{
   client=new QueryClient({defaultOptions:{queries:{retry:false},mutations:{retry:false}}});
 });
 afterEach(()=>{cleanup();client.clear();});
+registerDriverNoteSelectionContract({mocks,openDelivery,fillProof});
 function renderPage(){return render(<QueryClientProvider client={client}><DriverDeliveries/></QueryClientProvider>);}
 async function openDelivery(){
   renderPage(); fireEvent.click(await screen.findByRole('button',{name:/Cliente QA/}));
@@ -119,12 +122,7 @@ async function openEvent(label:string){
   renderPage();fireEvent.click(await screen.findByRole('button',{name:/Cliente QA/}));
   fireEvent.click(screen.getByRole('button',{name:/^(Lançar evento|Confirmar entrega)$/}));fireEvent.click(screen.getByRole('button',{name:label}));
 }
-async function fillProof(){
-  fireEvent.change(screen.getByLabelText(/Recebedor/),{target:{value:'Recebedor QA'}});
-  fireEvent.click(await screen.findByRole('button',{name:'Digitalizar canhoto teste'}));
-  expect(screen.queryByRole('button',{name:'Assinar teste'})).not.toBeInTheDocument();
-  expect(screen.queryByText('Capture a assinatura')).not.toBeInTheDocument();
-}
+
 
 describe('driver deliveries rendered frontend',()=>{
   it('associates boleto fields with their visible labels',async()=>{
@@ -186,8 +184,9 @@ describe('driver deliveries rendered frontend',()=>{
     mocks.started=false;await openDelivery();await fillProof();expect(screen.getByRole('button',{name:/^(Lançar evento|Confirmar entrega)$/})).toBeDisabled();
     expect(mocks.create).not.toHaveBeenCalled();
   });
-  it('confirms with receiver only, without arrival, GPS or image',async()=>{
-    mocks.stops[0].actual_arrival_at=null;await openDelivery();
+  it('permits receiver-only delivery from the event catalog without arrival, GPS or image',async()=>{
+    mocks.stops[0].actual_arrival_at=null;await openEvent('ENTREGUE');
+    await waitFor(()=>expect((screen.getByLabelText('Nota fiscal desta baixa *') as HTMLSelectElement).value).toBe('invoice'));
     fireEvent.change(screen.getByLabelText(/Recebedor/),{target:{value:'Recebedor QA'}});
     const confirm=screen.getByRole('button',{name:'Confirmar entrega'});await waitFor(()=>expect(confirm).toBeEnabled());fireEvent.click(confirm);
     await waitFor(()=>expect(mocks.create).toHaveBeenCalledWith(expect.objectContaining({photos:[],receiptScan:null,details:expect.objectContaining({receiver_name:'Recebedor QA',latitude:null,longitude:null,accuracy_m:null})})));

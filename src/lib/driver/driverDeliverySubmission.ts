@@ -1,6 +1,8 @@
+import {canCompleteWithoutFailedThumbnail} from './driverDeliveryThumbnail';
+export {canCompleteWithoutFailedThumbnail} from './driverDeliveryThumbnail';
 import { z } from 'zod';
 import {requestWithDeadline} from '@/lib/requestWithDeadline';
-import { createDeliverySingleFlight, deliveryErrorMessage, deliveryFailure, deliveryRetryExhausted,
+import { DELIVERY_MAX_ATTEMPTS, createDeliverySingleFlight, deliveryErrorMessage, deliveryFailure, deliveryRetryExhausted,
   deliveryRetryReady, errorCode, isAuthorizationFailure, isRemoteConflict, newDeliveryRetry } from '@/lib/driver/driverDeliveryRetryPolicy';
 export { deliveryErrorMessage } from '@/lib/driver/driverDeliveryRetryPolicy';
 import type { QueryClient } from '@tanstack/react-query';
@@ -152,6 +154,12 @@ export async function replayPendingDeliverySubmissions(
   const drafts = await offlineStore.list(tenantId, actorId);
   for (const saved of drafts) {
     let draft=saved;
+    // A failed optional preview must not block an original + processed proof.
+    // No cooldown/counter is reset, no bytes are discarded and no ACK is invented.
+    if(canCompleteWithoutFailedThumbnail(draft)){
+      draft={...draft,state:'queued',attention:null,synchronization:{...draft.synchronization!,stage:'queued',optionalThumbnailFailure:draft.attention!}};
+      await offlineStore.save(draft);
+    }
     // Explicit recovery resends the SAME immutable request after its arrival
     // has synchronized. The server still validates the expected stop status.
     if(options.retryStateConflicts&&draft.state==='needs_attention'
@@ -182,6 +190,8 @@ export async function replayPendingDeliverySubmissions(
   };
 }
 
+
+
 /**
  * The immutable IndexedDB draft is written before the first network operation.
  * A queued result only releases the UI after every proof byte and the idempotency key
@@ -195,7 +205,7 @@ export function createDeliverySubmission(input: DeliverySubmissionInput, options
   if (!tenantId || !actorId || !tripId || !stopId || (!outcome && !noteTypes.has(eventKey))) throw new Error('Evento ou viagem inválidos.');
   const details = structuredClone(input.details);
   const photos = [...input.photos];
-  const requiresReceipt = outcome === 'delivered' || outcome === 'partial_delivery';
+  const requiresReceipt = !!input.receiptScan || outcome === 'delivered' || outcome === 'partial_delivery';
   const requiresOutcomePhoto = outcome === 'returned' || outcome === 'refused';
   const receiptScan = requiresReceipt?input.receiptScan:null;
   const signatureDataUrl = input.signatureDataUrl;
@@ -204,13 +214,13 @@ export function createDeliverySubmission(input: DeliverySubmissionInput, options
   photos.forEach(file => validateUploadFile(file,'image'));
   if (signatureFile) validateUploadFile(signatureFile,'image');
   if (requiresReceipt) {
-    if (typeof details.receiver_name !== 'string' || details.receiver_name.trim().length < 2) throw new Error('Informe o recebedor.');
+    if ((outcome==='delivered'||outcome==='partial_delivery') && (typeof details.receiver_name !== 'string' || details.receiver_name.trim().length < 2)) throw new Error('Informe o recebedor.');
     if (receiptScan && !isReceiptScanAcceptable(receiptScan)) throw new Error('Confira a foto anexada ou remova-a para continuar sem canhoto.');
   }
   if (outcome !== 'delivered' && (typeof details.notes !== 'string' || details.notes.trim().length < 3)) {
     throw new Error('Informe o motivo ou a descrição da comunicação.');
   }
-  if (requiresOutcomePhoto) {
+  if (requiresOutcomePhoto && !details.correction_payload) {
     const returnedItems = details.returned_items;
     if (!returnedItems || typeof returnedItems !== 'object' || Array.isArray(returnedItems)
       || !Object.values(returnedItems).some((quantity) => typeof quantity === 'number' && quantity > 0)) {
@@ -227,6 +237,8 @@ export function createDeliverySubmission(input: DeliverySubmissionInput, options
   let uploads:DriverDeliveryUploadLedgerEntry[] = structuredClone(options.durableDraft?.synchronization?.uploads??[]);
   let uploadFailures=options.durableDraft?.uploadFailures??0;
   let retry=structuredClone(options.durableDraft?.synchronization?.retry??newDeliveryRetry(options.durableDraft?.uploadFailures??0));
+  let optionalThumbnailFailure=options.durableDraft?.synchronization?.optionalThumbnailFailure;
+  let finalProofDispatch=!!optionalThumbnailFailure&&!options.durableDraft?.synchronization?.preparedDetails&&deliveryRetryExhausted(retry)&&retry.attempts<DELIVERY_MAX_ATTEMPTS;
   const createdAt = durableDraft?.createdAt ?? new Date().toISOString();
 
   type PlannedUpload={slot:string;file:File;folder:string;declaredHash?:string};
@@ -248,7 +260,7 @@ export function createDeliverySubmission(input: DeliverySubmissionInput, options
   ) {
     if(!durableDraft)throw new Error('O envio não possui registro offline durável.');
     durableDraft={...durableDraft,state,attention,uploadFailures,synchronization:{stage,uploadedPaths:uploadedPaths(),preparedDetails:storedDetails,
-      uploads:structuredClone(uploads),retry:{...retry}},updatedAt:new Date().toISOString()};
+      uploads:structuredClone(uploads),retry:{...retry},...(optionalThumbnailFailure?{optionalThumbnailFailure}:{} )},updatedAt:new Date().toISOString()};
     await offlineStore.save(durableDraft);
   }
 
@@ -262,7 +274,8 @@ export function createDeliverySubmission(input: DeliverySubmissionInput, options
   }
 
   async function transport<T>(stage:NonNullable<DriverDeliveryOfflineDraft['synchronization']>['stage'],operation:()=>Promise<T>):Promise<T>{
-    if(deliveryRetryExhausted(retry))throw Object.assign(new Error('Limite de tentativas atingido; o envio salvo requer revisão.'),{code:'delivery_retry_exhausted'});
+    if(deliveryRetryExhausted(retry)&&!(stage==='dispatch_pending'&&finalProofDispatch))throw Object.assign(new Error('Limite de tentativas atingido; o envio salvo requer revisão.'),{code:'delivery_retry_exhausted'});
+    if(stage==='dispatch_pending')finalProofDispatch=false;
     retry={...retry,attempts:retry.attempts+1,nextAttemptAt:null};
     await persist(stage);
     return requestWithDeadline(()=>operation(),20000);
@@ -349,6 +362,7 @@ export function createDeliverySubmission(input: DeliverySubmissionInput, options
     for(const item of plan){
       const entry=uploads.find(candidate=>candidate.slot===item.slot)!;
       if(entry.state==='uploaded')continue;
+      if(item.slot==='receipt:thumbnail'&&optionalThumbnailFailure)continue;
       try{
         const path=await retryAfterSessionRefresh(
           ()=>transport('preparing',()=>uploadSecureFile({tenantId,bucket:'receipts',folder:item.folder,file:item.file,kind:'image',
@@ -363,6 +377,13 @@ export function createDeliverySubmission(input: DeliverySubmissionInput, options
         await persist('preparing',null,'queued',null);
       }catch(error){
         uploadFailures+=1;
+        if(item.slot==='receipt:thumbnail'&&durableDraft?.state!=='needs_attention'&&!isAuthorizationFailure(error)&&!isRemoteConflict(error)
+          &&errorCode(error)!=='429'&&!(typeof error==='object'&&error!==null&&'status' in error&&error.status===429)){
+          entry.state='needs_attention';
+          optionalThumbnailFailure={kind:'upload_failure',code:errorCode(error),message:deliveryErrorMessage(error).slice(0,500),slot:entry.slot,
+            expectedSha256:entry.sha256,actualSha256:null,path:entry.path,recordedAt:new Date().toISOString()};
+          await persist('preparing',null,'queued',null);continue;
+        }
         if(durableDraft?.state!=='needs_attention'&&isAuthorizationFailure(error))await markAttention('authorization',error,entry);
         else if(durableDraft?.state!=='needs_attention'&&isRemoteConflict(error))await markAttention('local_evidence_conflict',error,entry,entry.sha256,entry.path);
         else if(durableDraft?.state!=='needs_attention')await retainFailure(error,entry);
@@ -378,7 +399,8 @@ export function createDeliverySubmission(input: DeliverySubmissionInput, options
         receipt_original_path:receiptOriginal,receipt_processed_path:receiptProcessed,
         receipt_thumbnail_path:receiptThumbnail,receipt_original_hash:uploads.find(entry=>entry.slot==='receipt:original')?.sha256??null,
         receipt_processed_hash:uploads.find(entry=>entry.slot==='receipt:processed')?.sha256??null,
-        receipt_thumbnail_hash:uploads.find(entry=>entry.slot==='receipt:thumbnail')?.sha256??null,
+        receipt_thumbnail_hash:receiptThumbnail?uploads.find(entry=>entry.slot==='receipt:thumbnail')?.sha256??null:null,
+        ...(optionalThumbnailFailure?{receipt_thumbnail_omitted:true,receipt_thumbnail_omission_code:optionalThumbnailFailure.code??'thumbnail_unavailable'}:{}),
         receipt_scan_mode:receiptScan?.scanMode??null,receipt_scan_quality:(receiptScan?.quality??null) as Json,
         receipt_quality_policy:(receiptScan?.qualityPolicy??null) as Json,
         receipt_crop:(receiptScan?.crop??null) as Json,receipt_corners:(receiptScan?.corners??null) as Json,
@@ -400,7 +422,7 @@ export function createDeliverySubmission(input: DeliverySubmissionInput, options
     await ensureDurableDraft();
     if (isKnownOffline()) return queuedResult();
     if(durableDraft&&await offlineStore.hasPendingPredecessor?.(durableDraft))return queuedResult();
-    if(deliveryRetryExhausted(retry)){await markAttention('upload_failure',Object.assign(new Error('Limite de tentativas atingido; revise o envio salvo.'),{code:'delivery_retry_exhausted'}));return queuedResult();}
+    if(deliveryRetryExhausted(retry)&&!finalProofDispatch){await markAttention('upload_failure',Object.assign(new Error('Limite de tentativas atingido; revise o envio salvo.'),{code:'delivery_retry_exhausted'}));return queuedResult();}
     let payload: Record<string, Json>;
     try {
       payload = await prepare();
@@ -411,7 +433,12 @@ export function createDeliverySubmission(input: DeliverySubmissionInput, options
     dispatched = true;
     canRevise = false;
     try {
-      const invoke=async()=>outcome
+      const invoke=async()=>details.correction_payload
+        ? await fiscalConflictRpc('driver_correct_delivery_outcome_v1',{_payload:{...details.correction_payload as Record<string,Json>,
+          request_id:requestId,photo_paths:receiptScan||photos.length?payload.photo_paths:details.correction_photo_paths??[],
+          ...(receiptScan?{receipt_evidence:Object.fromEntries(Object.entries(payload).filter(([key])=>key.startsWith('receipt_')))}:{}),receiver_name:payload.receiver_name,
+          receiver_document:payload.receiver_document??'',delivery_date:payload.delivery_date}})
+        : outcome
         ? await supabase.rpc('driver_record_delivery_outcome',{_stop_id:stopId,_outcome:outcome,_details:payload,
           _client_event_id:requestId,_expected_status:expectedStatus})
         : await supabase.rpc('driver_record_delivery_note',{_stop_id:stopId,_event_type:eventKey,_details:payload,_client_event_id:requestId});
@@ -464,7 +491,7 @@ export async function invalidateDeliveryQueries(client: QueryClient) {
   // A failed refresh cannot turn an already committed delivery into an error.
   // Use the shared graph keys so the operation and portal receive the same result.
   await Promise.allSettled([invalidateCompositionQueries(client), ...['driver_delivery_stops','driver_stops','driver_stop_products','driver_active_trip','driver_trip',
-    'driver_trip_specific','driver_loads','driver_events','driver_event_detail','loads','load','load_trip_state','load_documents','dispatch_trips',
+    'driver_trip_specific','driver_loads','driver_events','driver_event_detail','driver_delivery_corrections','driver_delivery_fiscal_snapshot','driver_delivery_fiscal_snapshots','driver_delivery_items_snapshot','loads','load','load_trip_state','load_documents','dispatch_trips',
     'fiscal_documents','load_items','operational_events','pod-history','product-history','load-control','load-documents','load-unloading']
     .map(key => client.invalidateQueries({queryKey:[key]}))]);
 }

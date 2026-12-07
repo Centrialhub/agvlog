@@ -108,7 +108,7 @@ export default function DriverSyncPending(){
       return results.reduce((total,result)=>total+(result.status==='fulfilled'?confirmedCount(result.value):0),operational.confirmed);
     },
     onSuccess:async confirmed=>{
-      if(tenantId&&actorId)setLastSuccessfulSync(recordDriverSuccessfulSync(tenantId,actorId));
+      if(confirmed>0&&tenantId&&actorId)setLastSuccessfulSync(recordDriverSuccessfulSync(tenantId,actorId));
       if(confirmed)void invalidateDeliveryQueries(queryClient);
       toast({title:confirmed?'Sincronização concluída':'Nenhum envio confirmado',
         description:confirmed?`${confirmed} ${confirmed===1?'registro confirmado':'registros confirmados'} pelo servidor.`:undefined});

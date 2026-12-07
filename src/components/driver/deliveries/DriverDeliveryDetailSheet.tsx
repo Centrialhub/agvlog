@@ -16,9 +16,10 @@ type Props = {
   onClose: () => void;
   onOpenCatalog: (stop: DriverStop) => void;
   onSelectEvent: (selection: DeliveryEventSelection) => void;
+  onCorrect?: (stop:DriverStop)=>void;
 };
 
-export function DriverDeliveryDetailSheet({ stop, onClose, onOpenCatalog, onSelectEvent, loading = false, refreshError = false, onRefresh, actionsDisabled = false, onCloseAutoFocus }: Props) {
+export function DriverDeliveryDetailSheet({ stop, onClose, onOpenCatalog, onSelectEvent, onCorrect, loading = false, refreshError = false, onRefresh, actionsDisabled = false, onCloseAutoFocus }: Props) {
   return (
     <Sheet open={!!stop} onOpenChange={(open) => !open && onClose()}>
       <SheetContent onCloseAutoFocus={onCloseAutoFocus} side="bottom" className="rounded-t-2xl max-h-[92vh] overflow-y-auto">
@@ -83,6 +84,7 @@ export function DriverDeliveryDetailSheet({ stop, onClose, onOpenCatalog, onSele
               </Badge>
             </div>
 
+            {onCorrect&&<Button variant="outline" className="w-full" disabled={actionsDisabled||loading} onClick={()=>onCorrect(stop)}>Corrigir baixa já realizada</Button>}
             <div className="flex gap-2 pt-2">
               <Button
                 variant="outline"
@@ -96,7 +98,7 @@ export function DriverDeliveryDetailSheet({ stop, onClose, onOpenCatalog, onSele
               <Button
                 size="lg"
                 className="flex-1"
-                onClick={() => onSelectEvent({ stop, eventKey: 'entregue' })}
+                onClick={() => onSelectEvent({ stop, eventKey: 'entregue', entryMode: 'all_delivered' })}
                 disabled={actionsDisabled || loading || isStopTerminal(stop.status)}
               >
                 <CheckCircle className="h-4 w-4 mr-1.5" /> TudoEntregue

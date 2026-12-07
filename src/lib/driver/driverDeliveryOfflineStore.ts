@@ -76,6 +76,7 @@ export interface DriverDeliveryOfflineDraft {
     preparedDetails: Record<string, Json> | null;
     uploads?: DriverDeliveryUploadLedgerEntry[];
     retry?: DriverDeliveryRetry;
+    optionalThumbnailFailure?: DriverDeliveryAttention;
   };
   createdAt: string;
   updatedAt: string;
@@ -172,6 +173,14 @@ function isSynchronization(value:unknown):value is NonNullable<DriverDeliveryOff
   if(!value||typeof value!=='object')return false;
   const synchronization=value as NonNullable<DriverDeliveryOfflineDraft['synchronization']>;
   return (synchronization.retry === undefined || isDeliveryRetry(synchronization.retry))
+    &&(synchronization.optionalThumbnailFailure===undefined||!!synchronization.optionalThumbnailFailure
+      &&synchronization.optionalThumbnailFailure.kind==='upload_failure'&&synchronization.optionalThumbnailFailure.slot==='receipt:thumbnail'
+      &&typeof synchronization.optionalThumbnailFailure.message==='string'&&synchronization.optionalThumbnailFailure.message.length<=500
+      &&(synchronization.optionalThumbnailFailure.code===null||typeof synchronization.optionalThumbnailFailure.code==='string')
+      &&typeof synchronization.optionalThumbnailFailure.recordedAt==='string'
+      &&typeof synchronization.optionalThumbnailFailure.expectedSha256==='string'&&/^[a-f0-9]{64}$/.test(synchronization.optionalThumbnailFailure.expectedSha256)
+      &&synchronization.optionalThumbnailFailure.actualSha256===null
+      &&(synchronization.optionalThumbnailFailure.path===null||typeof synchronization.optionalThumbnailFailure.path==='string'))
     && ['queued','preparing','dispatch_pending','cleanup_pending','needs_attention'].includes(synchronization.stage)
     &&Array.isArray(synchronization.uploadedPaths)
     &&synchronization.uploadedPaths.every(path=>typeof path==='string'&&path.length>0)

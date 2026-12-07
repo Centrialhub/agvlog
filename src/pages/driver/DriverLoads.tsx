@@ -1,5 +1,6 @@
 import { ListFilterBar } from '@/components/ui/list-filter-bar';
 import { useState } from 'react';
+import {useNavigate} from 'react-router-dom';
 import { useCurrentDriver } from '@/hooks/useCurrentDriver';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import { useDriverLoadHistory } from '@/hooks/useDriverLoadHistory';
@@ -14,6 +15,7 @@ import { TRIP_ACTIVE_STATUSES } from '@/lib/status';
 import DriverLoadNotes from '@/components/driver/DriverLoadNotes';
 
 export default function DriverLoads() {
+  const navigate=useNavigate();
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState('all');
   const debouncedSearch = useDebouncedValue(search, 300);
@@ -96,6 +98,7 @@ export default function DriverLoads() {
         <div className="space-y-3">
           {loads.map((load) => {
             const tripLink = resolveCanonicalTripLink(load.dispatch_trip_loads, TRIP_ACTIVE_STATUSES);
+            const reviewTrip=resolveCanonicalTripLink(load.dispatch_trip_loads,[...TRIP_ACTIVE_STATUSES,'completed']);
             const tripStatus = tripLink?.dispatch_trips?.status ?? null;
             const tripStarted = isDriverTripStarted(
               tripStatus,
@@ -174,6 +177,7 @@ export default function DriverLoads() {
                     </Button>
                   )}
                 </div>
+                {reviewTrip?.dispatch_trips?.actual_start_at&&<Button variant="outline" className="w-full" onClick={()=>navigate(`/driver/deliveries?trip=${reviewTrip.dispatch_trip_id}`)}>Revisar baixas das entregas</Button>}
                 <DriverLoadNotes
                   loadId={load.id}
                   loadNumber={load.load_number}

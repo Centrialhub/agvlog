@@ -1,3 +1,4 @@
+import {registerThumbnailContractTests} from './helpers/driverDeliveryThumbnailContract';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DELIVERY_MAX_ATTEMPTS, DELIVERY_MAX_FAILURES } from '@/lib/driver/driverDeliveryRetryPolicy';
 import { QueryClient } from '@tanstack/react-query';
@@ -493,3 +494,5 @@ describe('post-lock absence of a captured delivery draft',()=>{
     expect([...mocks.offline.values()][0].synchronization?.retry).toMatchObject({attempts:7,failures:2,nextAttemptAt:latest.synchronization!.retry!.nextAttemptAt});
   });
 });
+
+registerThumbnailContractTests({mocks,input,receiptScan,file,result});
