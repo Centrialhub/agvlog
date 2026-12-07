@@ -1,5 +1,5 @@
 import {canCompleteWithoutFailedThumbnail} from './driverDeliveryThumbnail';
-import {canRecoverDeliveryUpload} from './driverDeliveryUploadRecovery';
+import {canRecoverDeliveryUpload,deliveryUploadQuotaRetryAt} from './driverDeliveryUploadRecovery';
 export {canCompleteWithoutFailedThumbnail} from './driverDeliveryThumbnail';
 import { z } from 'zod';
 import {requestWithDeadline} from '@/lib/requestWithDeadline';
@@ -146,7 +146,9 @@ export async function replayPendingDeliverySubmissions(
   let rejected=0;
   let superseded=0;
   const drafts = await offlineStore.list(tenantId, actorId);
+  let quotaRetryAt=Math.max(0,...drafts.map(draft=>deliveryUploadQuotaRetryAt(draft)??0));
   for (const saved of drafts) {
+    if(quotaRetryAt>Date.now())break;
     let draft=saved;
     // A failed optional preview must not block an original + processed proof.
     // No cooldown/counter is reset, no bytes are discarded and no ACK is invented.
@@ -167,6 +169,10 @@ export async function replayPendingDeliverySubmissions(
         requestId:draft.requestId, offlineStore, durableDraft:draft,retryUploadFailures:options.retryUploadFailures,
       }).submit();
       if (!result.queued) confirmed+=1;
+      else {
+        const retained=(await offlineStore.list(tenantId,actorId)).find(item=>item.requestId===draft.requestId);
+        if(retained)quotaRetryAt=deliveryUploadQuotaRetryAt(retained)??0;
+      }
     } catch (error) {
       if(error instanceof DeliveryReplaySuperseded)superseded+=1;
       else rejected+=1;
@@ -183,8 +189,6 @@ export async function replayPendingDeliverySubmissions(
     },null),
   };
 }
-
-
 
 /**
  * The immutable IndexedDB draft is written before the first network operation.

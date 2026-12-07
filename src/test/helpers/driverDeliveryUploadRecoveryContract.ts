@@ -38,6 +38,43 @@ export function registerUploadRecoveryContractTests({mocks,input,result}:Context
    }
    for(const kind of ['authorization','remote_conflict','local_evidence_conflict'] as const){const blocked=structuredClone(draft);blocked.attention!.kind=kind;expect(canRecoverDeliveryUpload(blocked)).toBe(false);}
   });
+  it('recovers a legacy quota rejection only after the quota window, with the same files and request',async()=>{
+   const draft=await exhausted();draft.synchronization!.retry!.lastStatus=429;draft.synchronization!.retry!.lastCode='upload_rate_limited';
+   draft.attention!.code='upload_rate_limited';draft.attention!.message='O upload seguro falhou. Tente novamente ou acione o suporte.';
+   draft.attention!.recordedAt=new Date(Date.now()-61000).toISOString();const bytes=draft.receiptScan!.original.blob;
+   expect(await replayPendingDeliverySubmissions('tenant','driver-user',undefined,{retryUploadFailures:true})).toMatchObject({confirmed:1,pending:0});
+   expect(mocks.upload.mock.calls[0][0].file.size).toBe(bytes.size);expect(mocks.rpc.mock.calls[0][1]._client_event_id).toBe(draft.requestId);
+  });
+  it('keeps expired quota recovery explicit and rejects unknown errors, malformed dates and exhausted lifetime limits',async()=>{
+   const draft=await exhausted();Object.assign(draft.synchronization!.retry!,{lastStatus:429,lastCode:'upload_rate_limited'});
+   Object.assign(draft.attention!,{code:'upload_rate_limited',recordedAt:new Date(Date.now()-61000).toISOString()});
+   expect(canRecoverDeliveryUpload(draft)).toBe(true);
+   expect(await replayPendingDeliverySubmissions('tenant','driver-user')).toMatchObject({confirmed:0,pending:1});expect(mocks.upload).not.toHaveBeenCalled();
+   for(const change of ['unknown','bad-date','lifetime','integrity']){
+    const blocked=structuredClone(draft);
+    if(change==='unknown')blocked.attention!.code='invalid_upload';
+    if(change==='bad-date')blocked.attention!.recordedAt='invalid';
+    if(change==='lifetime')blocked.synchronization!.retry!.attempts=24;
+    if(change==='integrity')blocked.attention!.actualSha256='f'.repeat(64);
+    expect(canRecoverDeliveryUpload(blocked)).toBe(false);
+   }
+  });
+  it('does not hammer other drafts while an actor quota cooldown is active',async()=>{
+   const draft=await exhausted();draft.synchronization!.retry!.lastStatus=429;draft.synchronization!.retry!.lastCode='upload_rate_limited';
+   draft.attention!.code='upload_rate_limited';draft.attention!.recordedAt=new Date().toISOString();
+   const next=structuredClone(draft);next.requestId='30000000-0000-4000-8000-000000000003';next.state='queued';next.attention=null;
+   next.synchronization!.retry={version:1,attempts:0,failures:0,nextAttemptAt:null,lastStatus:null,lastCode:null};mocks.offline.set(next.requestId,next);
+   expect(await replayPendingDeliverySubmissions('tenant','driver-user',undefined,{retryUploadFailures:true})).toMatchObject({confirmed:0,pending:2});
+   expect(mocks.upload).not.toHaveBeenCalled();expect(mocks.rpc).not.toHaveBeenCalled();
+  });
+  it('retains a new quota rejection and its Retry-After deadline without losing evidence',async()=>{
+   const draft=await exhausted();mocks.upload.mockRejectedValue(Object.assign(new Error('quota'),{status:429,code:'upload_rate_limited',retryAfterMs:180000}));
+   const before=Date.now();await replayPendingDeliverySubmissions('tenant','driver-user',undefined,{retryUploadFailures:true});
+   const retained=mocks.offline.get(draft.requestId)!;expect(retained.synchronization!.retry!.nextAttemptAt).toBeGreaterThanOrEqual(before+180000);
+   expect(retained).toMatchObject({state:'needs_attention',uploadFailures:6,synchronization:{retry:{failures:6,attempts:6,lastStatus:429}}});
+   expect(mocks.offlineRemove).not.toHaveBeenCalled();await replayPendingDeliverySubmissions('tenant','driver-user',undefined,{retryUploadFailures:true});
+   expect(mocks.upload).toHaveBeenCalledTimes(1);
+  });
   it('verifies stored bytes again before resending a recoverable upload',async()=>{
    const draft=await exhausted();draft.synchronization!.uploads![0].sha256='f'.repeat(64);
    await replayPendingDeliverySubmissions('tenant','driver-user',undefined,{retryUploadFailures:true});

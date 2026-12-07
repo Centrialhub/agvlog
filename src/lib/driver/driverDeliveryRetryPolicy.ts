@@ -64,7 +64,7 @@ export function deliveryFailure(retry: DriverDeliveryRetry, error: unknown, now 
   const backoff = Math.min(120_000,5_000 * 2 ** Math.min(failures - 1,5));
   const wait = status === 429 ? Math.max(DELIVERY_QUOTA_WAIT_MS,retryAfter,backoff) : Math.max(retryAfter,backoff);
   return {terminal:permanent || exhausted,retry:{...retry,failures,lastStatus:status,lastCode:code,
-    nextAttemptAt:permanent || exhausted ? null : now + wait} satisfies DriverDeliveryRetry};
+    nextAttemptAt:permanent || (exhausted && status !== 429) ? null : now + wait} satisfies DriverDeliveryRetry};
 }
 /** React Query cancellation does not cancel uploads; share the actual operation. */
 export function createDeliverySingleFlight<T>() {
