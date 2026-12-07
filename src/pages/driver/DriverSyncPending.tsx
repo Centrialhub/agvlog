@@ -100,7 +100,7 @@ export default function DriverSyncPending(){
       // Saved departures require the arrived, nonterminal stop as well.
       const operational=await operationalQueue.recover(true);
       const results=await Promise.allSettled([
-        replayPendingDeliverySubmissions(tenantId!,actorId!,undefined,{retryStateConflicts:true}),
+        replayPendingDeliverySubmissions(tenantId!,actorId!,undefined,{retryStateConflicts:true,retryUploadFailures:true}),
         expenseQueue.replay.mutateAsync(),
       ]);
       const failures=results.filter(result=>result.status==='rejected');
