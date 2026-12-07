@@ -17,6 +17,11 @@ describe('secure upload safe retry error metadata',()=>{
     mocks.invoke.mockResolvedValue({data:null,error:{context:new Response('{"error":"upload_rate_limited"}',{status:429,headers:{'retry-after':header}})}});
     return expect(uploadSecureFile(request())).rejects.toMatchObject({status:429,code:'upload_rate_limited',retryAfterMs:Number(header)*1000});
   });
+  it('explains quota waiting without exposing response details',async()=>{
+    mocks.invoke.mockResolvedValue({data:null,error:{context:new Response('{"error":"upload_rate_limited","private":"never forward"}',{status:429})}});
+    const error=await uploadSecureFile(request()).catch(value=>value);
+    expect(error.message).toContain('Aguarde pelo menos um minuto');expect(error.message).not.toContain('never forward');
+  });
   it('supports HTTP date Retry-After',async()=>{
     const now=Date.parse('2026-10-14T10:00:00Z');vi.spyOn(Date,'now').mockReturnValue(now);
     mocks.invoke.mockResolvedValue({data:null,error:{context:new Response('not JSON',{status:429,headers:{'retry-after':'Wed, 14 Oct 2026 10:02:00 GMT'}})}});

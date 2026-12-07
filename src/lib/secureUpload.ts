@@ -48,10 +48,12 @@ export async function uploadSecureFile(request: SecureUploadRequest): Promise<st
       }
       try{const body=await source.context.clone().json() as {error?:unknown};gatewayCode=body.error??gatewayCode;}catch{/* status remains available */}
     }
-    const wrapped=Object.assign(new Error('O upload seguro falhou. Tente novamente ou acione o suporte.'),{
+    const status=typeof source.status==='number'?source.status:source.context?.status;
+    const message=status===429?'O limite temporário de uploads foi atingido. Aguarde pelo menos um minuto e sincronize novamente. As fotos estão salvas.':'O upload seguro falhou. Tente novamente ou acione o suporte.';
+    const wrapped=Object.assign(new Error(message),{
       code:typeof gatewayCode==='string'?gatewayCode:undefined,
       retryAfterMs,
-      status:typeof source.status==='number'?source.status:source.context?.status,
+      status,
     });
     throw wrapped;
   }
