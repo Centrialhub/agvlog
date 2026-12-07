@@ -148,3 +148,11 @@ describe('load aggregate frontend backed by the real SQL command', { timeout: 15
     expect(mock.rpc).not.toHaveBeenCalled();
   });
 });
+
+it('refreshes grouping catalogs and the pending-note count after a confirmed load deletion',async()=>{
+ await seedLoad(db);const keys=['pending_docs_count','pending_fiscal_docs','new_load_available_fiscal_docs','load_documents'];
+ for(const key of keys)client.setQueryData([key,i.tenant],1);
+ const {result}=renderHook(useLoadAggregateCommand,{wrapper:({children})=><QueryClientProvider client={client}>{children}</QueryClientProvider>});
+ await act(async()=>{await result.current.submit({action:'delete',load_id:i.load,expected_version:1,reason:'Replanejar composição QA'});});
+ for(const key of keys)expect(client.getQueryState([key,i.tenant])?.isInvalidated).toBe(true);
+});

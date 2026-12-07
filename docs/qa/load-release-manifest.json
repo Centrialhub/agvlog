@@ -1,0 +1,7 @@
+{
+  "formatVersion": 1,
+  "purpose": "agvlog-undeparted-load-release",
+  "filename": "20261207140000_release_undeparted_load_notes.sql",
+  "sha256": "c121a77d6e34d9af4fefa125e22c85fde954a46af9bf3b6eccd841afbb447f5f",
+  "preservedLoadNoteDateManifestSha256": "8fff14bbc0c801ccca0f425c94a49224c29d142274ec227d78bb003def53dcae"
+}
