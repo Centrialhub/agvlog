@@ -16,6 +16,8 @@ Bundle v76 ezbr 07f1f1928e11cdde0efa8b924ab4539fa3c9c861539809b903076e98207a71cf
 Ordem: SQL específico, ACL/contratos, somente get-client-pod-signed-url com seu bundle completo, frontend. Retorno compatível mantém a API nova e a auditoria, e pode remover a interface de preview. Restaurar o signer v76 reintroduz o bloqueio conhecido do CNPJ; não é retorno funcional. Não apagar provas ou registros de auditoria para retornar. Nenhuma migração histórica foi reescrita e nenhum db push é autorizado.
 
 ## Validação e limites
+
+Dois ensaios pararam em prepared_files, antes da restauração e do SQL candidato. O CI ganha somente uma chamada read-only ao verificador já existente antes do wrapper de restore, para mostrar sua razão de recusa sem exportar SQL privado. Nenhuma validação, allowlist, hash ou assertion é reduzida para ultrapassar essa falha.
 66 testes locais focados: autorização de CNPJ real em PGlite com formatter divergente/remetente diferente do destinatário, auditoria derivada do próprio ator, revogação/tenant/ACL, handler Edge real com Auth e Storage sintéticos, preview inline, attachment e ausência de URL quando a auditoria falha, UI desktop/celular e regressões das versões de prova.
 
 Fixture PostgreSQL nativa exige os sete usuários sintéticos, reproduz a recusa do writer legado e executa o novo writer com matrícula CNPJ, JWT/headers, permissões e histórico reais em rollback. Gate completo usa o mesmo banco do smoke. O mock do handler não prova a câmera, um JWT real ou o Storage hospedado; esses limites não são apresentados como teste autenticado do cliente produtivo. Evidência final de CI, SQL, Edge e alias será salva nos artefatos privados de release.
