@@ -116,6 +116,10 @@ export function loadAggregateError(cause: unknown): string {
   const raw = cause instanceof Error
     ? cause.message
     : typeof cause === 'object' && cause && 'message' in cause ? String(cause.message) : '';
+  if (/load_release_departed/.test(raw)) return 'A carga já tem saída ou viagem iniciada. Use o remanejo da viagem em andamento.';
+  if (/load_release_financial_review/.test(raw)) return 'A carga possui acerto ou vínculo financeiro. Revise esse vínculo antes de liberar todas as notas.';
+  if (/load_release_manual_cargo/.test(raw)) return 'Há mercadoria sem nota vinculada. Confira esses itens antes de excluir a carga.';
+  if (/replanning_has_delivery_evidence|replanning_requires_fiscal_review/.test(raw)) return 'Há resultado de entrega, canhoto ou documento que exige revisão. Confira o registro antes de replanejar.';
   if (/load_revision_conflict|load_concurrent_change|40001/.test(raw)) return 'A carga mudou em outra sessão. Atualize a tela e tente novamente.';
   if (/active_trip_requires_replanning/.test(raw)) return 'Motorista, veículo ou rota pertencem a uma viagem ativa. Use o replanejamento.';
   if (/load_.*_locked|load_delete_state_locked/.test(raw)) return 'O estado atual da carga não permite esta alteração.';

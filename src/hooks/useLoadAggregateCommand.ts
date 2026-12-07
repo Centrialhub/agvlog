@@ -82,6 +82,7 @@ export function useLoadAggregateCommand() {
       try {
         await Promise.all([
           ['loads'], ['pending_loads_for_routing'], ['load'], ['romaneio'], ['dispatch-trips'],
+          ['pending_docs_count'], ['pending_fiscal_docs'], ['new_load_available_fiscal_docs'], ['load_documents'], ['load_items'],
         ].map(queryKey => queryClient.invalidateQueries({ queryKey })));
       } finally {
         busy.current = false;

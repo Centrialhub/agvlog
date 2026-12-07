@@ -267,7 +267,7 @@ export default function Loads() {
     }
     try {
       await deleteOne.mutateAsync({ id: target.id, expectedVersion: target.version });
-      toast({ title: 'Carga excluída' });
+      toast({ title: 'Carga retirada da operação', description: 'As notas estão disponíveis para nova roteirização.' });
       setSelected(prev => { const n = new Set(prev); n.delete(confirmDeleteId); return n; });
     } catch (error: unknown) {
       toast({ title: 'Erro ao excluir', description: getErrorMessage(error), variant: 'destructive' });
@@ -286,7 +286,7 @@ export default function Loads() {
     }
     try {
       await deleteBulk.mutateAsync(targets.map(load => ({ id: load.id, expectedVersion: load.version })));
-      toast({ title: `${ids.length} carga(s) excluída(s)` });
+      toast({ title: `${ids.length} carga(s) retirada(s) da operação` });
       exitSelectionMode();
     } catch (error: unknown) {
       toast({ title: 'Erro ao excluir', description: getErrorMessage(error), variant: 'destructive' });
@@ -785,7 +785,7 @@ export default function Loads() {
           <AlertDialogHeader>
             <AlertDialogTitle>Excluir carga?</AlertDialogTitle>
             <AlertDialogDescription>
-              Esta ação não pode ser desfeita. A carga e seus vínculos serão removidos permanentemente.
+              A carga sairá da operação e todas as suas notas ficarão disponíveis para uma nova roteirização. O histórico e os documentos fiscais serão preservados.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -803,7 +803,7 @@ export default function Loads() {
           <AlertDialogHeader>
             <AlertDialogTitle>Excluir {selectedCount} carga(s)?</AlertDialogTitle>
             <AlertDialogDescription>
-              Esta ação não pode ser desfeita. Todas as cargas selecionadas serão removidas permanentemente.
+              As cargas selecionadas sairão da operação e todas as suas notas ficarão disponíveis para nova roteirização. O histórico e os documentos fiscais serão preservados.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
