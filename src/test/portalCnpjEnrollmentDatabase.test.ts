@@ -68,7 +68,7 @@ it('audits an enrolled remitter CNPJ with the same scope as metadata, and denies
  await expect(call('authenticated','select log_client_pod_access_v1($1,$2,true)',[id.otherTenant,pod])).rejects.toThrow('tenant_context_mismatch');
  await db.exec('update client_portal_access set can_download_documents=false');
  await expect(call('authenticated','select log_client_pod_access_v1($1,$2,true)',[id.tenant,pod])).rejects.toThrow('access_denied');
- expect((await db.query('select count(*)::int n from entity_audit_log')).rows[0].n).toBe(2);
+ expect((await db.query<{n:number}>('select count(*)::int n from entity_audit_log')).rows[0].n).toBe(2);
  await expect(call('anon','select log_client_pod_access_v1($1,$2,true)',[id.tenant,pod])).rejects.toThrow('permission denied');
 });
 it('creates read-only client access and consumes the initial credential atomically',async()=>{
