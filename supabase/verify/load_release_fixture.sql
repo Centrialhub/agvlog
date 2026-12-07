@@ -70,15 +70,21 @@ do $release$ declare f remanagement_fixture_ids%rowtype;p jsonb;r jsonb;req uuid
  if public.apply_load_aggregate_command(p)->'replayed' is distinct from 'true'::jsonb then raise exception 'release_replayed_twice';end if;
  if exists(select 1 from public.loads where id=f.l) then raise exception 'archived_load_still_listed';end if;
  if (select count(*) from public.fiscal_documents where id in(f.d,f.d2) and load_id is null and deleted_at is null and status='confirmed')<>2 or not exists(select 1 from public.fiscal_documents where id=f.d and cte_emitted_outbound_id=f.c) then raise exception 'notes_not_available_for_grouping';end if;
- if exists(select 1 from public.current_load_items where load_id=f.l) then raise exception 'released_products_still_linked';end if;
  perform public.change_load_documents_v2(jsonb_build_object('tenant_id',f.t,'load_id',f.l2,'document_ids',jsonb_build_array(f.d,f.d2),'request_id',gen_random_uuid(),'action','attach',
   'revision',public.get_load_document_change_context(f.t,f.l2,array[f.d,f.d2])->>'revision','reason','QA recomposição das notas liberadas','target_stop',jsonb_build_object('mode','unassigned')));
  if (select count(*) from public.fiscal_documents where id in(f.d,f.d2) and load_id=f.l2)<>2 then raise exception 'released_note_cannot_be_regrouped';end if;
- if (select count(*) from public.current_load_items where load_id=f.l2 and fiscal_document_id in(f.d,f.d2))<>3
-  or (select sum(quantity) from public.current_load_items where load_id=f.l2 and fiscal_document_id in(f.d,f.d2))<>10 then raise exception 'regrouped_products_missing';end if;
  if (select to_jsonb(c) from public.cte_documents c where c.id=f.c) is distinct from f.cte_before then raise exception 'cte_history_changed';end if;
  if (select to_jsonb(d) from public.fiscal_documents d where d.id=f.c) is distinct from f.out_before then raise exception 'outbound_fiscal_document_changed';end if;
  if (select to_jsonb(b) from public.cte_batches b where b.id=f.b) is distinct from f.batch_before then raise exception 'fiscal_batch_changed';end if;
 end;$release$;
 reset role;
+-- This internal view is intentionally not granted to application roles. Check
+-- its physical effects as the fixture owner after exercising commands as Auth.
+do $physical$ declare f remanagement_fixture_ids%rowtype;begin
+ if to_regprocedure('private.release_undeparted_load_notes(uuid,uuid,integer,text)') is null then return;end if;
+ select * into f from remanagement_fixture_ids;
+ if exists(select 1 from public.current_load_items where load_id=f.l) then raise exception 'released_products_still_linked';end if;
+ if (select count(*) from public.current_load_items where load_id=f.l2 and fiscal_document_id in(f.d,f.d2))<>3
+  or (select sum(quantity) from public.current_load_items where load_id=f.l2 and fiscal_document_id in(f.d,f.d2))<>10 then raise exception 'regrouped_products_missing';end if;
+end;$physical$;
 rollback;
