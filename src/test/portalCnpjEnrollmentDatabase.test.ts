@@ -25,6 +25,12 @@ beforeAll(async () => {
     where fd.tenant_id = _tenant_id and public.portal_user_can_access_fiscal_document(_tenant_id, fd.id)
       and (_client_id IS NULL OR fd.client_id = _client_id));end;$$`);
   await db.exec(sql);
+  await db.exec(`create function auth.jwt() returns jsonb language sql stable as $$select coalesce(nullif(current_setting('request.jwt.claims',true),''),'{}')::jsonb$$;
+   create table proof_of_delivery(id uuid primary key,tenant_id uuid,fiscal_document_id uuid);
+   create table entity_audit_log(tenant_id uuid,entity_type text,entity_id uuid,action text,old_data jsonb,new_data jsonb,actor_user_id uuid,actor_role text,source text);`);
+  const tenantSql=readFileSync('supabase/migrations/20260910140823_require_matching_active_tenant_claim.sql','utf8');
+  await db.exec(tenantSql.slice(0,tenantSql.indexOf('$function$;',tenantSql.indexOf('as $function$')+14)+'$function$;'.length));
+  await db.exec(readFileSync('supabase/migrations/20261207172739_portal_authenticated_pod_access_audit.sql','utf8'));
 }, 30000);
 afterAll(async () => { await db?.close(); });
 beforeEach(async () => { await db.exec('begin'); });
@@ -47,6 +53,23 @@ it('creates no Auth identity or data access before a new password is set',async(
   expect((await db.query('select id from auth.users where email=$1',[email])).rows).toEqual([]);
   expect((await db.query('select id from client_portal_access where user_id=$1',[id.newUser])).rows).toEqual([]);
   await expect(insert(nonce,'')).rejects.toThrow('portal_enrollment_required');
+});
+
+it('audits an enrolled remitter CNPJ with the same scope as metadata, and denies revocation or another tenant',async()=>{
+ await enable();await claim();await insert();
+ const doc='91000000-0000-4000-8000-000000000011',pod='92000000-0000-4000-8000-000000000011';
+ await db.query('insert into fiscal_documents(id,tenant_id,client_id,remitter_cnpj) values($1,$2,$3,$4)',[doc,id.tenant,id.otherAdmin,cnpj]);
+ await db.query('insert into proof_of_delivery values($1,$2,$3)',[pod,id.tenant,doc]);
+ await db.query("select set_config('request.jwt.claim.sub',$1,true),set_config('request.jwt.claims',$2,true)",[id.newUser,JSON.stringify({sub:id.newUser,role:'authenticated',active_tenant_id:id.tenant})]);
+ await call('authenticated','select log_client_pod_access_v1($1,$2,true,$3)',[id.tenant,pod,'portal_pod_preview']);
+ const logged=(await db.query('select actor_user_id,source,new_data from entity_audit_log')).rows;
+ expect(logged).toEqual([{actor_user_id:id.newUser,source:'portal_pod_preview',new_data:{fiscal_document_id:doc,success:true}}]);
+ await call('authenticated','select log_client_pod_access_v1($1,$2,false,$3)',[id.tenant,pod,'portal_pod_download']);
+ await expect(call('authenticated','select log_client_pod_access_v1($1,$2,true)',[id.otherTenant,pod])).rejects.toThrow('tenant_context_mismatch');
+ await db.exec('update client_portal_access set can_download_documents=false');
+ await expect(call('authenticated','select log_client_pod_access_v1($1,$2,true)',[id.tenant,pod])).rejects.toThrow('access_denied');
+ expect((await db.query<{n:number}>('select count(*)::int n from entity_audit_log')).rows[0].n).toBe(2);
+ await expect(call('anon','select log_client_pod_access_v1($1,$2,true)',[id.tenant,pod])).rejects.toThrow('permission denied');
 });
 it('creates read-only client access and consumes the initial credential atomically',async()=>{
   await enable();await claim();await insert();

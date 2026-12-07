@@ -18,6 +18,9 @@ node scripts/check-baseline-candidate.mjs
 node scripts/prepare-ci-baseline-package.mjs
 docker network create --driver bridge --opt com.docker.network.bridge.host_binding_ipv4=127.0.0.1 agvlog-local-staging-loopback >/dev/null
 node_modules/.bin/supabase start --workdir .local-staging --network-id agvlog-local-staging-loopback
+# Read-only verification exposes the existing validator's safe failure reason
+# before the restore wrapper intentionally reduces it to restore_failed.
+node scripts/prepare-local-staging.mjs --check --approved-sha256 "$AGVLOG_REVIEWED_BASELINE_SHA256"
 logs=$(mktemp -d "${RUNNER_TEMP:-/tmp}/agvlog-baseline-logs.XXXXXXXX")
 chmod 700 "$logs"
 node scripts/restore-local-staging-baseline.mjs --approved-sha256 "$AGVLOG_REVIEWED_BASELINE_SHA256" \

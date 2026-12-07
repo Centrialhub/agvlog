@@ -163,6 +163,7 @@ describe('Supabase baseline contract', () => {
     // These endpoints deliberately forward the user's JWT, not service_role.
     // Their focused tests also assert the effective ACLs and caller context.
     const callerJwtFunctions = new Set([
+      'log_client_pod_access_v1',
       'driver_get_load_fiscal_file',
       'authorize_secure_upload_cleanup_v1',
       'evaluate_trip_live_status_v1',
@@ -942,7 +943,8 @@ describe('Supabase baseline contract', () => {
     expect(portalMigration).toContain('TO service_role;');
     expect(portalMigration).toContain('FROM PUBLIC, anon, authenticated;');
     expect(podSigner).toContain("'get_client_pod_metadata'");
-    expect(podSigner).toContain("admin.rpc('log_pod_access_v2'");
+    expect(podSigner).toContain("userClient.rpc('log_client_pod_access_v1'");
+    expect(podSigner).not.toContain("admin.rpc('log_pod_access_v2'");
     expect(podSigner).not.toContain("'portal_user_can_download_fiscal_document'");
     expect(podSigner.indexOf("'get_client_pod_metadata'")).toBeLessThan(
       podSigner.indexOf("createClient(url, serviceKey)"),
