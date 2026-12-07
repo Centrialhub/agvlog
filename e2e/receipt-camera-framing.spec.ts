@@ -58,3 +58,13 @@ test('a narrow receipt is prepared automatically without cropping away its full 
  await expect(page.getByRole('button',{name:/cantos|Aplicar|confirmo que está legível/i})).toHaveCount(0);
  await info.attach('narrow-receipt-result',{body:JSON.stringify(result),contentType:'application/json'});
 });
+test('prepares a camera photo through the native decoder when ImageBitmap is unsupported @critical',async({page})=>{
+ await page.addInitScript(()=>{window.createImageBitmap=()=>Promise.reject(new Error('Synthetic unsupported camera bitmap'));});
+ await page.route('**/*',route=>new URL(route.request().url()).origin===origin?route.continue():route.abort('blockedbyclient'));
+ await page.goto(origin+'/?narrow=1');
+ const data=await page.evaluate(()=> (window as unknown as {__testReceiptPhoto:string}).__testReceiptPhoto);
+ const chooser=page.waitForEvent('filechooser');await page.getByRole('button',{name:'Usar foto já tirada',exact:true}).click();
+ await (await chooser).setFiles({name:'canhoto-camera.png',mimeType:'image/png',buffer:Buffer.from(data.split(',')[1],'base64')});
+ await expect(page.getByText('Foto preparada. Confira a prévia e confirme a entrega.')).toBeVisible({timeout:20000});
+ await expect(page.getByAltText('Prévia do canhoto digitalizado')).toBeVisible();
+});

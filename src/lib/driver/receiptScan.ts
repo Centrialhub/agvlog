@@ -1,3 +1,4 @@
+import {decodeReceiptImage as decodeImage,receiptCanvasBlob as canvasBlob} from './receiptImage';
 import {
   BASELINE_RECEIPT_SCAN_QUALITY_THRESHOLDS,
   type ReceiptScanQualityPolicy,
@@ -246,14 +247,6 @@ export function evaluateReceiptQuality(pixels:Uint8ClampedArray,sourceWidth:numb
     processingMs:Math.round(options.processingMs??0),warnings:[...rejectionReasons,...warnings],rejectionReasons};
 }
 
-async function decodeImage(file:File):Promise<ImageBitmap|HTMLImageElement>{
-  if(typeof createImageBitmap==='function')return createImageBitmap(file,{imageOrientation:'from-image'});
-  return new Promise((resolve,reject)=>{const image=new Image(),url=URL.createObjectURL(file);
-    image.onload=()=>{URL.revokeObjectURL(url);resolve(image);};image.onerror=()=>{URL.revokeObjectURL(url);reject(new Error('Não foi possível abrir a foto do canhoto.'));};image.src=url;});
-}
-
-function canvasBlob(canvas:HTMLCanvasElement,quality=.9):Promise<Blob>{return new Promise((resolve,reject)=>canvas.toBlob(
-  blob=>blob?resolve(blob):reject(new Error('Não foi possível gerar o scan do canhoto.')),'image/jpeg',quality));}
 function edgeLength(a:ReceiptPoint,b:ReceiptPoint,width:number,height:number){return Math.hypot((b.x-a.x)*width,(b.y-a.y)*height);}
 
 interface ReceiptProjection { a:number;b:number;c:number;d:number;e:number;f:number;g:number;h:number }
