@@ -25,6 +25,7 @@ import {
 type Notice = { title: string; description?: string; variant?: 'destructive' };
 
 type Props = {
+  documentOptions?: Array<{id:string;label:string}>;
   onCloseAutoFocus?: (event: Event) => void;
   stopsLoading?: boolean;
   stopsError?: boolean;
@@ -56,6 +57,7 @@ type Props = {
 };
 
 export function DriverDeliveryEventFormSheet({
+  documentOptions = [],
   selection,
   stopsLoading = false,
   stopsError = false,
@@ -86,6 +88,7 @@ export function DriverDeliveryEventFormSheet({
   notify,
 }: Props) {
   const def = definition;
+  const photoRequired = selection?.entryMode==='all_delivered';
   return (
     <Sheet open={!!selection} onOpenChange={(open) => { if (!open && !submitting) onClose(); }}>
       <SheetContent onCloseAutoFocus={onCloseAutoFocus} side="bottom" className="rounded-t-2xl max-h-[92vh] overflow-y-auto">
@@ -101,6 +104,17 @@ export function DriverDeliveryEventFormSheet({
             </div>
 
             <fieldset disabled={submitting || submissionLocked || stopsLoading} className="space-y-4 disabled:opacity-70">
+              {def.category==='finalizador' && <div className="space-y-2">
+                <Label htmlFor="delivery-document-target">Nota fiscal desta baixa *</Label>
+                <select id="delivery-document-target" className="flex h-11 w-full rounded-md border bg-background px-3 text-sm" value={draft.documentId} onChange={event=>{
+                  draft.setDocumentId(event.target.value);draft.setReceiptScan(null);draft.setReturnedItems({});
+                  for(let index=draft.photos.length-1;index>=0;index--)draft.removePhoto(index);
+                }}>
+                  <option value="">Selecione a nota fiscal</option>
+                  {documentOptions.map(doc=><option key={doc.id} value={doc.id}>{doc.label}</option>)}
+                </select>
+                <p className="text-xs text-muted-foreground">Confirme uma nota por vez. O canhoto será vinculado somente à nota selecionada.</p>
+              </div>}
               <div className="rounded-md border border-border p-3 space-y-1 bg-muted/30">
                 <p className="text-sm font-semibold">{selection.stop.clients?.company_name || 'Cliente'}</p>
                 <p className="text-[11px] text-muted-foreground">{selection.stop.destination}</p>
@@ -181,13 +195,14 @@ export function DriverDeliveryEventFormSheet({
                   <Button type="button" variant="outline" onClick={() => void refetchReceiptQualityPolicy()}>Tentar novamente</Button>
                 </div>
                 : <DeliveryReceiptScanner
+                  required={photoRequired}
                   value={draft.receiptScan}
                   qualityPolicy={receiptQualityPolicy}
                   onChange={draft.setReceiptScan}
                   onError={(message) => notify({ title: 'Canhoto inválido', description: message, variant: 'destructive' })}
                 />
               )}
-              {def.requiresReceipt?<p className="text-xs text-muted-foreground">A foto fica vinculada à entrega. A IA lê o canhoto após o envio, sem segurar sua confirmação.</p>:null}
+              {def.requiresReceipt?<p className="text-xs text-muted-foreground">A foto fica vinculada somente à nota selecionada. A IA lê o canhoto após o envio, sem segurar sua confirmação.</p>:null}
 
               <div className="space-y-1.5">
                 <Label htmlFor="delivery-receiver" className="text-xs font-medium">Recebedor {def.requiresReceiver && <span className="text-destructive">*</span>}</Label>
@@ -263,12 +278,14 @@ export function DriverDeliveryEventFormSheet({
               </div>
             )}
             {!submissionLocked && (!currentStop || isStopTerminal(currentStop.status)) && <p role="alert" className="text-sm">A parada foi encerrada ou reatribuída. Os campos preenchidos foram preservados.</p>}
-            {mappedOutcome && <p className="text-sm text-muted-foreground">Você pode registrar de qualquer local. Fotos são opcionais e complementam o registro.</p>}
+            {mappedOutcome && <p className="text-sm text-muted-foreground">Você pode registrar de qualquer local. {photoRequired?'Em Tudo Entregue, fotografe o canhoto de cada nota.':'No lançamento de evento, a foto é opcional.'}</p>}
             {mappedOutcome === 'partial_delivery' && !(totalReturnedQuantity > 0 && totalReturnedQuantity < totalProductQuantity) && <p role="alert" className="text-sm">Na entrega parcial, devolva uma quantidade maior que zero e menor que o total.</p>}
             {def.key !== 'entregue' && def.key !== 'chegada_no_cliente' && reason.length < 3 && <p className="text-sm">Informe um motivo ou descrição com pelo menos três caracteres.</p>}
 
             {!canSubmit && (
               <div className="bg-muted/50 rounded-md px-3 py-2 space-y-0.5">
+                {def.category==='finalizador' && !draft.documentId && <ValidationHint>Selecione a nota fiscal</ValidationHint>}
+                {photoRequired && !draft.receiptScan?.quality.accepted && <ValidationHint>Fotografe o canhoto desta nota</ValidationHint>}
                 {def.requiresReceiver && draft.receiverName.trim().length < 2 && <ValidationHint>Informe o nome do recebedor</ValidationHint>}
                 {def.requiresPhoto && draft.photos.length === 0 && <ValidationHint>Adicione pelo menos 1 foto</ValidationHint>}
                 {draft.receiptScan && !draft.receiptScan.quality.accepted && <ValidationHint>Confira a foto anexada ou remova-a para continuar</ValidationHint>}
@@ -279,7 +296,7 @@ export function DriverDeliveryEventFormSheet({
             <Button size="lg" className="w-full" onClick={onSubmit} disabled={(!canSubmit && !submissionLocked) || submitting || stopsLoading}>
               {submitting ? 'Confirmando...' : submissionLocked ? 'Tentar novamente o mesmo envio' : def.key === 'entregue' ? 'Confirmar entrega' : 'Lançar evento'}
             </Button>
-            <p className="text-xs text-muted-foreground">{def.requiresReceiver ? 'Confira o recebedor e os dados informados. A foto do canhoto é um complemento opcional.' : 'Solicitações são registradas para análise da operação. O envio não representa aprovação.'}</p>
+            <p className="text-xs text-muted-foreground">{photoRequired?'Confira a nota, o recebedor e o canhoto antes de confirmar.':def.requiresReceiver ? 'Confira o recebedor e os dados informados. Neste evento a foto é opcional.' : 'Solicitações são registradas para análise da operação. O envio não representa aprovação.'}</p>
           </div>
         )}
       </SheetContent>

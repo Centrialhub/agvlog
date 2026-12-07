@@ -35,7 +35,7 @@ export function tripFromSnapshot(snapshot: DriverOperationalSnapshot): DeliveryT
 
 
 type StopSelection = { stopId: string; context: string };
-type FormSelection = StopSelection & { eventKey: string; lastKnownStop: DriverStop };
+type FormSelection = StopSelection & { eventKey: string; lastKnownStop: DriverStop; entryMode?: DeliveryEventSelection['entryMode'] };
 type Props = {
   scope: readonly (string | null | undefined)[];
   stops: DriverStop[];
@@ -68,7 +68,7 @@ export function useDriverDeliverySelection({ scope, stops, pendingStopIds, refre
   const formStop = scopedForm ? stops.find(stop => stop.id === scopedForm.stopId) : undefined;
   // Preserve proof fields when a stop disappears; its actions remain blocked by currentFormStop.
   const eventForm: DeliveryEventSelection | null = scopedForm
-    ? { stop: formStop ?? scopedForm.lastKnownStop, eventKey: scopedForm.eventKey } : null;
+    ? { stop: formStop ?? scopedForm.lastKnownStop, eventKey: scopedForm.eventKey, entryMode: scopedForm.entryMode } : null;
   const currentFormStop = formStop && !pendingStopIds.has(formStop.id) ? formStop : undefined;
   const openSheets = useRef(false);
   openSheets.current = !!(detailStop || eventCatalogStop || eventForm);
@@ -97,7 +97,7 @@ export function useDriverDeliverySelection({ scope, stops, pendingStopIds, refre
   const selectEvent = (selection: DeliveryEventSelection) => {
     const stop = stops.find(item => item.id === selection.stop.id);
     if (!stop || refreshing || error || pendingStopIds.has(stop.id) || isStopTerminal(stop.status)) return false;
-    setFormSelection({ stopId: stop.id, eventKey: selection.eventKey, context, lastKnownStop: stop });
+    setFormSelection({ stopId: stop.id, eventKey: selection.eventKey, entryMode: selection.entryMode, context, lastKnownStop: stop });
     setDetailSelection(null); setCatalogSelection(null);
     return true;
   };

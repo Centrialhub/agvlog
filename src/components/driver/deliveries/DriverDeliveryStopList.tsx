@@ -1,6 +1,7 @@
 import { CheckCircle, ChevronRight, Package, Search, Truck } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent } from '@/components/ui/card';
+import {Button} from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { cn } from '@/lib/utils';
@@ -44,6 +45,7 @@ export function DriverDeliveryStopList({
           className="pl-9 h-10 text-sm"
         />
       </div>
+      {search&&<Button variant="outline" size="sm" onClick={()=>onSearchChange('')}>Limpar busca e ver todas as entregas</Button>}
 
       <Tabs value={tab} onValueChange={(value) => {
         if (value === 'em_rota' || value === 'concluidas') onTabChange(value);

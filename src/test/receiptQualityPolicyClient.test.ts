@@ -28,6 +28,18 @@ beforeEach(() => {
 });
 
 describe('receipt quality policy client', () => {
+  it('releases camera preparation after a hung policy read and ignores its late response', async () => {
+    vi.useFakeTimers();
+    try {
+      let finish!: (value:unknown)=>void;
+      mocks.rpc.mockImplementation(()=>new Promise(resolve=>{finish=resolve;}));
+      const pending=resolveReceiptScanQualityPolicy(tenant,client,stop);
+      await vi.advanceTimersByTimeAsync(5000);
+      expect(await pending).toMatchObject({source:'baseline',tenant_id:tenant,client_id:client});
+      finish({data:policy,error:null});await Promise.resolve();
+      expect(readCachedReceiptScanQualityPolicy(tenant,client)).toBeNull();
+    } finally {vi.useRealTimers();}
+  });
   it('loads, validates and caches the effective client policy', async () => {
     mocks.rpc.mockResolvedValue({ data:policy,error:null });
     await expect(resolveReceiptScanQualityPolicy(tenant,client,stop)).resolves.toEqual(policy);

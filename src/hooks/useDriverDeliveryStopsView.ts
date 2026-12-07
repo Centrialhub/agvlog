@@ -14,7 +14,9 @@ export function useDriverDeliveryStopsView(stops: DriverStop[], pendingStopIds: 
       const name = (stop.clients?.company_name || stop.destination || '').toLowerCase();
       const order = (getStopOrderNumber(stop) || '').toLowerCase();
       const notes = (stop.notes || '').toLowerCase();
-      return name.includes(query) || order.includes(query) || notes.includes(query);
+      const invoices=stop.dispatch_stop_documents?.some(link=>[link.fiscal_documents?.invoice_number,link.fiscal_documents?.reference_number]
+        .some(value=>String(value??'').toLowerCase().includes(query)));
+      return name.includes(query) || order.includes(query) || notes.includes(query) || invoices;
     };
     const completed = (stop: DriverStop) => pendingStopIds.has(stop.id)
       || isStopTerminal(stop.status)
@@ -27,5 +29,6 @@ export function useDriverDeliveryStopsView(stops: DriverStop[], pendingStopIds: 
   }, [pendingStopIds, search, stops]);
   const filteredStops = tab === 'em_rota' ? enRouteStops : completedStops;
 
-  return { tab, setTab, search, setSearch, filteredStops, completedStops, enRouteCount: enRouteStops.length };
+  const confirmedCount=stops.filter(stop=>isStopTerminal(stop.status)||stop.status==='completed').length;
+  return { tab, setTab, search, setSearch, filteredStops, completedStops, confirmedCount, enRouteCount: enRouteStops.length };
 }

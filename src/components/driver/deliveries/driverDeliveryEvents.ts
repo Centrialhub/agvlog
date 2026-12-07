@@ -39,7 +39,7 @@ export const DRIVER_DELIVERY_EVENTS: EventDef[] = [
   { key: 'atualizar_boleto', label: 'ATUALIZAR BOLETO', icon: FileText, category: 'informativo', showsContact: true, needsOperatorReply: true },
   { key: 'avaria', label: 'AVARIA', icon: AlertCircle, category: 'informativo', showsItems: true },
   { key: 'cliente_recusou', label: 'CLIENTE RECUSOU', icon: PackageX, category: 'finalizador', finalAction: 'refused', showsItems: true },
-  { key: 'coleta_realizada', label: 'COLETA REALIZADA', icon: Package, category: 'informativo', requiresPhoto: true },
+  { key: 'coleta_realizada', label: 'COLETA REALIZADA', icon: Package, category: 'informativo' },
   { key: 'cliente_estava_fora', label: 'CLIENTE ESTAVA FORA', icon: UserX, category: 'finalizador', finalAction: 'refused' },
   { key: 'outros', label: 'OUTROS', icon: AlertTriangle, category: 'informativo' },
 ];
@@ -51,7 +51,7 @@ export function getDriverDeliveryEvent(key: string): EventDef | undefined {
 export type DriverStopClient = Pick<Tables<'clients'>, 'company_name' | 'phone' | 'mobile' | 'email'>;
 
 export type DriverStopDocument = {
-  fiscal_documents: Pick<Tables<'fiscal_documents'>, 'invoice_number' | 'reference_number'> | null;
+  fiscal_documents: Pick<Tables<'fiscal_documents'>, 'invoice_number' | 'reference_number'> & Partial<Pick<Tables<'fiscal_documents'>,'id'|'remitter'|'remitter_cnpj'>> | null;
 };
 
 export type DriverStop = Pick<Tables<'dispatch_stops'>,
@@ -80,7 +80,7 @@ export type StopProduct = {
   documentStatus: string | null;
 };
 
-export type DeliveryEventSelection = { stop: DriverStop; eventKey: string };
+export type DeliveryEventSelection = { stop: DriverStop; eventKey: string; entryMode?: 'all_delivered' | 'event' };
 
 export function getStopOrderNumber(stop: DriverStop): string | null {
   const fiscalDocument = stop.dispatch_stop_documents

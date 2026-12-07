@@ -1,0 +1,19 @@
+{
+  "formatVersion": 1,
+  "purpose": "agvlog-driver-individual-note-proofs",
+  "forwards": [
+    {
+      "filename": "20261207150000_driver_individual_note_proofs.sql",
+      "sha256": "79d70c0c9a022b9f7baab56caafcb50d4d194039ab65193cc13810a1b63a7231"
+    },
+    {
+      "filename": "20261207150500_driver_correction_context.sql",
+      "sha256": "1589772c18f57306553bc9d3749788fc8e31191c7fca8ba2a01d7e56c2cc4b7b"
+    },
+    {
+      "filename": "20261207151000_driver_audited_delivery_corrections.sql",
+      "sha256": "99c63b44eefa64d0bd2e859c280d9208e4666e8df3793c29b71ab6de3df0dbdc"
+    }
+  ],
+  "preservedLoadReleaseManifestSha256": "6a1833f05423fc01dab74a106c2acb4584db223d3dd05f690420032a8e7a4630"
+}

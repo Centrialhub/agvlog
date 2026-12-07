@@ -5,6 +5,7 @@ import type { ReceiptScanResult } from '@/lib/driver/receiptScan';
 import { getDriverDeliveryEvent } from '@/components/driver/deliveries/driverDeliveryEvents';
 
 export function useDriverDeliveryEventDraft() {
+  const [documentId,setDocumentId] = useState('');
   const [deliveryDate, setDeliveryDate] = useState(deliveryToday);
   const [receiverName, setReceiverName] = useState('');
   const [receiverDoc, setReceiverDoc] = useState('');
@@ -30,6 +31,7 @@ export function useDriverDeliveryEventDraft() {
   }, []);
 
   const reset = () => {
+    setDocumentId('');
     setDeliveryDate(deliveryToday());
     setReceiverName('');
     setReceiverDoc('');
@@ -77,6 +79,7 @@ export function useDriverDeliveryEventDraft() {
   };
 
   return {
+    documentId,setDocumentId,
     deliveryDate, setDeliveryDate,
     receiverName, setReceiverName,
     receiverDoc, setReceiverDoc,

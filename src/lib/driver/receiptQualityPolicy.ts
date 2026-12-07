@@ -167,7 +167,17 @@ export async function resolveReceiptScanQualityPolicy(
   if (typeof navigator !== 'undefined' && navigator.onLine === false) {
     return cached ?? baselineReceiptScanQualityPolicy(tenantId, clientId);
   }
-  const { data, error } = await rpc('resolve_delivery_receipt_quality_policy_v1', { _stop_id: stopId });
+  // Camera preparation must not wait indefinitely for a preference read. The
+  // server still validates authorization and the submitted quality snapshot.
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let response: RpcResponse;
+  try {
+    response = await Promise.race([
+      Promise.resolve(rpc('resolve_delivery_receipt_quality_policy_v1', { _stop_id: stopId })),
+      new Promise<RpcResponse>(resolve => { timer = setTimeout(() => resolve({data:null,error:{code:'policy_timeout'}}), 5000); }),
+    ]);
+  } finally { clearTimeout(timer); }
+  const { data, error } = response;
   if (error) {
     if (error.code === '42501' || /not_authorized|permission denied/i.test(error.message ?? '')) throw error;
     return cached ?? baselineReceiptScanQualityPolicy(tenantId, clientId);

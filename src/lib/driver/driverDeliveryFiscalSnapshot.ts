@@ -1,5 +1,6 @@
 import type { Json } from '@/integrations/supabase/types';
 import { supabase } from '@/integrations/supabase/client';
+import {requestWithDeadline} from '@/lib/requestWithDeadline';
 
 export type DriverDeliveryFiscalSnapshotDocument = {
   kind: 'nfe' | 'nfse';
@@ -69,11 +70,11 @@ export async function getDriverDeliveryFiscalSnapshot(context: {
   trip: string;
   stop: string;
 }): Promise<DriverDeliveryFiscalSnapshot> {
-  const { data, error } = await rpc('get_driver_delivery_fiscal_snapshot_v1', {
+  const { data, error } = await requestWithDeadline(()=>rpc('get_driver_delivery_fiscal_snapshot_v1', {
     _tenant_id: context.tenant,
     _trip_id: context.trip,
     _stop_id: context.stop,
-  });
+  }),8000);
   if (error) throw error;
   return readDriverDeliveryFiscalSnapshot(data, context);
 }
