@@ -1,0 +1,11 @@
+{
+  "formatVersion": 1,
+  "purpose": "agvlog-driver-untracked-start",
+  "forwards": [
+    {
+      "filename": "20261207164447_allow_untracked_vehicle_delivery_start.sql",
+      "sha256": "a11624fa87aa29cac66e243accc54131579e5e878256eb12f3133e549b3731b4"
+    }
+  ],
+  "preservedDriverProofManifestSha256": "b4f874d9cd178d0df6709000b349868ea5667ff312ed2cab914b50a442aca8cf"
+}
