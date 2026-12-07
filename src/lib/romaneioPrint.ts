@@ -163,14 +163,16 @@ function wrapDocument(title: string, body: string) {
   return `<html><head><title>${escapePrintHtml(title)}</title><style>${printStyles}</style></head><body>${body}</body></html>`;
 }
 
-function openPrintDocument(documentHtml: string) {
-  const win = window.open('', '_blank');
-  if (!win) return;
+function openPrintDocument(documentHtml: string, reservedWindow?: Window, print = true) {
+  const win = reservedWindow ?? window.open('', '_blank');
+  if (!win) throw new Error('O navegador bloqueou a janela de impressão. Permita pop-ups para este site e tente novamente.');
+  if (win.closed) throw new Error('A janela de impressão foi fechada. Clique em reimprimir novamente.');
   win.opener = null;
   win.document.write(documentHtml);
   win.document.close();
   win.focus();
-  setTimeout(() => win.print(), 300);
+  if (print) setTimeout(() => { if (!win.closed) win.print(); }, 300);
+  return win;
 }
 
 export function renderRomaneioOverview(docs: RomaneioDoc[], options: OverviewOptions = {}) {
@@ -212,4 +214,29 @@ export function renderRomaneioRoutes(routes: RomaneioRoute[], title = 'Romaneio'
 /** Print one or more routes — each route becomes its own page (matches "Análise primária"). */
 export function printRomaneioRoutes(routes: RomaneioRoute[], title = 'Romaneio') {
   openPrintDocument(renderRomaneioRoutes(routes, title));
+}
+
+/** Reserve the popup during the click, before any asynchronous data preparation. */
+export async function printPreparedRomaneioRoutes(prepare: (signal: AbortSignal) => Promise<RomaneioRoute[]>, title = 'Romaneio') {
+  const win = openPrintDocument(wrapDocument(title, '<p role="status">Preparando romaneio para impressão…</p>'), undefined, false);
+  const controller = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const routes = await Promise.race([
+      Promise.resolve().then(() => prepare(controller.signal)),
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => {
+          controller.abort();
+          reject(new Error('A consulta do romaneio excedeu o tempo de espera. Tente reimprimir novamente.'));
+        }, 30000);
+      }),
+    ]);
+    if (!routes.some(route => route.docs.length)) throw new Error('Não há notas para imprimir nas cargas consultadas.');
+    openPrintDocument(renderRomaneioRoutes(routes, title), win);
+  } catch (error) {
+    if (!win.closed) win.close();
+    throw error;
+  } finally {
+    clearTimeout(timer);
+  }
 }
