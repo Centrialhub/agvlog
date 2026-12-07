@@ -25,7 +25,7 @@ select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-00000000
 select set_config('request.headers','{"x-agvlog-tenant-id":"20000000-0000-4000-8000-000000000001"}',true);
 set local role authenticated;
 do $audit$ begin
- if not public.portal_user_can_download_fiscal_document('20000000-0000-4000-8000-000000000001','90000000-0000-4000-8000-000000000001') then raise exception 'canonical_cnpj_scope_missing';end if;
+ if not exists(select 1 from public.get_client_pod_metadata('20000000-0000-4000-8000-000000000001','91000000-0000-4000-8000-000000000001')) then raise exception 'canonical_cnpj_scope_missing';end if;
  perform public.log_client_pod_access_v1('20000000-0000-4000-8000-000000000001','91000000-0000-4000-8000-000000000001',true,'portal_pod_preview');
  perform public.log_client_pod_access_v1('20000000-0000-4000-8000-000000000001','91000000-0000-4000-8000-000000000001',false,'portal_pod_download');
  begin perform public.log_client_pod_access_v1('20000000-0000-4000-8000-000000000002','91000000-0000-4000-8000-000000000001',true);raise exception 'foreign_tenant_accepted';exception when insufficient_privilege then null;end;
