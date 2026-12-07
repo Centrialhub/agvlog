@@ -1,0 +1,32 @@
+{
+  "function": "get-client-pod-signed-url",
+  "previousVersion": 76,
+  "previousEzbrSha256": "07f1f1928e11cdde0efa8b924ab4539fa3c9c861539809b903076e98207a71cf",
+  "verifyJwt": true,
+  "files": [
+    {
+      "name": "supabase/functions/get-client-pod-signed-url/index.ts",
+      "previousSha256": "634de74d5532bb9c4cf9e85cc5a7a228ac8cced462fa2652dd9a3c743f4e9118",
+      "candidateSha256": "b7b56f6f90491d7cc4545ba9f502201509ea4bd8e046e56b059596178f0550a8",
+      "changed": true
+    },
+    {
+      "name": "supabase/functions/_shared/cors.ts",
+      "previousSha256": "3f26c39239bb15edba366967581623e1e429f9973b90c97782d94fb2d1546679",
+      "candidateSha256": "3f26c39239bb15edba366967581623e1e429f9973b90c97782d94fb2d1546679",
+      "changed": false
+    },
+    {
+      "name": "supabase/functions/_shared/active-tenant.ts",
+      "previousSha256": "6f027ca3529730d0d15d31544b0084916a284eb13b80731b2042bff377c61a45",
+      "candidateSha256": "6f027ca3529730d0d15d31544b0084916a284eb13b80731b2042bff377c61a45",
+      "changed": false
+    },
+    {
+      "name": "supabase/functions/get-client-pod-signed-url/deno.json",
+      "previousSha256": "d8688a8a90af9d0e7a19aa196b5ae98bb362d9e9be1c23ffc7c206f9f5d2f256",
+      "candidateSha256": "d8688a8a90af9d0e7a19aa196b5ae98bb362d9e9be1c23ffc7c206f9f5d2f256",
+      "changed": false
+    }
+  ]
+}

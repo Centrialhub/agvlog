@@ -1,0 +1,11 @@
+{
+  "formatVersion": 1,
+  "purpose": "agvlog-portal-pod-access",
+  "forwards": [
+    {
+      "filename": "20261207172739_portal_authenticated_pod_access_audit.sql",
+      "sha256": "f321fcb7fda173245b6c68451d933344c391094957b7ddc78de525e6e23c5e5f"
+    }
+  ],
+  "preservedUntrackedStartManifestSha256": "4ce87160bac1c98fde637fa2bed66ddf6fbf29f52936de49b05ba4168a77f79f"
+}
