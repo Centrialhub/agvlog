@@ -1,5 +1,14 @@
 import type {DriverDeliveryOfflineDraft} from './driverDeliveryOfflineStore';
-import {DELIVERY_MAX_ATTEMPTS,deliveryRetryReady} from './driverDeliveryRetryPolicy';
+import {DELIVERY_MAX_ATTEMPTS,DELIVERY_QUOTA_WAIT_MS,deliveryRetryReady} from './driverDeliveryRetryPolicy';
+
+/** Older terminal 429 records lost nextAttemptAt; the deployed gateway uses a 60s actor window. */
+export function deliveryUploadQuotaRetryAt(draft:DriverDeliveryOfflineDraft):number|null{
+ const retry=draft.synchronization?.retry;
+ if(retry?.lastStatus!==429)return null;
+ if(retry.nextAttemptAt!==null)return retry.nextAttemptAt;
+ const recordedAt=Date.parse(draft.attention?.recordedAt??'');
+ return Number.isFinite(recordedAt)?recordedAt+DELIVERY_QUOTA_WAIT_MS:null;
+}
 
 /** Explicit retry preserves the command, its failure history and every evidence byte. */
 export function canRecoverDeliveryUpload(draft:DriverDeliveryOfflineDraft):boolean{
@@ -7,9 +16,13 @@ export function canRecoverDeliveryUpload(draft:DriverDeliveryOfflineDraft):boole
  if(!['needs_attention','queued'].includes(draft.state??'')||attention?.kind!=='upload_failure'||!retry
   ||retry.attempts>=DELIVERY_MAX_ATTEMPTS||!deliveryRetryReady(retry))return false;
  const status=retry.lastStatus;
- if(status!==null&&status!==408&&status!==425&&status<500)return false;
+ if(status!==null&&status!==408&&status!==425&&status!==429&&status<500)return false;
  if(attention.actualSha256!==null)return false;
  const codes=[attention.code,retry.lastCode].filter((code):code is string=>code!==null);
+ if(status===429){
+  const at=deliveryUploadQuotaRetryAt(draft);
+  return at!==null&&at<=Date.now()&&codes.every(code=>code==='429'||code==='upload_rate_limited');
+ }
  const transient=new Set(['request_timeout','408','425','500','502','503','504','fetch_failed','network_error']);
  if(codes.some(code=>!transient.has(code)))return false;
  return codes.length>0||/Tempo esgotado sem confirmação|Failed to fetch|NetworkError|network request failed/i.test(attention.message);
