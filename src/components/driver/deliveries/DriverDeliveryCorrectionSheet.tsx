@@ -24,7 +24,8 @@ const noteSchema=z.object({document_id:z.string().guid(),invoice_number:z.string
  photo_paths:z.array(z.string()),returned_items:z.record(z.string(),z.number()),
  items:z.array(z.object({id:z.string().guid(),description:z.string().nullable(),quantity:z.number().positive(),unit:z.string().nullable()}))});
 const pageSchema=z.object({tenant_id:z.string().guid(),actor_id:z.string().guid(),trip_id:z.string().guid(),stop_id:z.string().guid(),documents:z.array(noteSchema)});
-const rpc=(name:string,args:Record<string,unknown>)=>(supabase.rpc as unknown as (name:string,args:Record<string,unknown>)=>PromiseLike<{data:unknown;error:unknown}>).call(supabase,name,args);
+type CorrectionRpc=(name:string,args:Record<string,unknown>)=>PromiseLike<{data:unknown;error:unknown}>;
+const rpc=(supabase.rpc as unknown as CorrectionRpc).bind(supabase);
 type Props={stop:DriverStop|null;tenantId:string;actorId:string;onClose:()=>void};
 
 export function DriverDeliveryCorrectionSheet({stop,tenantId,actorId,onClose}:Props){

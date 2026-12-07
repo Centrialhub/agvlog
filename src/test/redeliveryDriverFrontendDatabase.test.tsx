@@ -5,10 +5,11 @@ import type {ReactNode} from 'react';
 import {afterAll,afterEach,beforeAll,beforeEach,describe,expect,it,vi} from 'vitest';
 import DriverDeliveries from '@/pages/driver/DriverDeliveries';
 import {createRedeliveryDatabase,requestRedelivery,redeliveryPayload} from './helpers/redeliveryDatabase';
-import {seedUndelivered,driverPartial} from './helpers/deliveryAttemptDatabase';
+import {seedUndelivered} from './helpers/deliveryAttemptDatabase';
 import {operationIds as i,operationRpc} from './helpers/operationOutcomeDatabase';
 import {changeDocuments,documentChangePayload} from './helpers/documentChangesDatabase';
 import {planningPayload} from './helpers/planningDatabase';
+import {readFileSync} from 'node:fs';
 vi.hoisted(async()=>{const {Blob,File}=await import('node:buffer');vi.stubGlobal('Blob',Blob);vi.stubGlobal('File',File);});
 const mock=vi.hoisted(()=>({rpc:vi.fn(),from:vi.fn(),trip:{} as Record<string,unknown>,toast:vi.fn(),tamper:false}));
 vi.mock('@/hooks/useTenant',()=>({useTenant:()=>({currentTenant:{id:i.tenant}})}));
@@ -40,7 +41,14 @@ vi.mock('@/integrations/supabase/client',()=>({supabase:{rpc:mock.rpc,from:mock.
 let db:PGlite;let trip:string;let stop:string;let client:QueryClient;let transport:Promise<unknown>=Promise.resolve();
 const serial=<T,>(work:()=>Promise<T>)=>{const next=transport.then(work,work);transport=next.catch(()=>{});return next;};
 async function selectTrip(id:string){mock.trip={...(await db.query<Record<string,unknown>>('select * from dispatch_trips where id=$1',[id])).rows[0],loads:{load_number:'QA'},dispatch_trip_loads:[]};}
-beforeAll(async()=>{({db,trip,stop}=await createRedeliveryDatabase());},30000);
+beforeAll(async()=>{
+ ({db,trip,stop}=await createRedeliveryDatabase());
+ // Partial graph: execute the current delivery core and attempt readers here.
+ // Fiscal-gate and receipt-index execution is covered by the native CI fixture.
+ await db.exec(readFileSync('supabase/migrations/20261205104415_driver_actual_delivery_date.sql','utf8').replace('public.driver_record_delivery_outcome_without_fiscal_gate_v1(', 'public.driver_record_delivery_outcome('));
+ const individual=readFileSync('supabase/migrations/20261207150000_driver_individual_note_proofs.sql','utf8').split('-- The receipt index')[0];
+ await db.exec(individual.replace('public.driver_record_delivery_outcome_without_fiscal_gate_v1(', 'public.driver_record_delivery_outcome('));
+},30000);
 afterAll(async()=>{await db?.close();vi.unstubAllGlobals();});
 beforeEach(async()=>{
  vi.clearAllMocks();vi.stubGlobal('URL',Object.assign(URL,{createObjectURL:vi.fn(()=> 'blob:test'),revokeObjectURL:vi.fn()}));
@@ -55,8 +63,9 @@ beforeEach(async()=>{
      data=(await operationRpc(db,'select get_driver_delivery_items($1) result',[args._stop_id])).rows[0].result;
      if(mock.tamper)data={...(data as object),trip_id:i.otherTenant};
     }else if(name==='get_driver_delivery_fiscal_snapshot_v1'){
+     const documents=(await db.query("select 'nfe' kind,f.id document_id,d.id allocation_id,coalesce(d.load_id,f.load_id) load_id,d.delivery_attempt_id attempt_id,f.status from dispatch_stop_documents d join delivery_allocation_documents f on f.allocation_id=d.id where d.dispatch_stop_id=$1 and d.tenant_id=$2",[args._stop_id,i.tenant])).rows;
      data={version:1,tenant_id:i.tenant,actor_id:i.user,trip_id:String(mock.trip.id),stop_id:String(args._stop_id),
-      captured_at:new Date().toISOString(),revision:'00000000000000000000000000000000',documents:[]};
+      captured_at:new Date().toISOString(),revision:'00000000000000000000000000000000',documents};
     }else if(name==='driver_record_delivery_outcome'){
      data=(await operationRpc(db,'select driver_record_delivery_outcome($1,$2,$3::jsonb,$4,$5) result',
       [args._stop_id,args._outcome,JSON.stringify(args._details),args._client_event_id,args._expected_status])).rows[0].result;
@@ -97,7 +106,17 @@ describe('driver screen with real attempt readers and delivery RPCs (local fixtu
   expect((await db.query('select status,load_id from fiscal_documents where id=$1',[i.doc])).rows[0]).toEqual({status:'confirmed',load_id:null});
  });
  it('returns only the newly reserved quantity on the new trip, never the original item ID',async()=>{
-  await driverPartial(db,trip,stop,{[i.item]:2});await requestRedelivery(db,await redeliveryPayload(db));
+  // Build the previous physical outcome one invoice at a time, as the current
+  // driver does; never manufacture a stop-wide proof to prepare this scenario.
+  const prefix=`${i.tenant}/deliveries/${trip}/${stop}/`;
+  await db.query("insert into storage.objects(bucket_id,name) values('receipts',$1),('receipts',$2)",[prefix+'other-note.jpg',prefix+'partial-note.jpg']);
+  await db.query("select set_config('request.jwt.claim.sub',$1,false)",[i.user]);
+  for(const [document,outcome,photo,returned] of [[i.doc2,'delivered','other-note.jpg',{}],[i.doc,'partial_delivery','partial-note.jpg',{[i.item]:2}]] as const){
+   await operationRpc(db,"select driver_record_delivery_outcome($1,$2,$3::jsonb,gen_random_uuid(),'arrived')",[stop,outcome,JSON.stringify({target_document_id:document,entry_mode:'event',receiver_name:'Recebedor QA',notes:'Conferência da tentativa anterior',photo_paths:[prefix+photo],returned_items:returned})]);
+   await db.exec('set constraints all immediate;set constraints all deferred');
+  }
+  await db.query("select set_config('request.jwt.claim.sub',$1,false)",[i.operator]);
+  await requestRedelivery(db,await redeliveryPayload(db));
   await changeDocuments(db,await documentChangePayload(db,'attach',i.load2,[i.doc]));
   const p=planningPayload();p.load_ids=[i.load2];p.idempotency_key='bd000000-0000-4000-8000-000000000001';p.stops[0].load_ids=[i.load2];p.stops[0].fiscal_document_ids=[i.doc];
   const id=(await operationRpc<{result:string}>(db,'select dispatch_planned_route($1::jsonb) result',[JSON.stringify(p)])).rows[0].result;
