@@ -18,6 +18,8 @@ Ordem: SQL específico, ACL/contratos, somente get-client-pod-signed-url com seu
 ## Validação e limites
 
 Dois ensaios pararam em prepared_files, antes da restauração e do SQL candidato. O CI ganha somente uma chamada read-only ao verificador já existente antes do wrapper de restore, para mostrar sua razão de recusa sem exportar SQL privado. Nenhuma validação, allowlist, hash ou assertion é reduzida para ultrapassar essa falha.
+
+O diagnóstico identificou Invalid local CLI metadata size. O CLI 2.116.0 instalado contém SUPABASE_NO_UPDATE_NOTIFIER e o cache cli-latest; sua documentação registra cache vazio quando a consulta opcional de nova versão falha. O job passa a desativar somente essa notificação em todos os comandos, como os subprocessos de restore já faziam. A versão fixada, os limites de metadata e a recusa de arquivos vazios continuam intactos; não há limpeza ou reescrita de cache para ultrapassar o gate.
 66 testes locais focados: autorização de CNPJ real em PGlite com formatter divergente/remetente diferente do destinatário, auditoria derivada do próprio ator, revogação/tenant/ACL, handler Edge real com Auth e Storage sintéticos, preview inline, attachment e ausência de URL quando a auditoria falha, UI desktop/celular e regressões das versões de prova.
 
 Fixture PostgreSQL nativa exige os sete usuários sintéticos, reproduz a recusa do writer legado e executa o novo writer com matrícula CNPJ, JWT/headers, permissões e histórico reais em rollback. Gate completo usa o mesmo banco do smoke. O mock do handler não prova a câmera, um JWT real ou o Storage hospedado; esses limites não são apresentados como teste autenticado do cliente produtivo. Evidência final de CI, SQL, Edge e alias será salva nos artefatos privados de release.
