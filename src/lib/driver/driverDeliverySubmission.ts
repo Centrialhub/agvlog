@@ -1,4 +1,5 @@
 import {canCompleteWithoutFailedThumbnail} from './driverDeliveryThumbnail';
+import {canRecoverDeliveryUpload} from './driverDeliveryUploadRecovery';
 export {canCompleteWithoutFailedThumbnail} from './driverDeliveryThumbnail';
 import { z } from 'zod';
 import {requestWithDeadline} from '@/lib/requestWithDeadline';
@@ -23,7 +24,6 @@ import {
   type DriverDeliveryOfflineStore,
   type DriverDeliveryUploadLedgerEntry,
 } from '@/lib/driver/driverDeliveryOfflineStore';
-
 const outcomes: Record<string, string> = {
   entregue: 'delivered', devolucao_parcial: 'partial_delivery', devolucao_total: 'returned',
   cliente_recusou: 'refused', cliente_estava_fora: 'failed',
@@ -42,7 +42,6 @@ export type DeliverySubmissionResult = (z.infer<typeof resultSchema> & {queued:f
 const submitOnce = createDeliverySingleFlight<DeliverySubmissionResult>();
 let sessionRefresh:Promise<boolean>|null=null;
 class DeliveryReplaySuperseded extends Error {}
-
 async function refreshSessionCoordinated():Promise<boolean>{
   const refresh=supabase.auth?.refreshSession?.bind(supabase.auth);
   if(!refresh)return false;
@@ -52,7 +51,6 @@ async function refreshSessionCoordinated():Promise<boolean>{
   })().finally(()=>{sessionRefresh=null;});
   return sessionRefresh;
 }
-
 async function retryAfterSessionRefresh<T>(operation:()=>Promise<T>,failed:(value:T)=>unknown|null,refresh=refreshSessionCoordinated):Promise<T>{
   try{
     const first=await operation();const firstFailure=failed(first);
@@ -68,29 +66,25 @@ export interface DeliverySubmissionInput {
   photos: File[]; receiptScan: ReceiptScanResult | null; signatureDataUrl: string | null; details: Record<string, Json>;
   signatureFile?: File | null;
 }
-
 interface DeliverySubmissionOptions {
   requestId?: string;
   offlineStore?: DriverDeliveryOfflineStore;
   durableDraft?: DriverDeliveryOfflineDraft;
+  retryUploadFailures?: boolean;
 }
-
 export function deliveryOutcome(eventKey: string) { return outcomes[eventKey]; }
 function isKnownOffline(): boolean {
   return typeof navigator !== 'undefined' && navigator.onLine === false;
 }
-
 async function signatureFileFromDataUrl(dataUrl: string): Promise<File> {
   const blob = await (await fetch(dataUrl)).blob();
   return new File([blob], 'assinatura.png', { type: blob.type || 'image/png' });
 }
-
 async function deliveryFileHash(file:Blob):Promise<string>{
   if(!globalThis.crypto?.subtle)throw new Error('Este aparelho não oferece verificação segura dos arquivos.');
   const bytes=await readBlobBytes(file);const digest=await globalThis.crypto.subtle.digest('SHA-256',Uint8Array.from(bytes).buffer);
   return [...new Uint8Array(digest)].map(byte=>byte.toString(16).padStart(2,'0')).join('');
 }
-
 function inputFromOfflineDraft(draft: DriverDeliveryOfflineDraft): DeliverySubmissionInput {
   return {
     tenantId:draft.tenantId, actorId:draft.actorId, tripId:draft.tripId, stopId:draft.stopId,
@@ -145,7 +139,7 @@ export async function replayPendingDeliverySubmissions(
   tenantId: string,
   actorId: string,
   offlineStore: DriverDeliveryOfflineStore = driverDeliveryOfflineStore,
-  options: {retryStateConflicts?:boolean} = {},
+  options: {retryStateConflicts?:boolean;retryUploadFailures?:boolean} = {},
 ) {
   let confirmed=0;
   const cleaned=0;
@@ -166,11 +160,11 @@ export async function replayPendingDeliverySubmissions(
       &&draft.attention?.kind==='remote_conflict'&&draft.attention.code==='40001'){
       draft={...draft,state:'queued',attention:null};await offlineStore.save(draft);
     }
-    if(draft.state==='needs_attention'&&draft.attention?.kind!=='authorization'){rejected+=1;continue;}
+    if(draft.state==='needs_attention'&&draft.attention?.kind!=='authorization'&&!(options.retryUploadFailures&&canRecoverDeliveryUpload(draft))){rejected+=1;continue;}
     if (!deliveryRetryReady(draft.synchronization?.retry) || await offlineStore.hasPendingPredecessor?.(draft)) continue;
     try {
       const result = await createDeliverySubmission(inputFromOfflineDraft(draft), {
-        requestId:draft.requestId, offlineStore, durableDraft:draft,
+        requestId:draft.requestId, offlineStore, durableDraft:draft,retryUploadFailures:options.retryUploadFailures,
       }).submit();
       if (!result.queued) confirmed+=1;
     } catch (error) {
@@ -238,6 +232,7 @@ export function createDeliverySubmission(input: DeliverySubmissionInput, options
   let uploadFailures=options.durableDraft?.uploadFailures??0;
   let retry=structuredClone(options.durableDraft?.synchronization?.retry??newDeliveryRetry(options.durableDraft?.uploadFailures??0));
   let optionalThumbnailFailure=options.durableDraft?.synchronization?.optionalThumbnailFailure;
+  let recoveringUpload=false,recoveryAttention:DriverDeliveryAttention|null=null;
   let finalProofDispatch=!!optionalThumbnailFailure&&!options.durableDraft?.synchronization?.preparedDetails&&deliveryRetryExhausted(retry)&&retry.attempts<DELIVERY_MAX_ATTEMPTS;
   const createdAt = durableDraft?.createdAt ?? new Date().toISOString();
 
@@ -274,11 +269,11 @@ export function createDeliverySubmission(input: DeliverySubmissionInput, options
   }
 
   async function transport<T>(stage:NonNullable<DriverDeliveryOfflineDraft['synchronization']>['stage'],operation:()=>Promise<T>):Promise<T>{
-    if(deliveryRetryExhausted(retry)&&!(stage==='dispatch_pending'&&finalProofDispatch))throw Object.assign(new Error('Limite de tentativas atingido; o envio salvo requer revisão.'),{code:'delivery_retry_exhausted'});
+    if(deliveryRetryExhausted(retry)&&!(recoveringUpload&&retry.attempts<DELIVERY_MAX_ATTEMPTS)&&!(stage==='dispatch_pending'&&finalProofDispatch))throw Object.assign(new Error('Limite de tentativas atingido; o envio salvo requer revisão.'),{code:'delivery_retry_exhausted'});
     if(stage==='dispatch_pending')finalProofDispatch=false;
     retry={...retry,attempts:retry.attempts+1,nextAttemptAt:null};
     await persist(stage);
-    return requestWithDeadline(()=>operation(),20000);
+    return requestWithDeadline(()=>operation(),stage==='preparing'?60000:20000);
   }
   async function retainFailure(error:unknown,entry?:DriverDeliveryUploadLedgerEntry){
     const failure=deliveryFailure(retry,error);retry=failure.retry;
@@ -374,7 +369,7 @@ export function createDeliverySubmission(input: DeliverySubmissionInput, options
           throw new Error('O caminho retornado pelo upload precisa de conferência operacional.');
         }
         entry.path=path;entry.state='uploaded';
-        await persist('preparing',null,'queued',null);
+        await persist('preparing',null,'queued',recoveringUpload?recoveryAttention:null);
       }catch(error){
         uploadFailures+=1;
         if(item.slot==='receipt:thumbnail'&&durableDraft?.state!=='needs_attention'&&!isAuthorizationFailure(error)&&!isRemoteConflict(error)
@@ -417,12 +412,16 @@ export function createDeliverySubmission(input: DeliverySubmissionInput, options
     if(latest){durableDraft=latest;durableSaved=true;uploads=structuredClone(latest.synchronization?.uploads??[]);
       prepared=latest.synchronization?.preparedDetails??null;retry=structuredClone(latest.synchronization?.retry??newDeliveryRetry(latest.uploadFailures??0));uploadFailures=latest.uploadFailures??0;}
     if(durableDraft&&(durableDraft.tripId!==tripId||durableDraft.stopId!==stopId||durableDraft.eventKey!==eventKey))throw new Error('A chave do envio pertence a outro evento.');
-    if(durableDraft?.state==='needs_attention'&&durableDraft.attention?.kind!=='authorization')return queuedResult();
+    recoveringUpload=!!(options.retryUploadFailures&&durableDraft&&canRecoverDeliveryUpload(durableDraft));
+    recoveryAttention=recoveringUpload?durableDraft!.attention??null:null;
+    if(durableDraft&&canRecoverDeliveryUpload(durableDraft)&&!recoveringUpload)return queuedResult();
+    if(durableDraft?.state==='needs_attention'&&durableDraft.attention?.kind!=='authorization'&&!recoveringUpload)return queuedResult();
     if(!deliveryRetryReady(retry)||isKnownOffline()&&durableSaved)return queuedResult();
     await ensureDurableDraft();
+    if(recoveringUpload)await persist(prepared?'dispatch_pending':'preparing',prepared,'queued',recoveryAttention);
     if (isKnownOffline()) return queuedResult();
     if(durableDraft&&await offlineStore.hasPendingPredecessor?.(durableDraft))return queuedResult();
-    if(deliveryRetryExhausted(retry)&&!finalProofDispatch){await markAttention('upload_failure',Object.assign(new Error('Limite de tentativas atingido; revise o envio salvo.'),{code:'delivery_retry_exhausted'}));return queuedResult();}
+    if(deliveryRetryExhausted(retry)&&!finalProofDispatch&&!recoveringUpload){await markAttention('upload_failure',Object.assign(new Error('Limite de tentativas atingido; revise o envio salvo.'),{code:'delivery_retry_exhausted'}));return queuedResult();}
     let payload: Record<string, Json>;
     try {
       payload = await prepare();

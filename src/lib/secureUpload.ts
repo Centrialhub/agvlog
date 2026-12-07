@@ -34,7 +34,7 @@ export async function uploadSecureFile(request: SecureUploadRequest): Promise<st
     headers: { 'x-correlation-id': getCorrelationId() },
     body: form,
     signal,
-  }),request.evidence?20000:30000);
+  }),request.evidence?60000:30000);
   if (error) {
     const source=error as {code?:unknown;status?:unknown;context?:Response|{status?:unknown}};
     let gatewayCode:unknown=source.code;
