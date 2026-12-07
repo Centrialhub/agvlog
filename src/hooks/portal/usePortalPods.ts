@@ -57,10 +57,10 @@ export function usePortalPods(filters?: { status?: string; start?: string; end?:
 export function useDownloadPortalPod() {
   const { currentTenant } = useTenant();
   return useMutation({
-    mutationFn: async (podId: string): Promise<string> => {
+    mutationFn: async (request: string|{id:string;mode:'download'|'preview'}): Promise<string> => {
       if (!currentTenant) throw new Error('Tenant não selecionado');
       const { data, error } = await supabase.functions.invoke('get-client-pod-signed-url', {
-        body: { tenant_id: currentTenant.id, pod_id: podId },
+        body: { tenant_id: currentTenant.id, pod_id: typeof request==='string'?request:request.id,mode:typeof request==='string'?'download':request.mode },
       });
       if (error) throw error;
       const url = data && typeof data === 'object' && 'signed_url' in data

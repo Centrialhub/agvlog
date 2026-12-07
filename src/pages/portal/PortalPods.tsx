@@ -10,7 +10,7 @@ import { Badge } from '@/components/ui/badge';
 import { ListFilterBar } from '@/components/ui/list-filter-bar';
 import { matchesSearch } from '@/lib/listFilters';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Loader2, Download } from 'lucide-react';
+import { Loader2, Download, Eye } from 'lucide-react';
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { useToast } from '@/hooks/use-toast';
@@ -53,11 +53,11 @@ export default function PortalPods() {
 
   const filtered = useMemo(() => pods.filter(row => matchesSearch(search, row.invoice_number, row.receiver_name)), [pods, search]);
 
-  const handleDownload = async (id: string) => {
+  const handleDownload = async (id: string,mode:'download'|'preview'='download') => {
     try {
-      await openSignedDownload(() => download.mutateAsync(id));
+      await openSignedDownload(() => download.mutateAsync(mode==='download'?id:{id,mode}));
     } catch (error: unknown) {
-      toast({ title: 'Erro ao baixar', description: portalErrorMessage(error, 'Não foi possível baixar o canhoto.'), variant: 'destructive' });
+      toast({ title: mode==='preview'?'Erro ao visualizar':'Erro ao baixar', description: portalErrorMessage(error, 'Não foi possível abrir o canhoto.'), variant: 'destructive' });
     }
   };
 
@@ -115,9 +115,9 @@ export default function PortalPods() {
                     <TableCell><Badge variant="outline" className={STATUS_TONE[p.status] || ''}>{STATUS_LABEL[p.status] || p.status}</Badge></TableCell>
                     <TableCell className="text-right">
                       {p.has_file && canDownload ? (
-                        <Button size="sm" variant="outline" onClick={() => handleDownload(p.id)} disabled={download.isPending}>
+                        <div className="flex justify-end gap-2"><Button size="sm" variant="outline" onClick={()=>void handleDownload(p.id,'preview')} disabled={download.isPending}><Eye className="h-4 w-4 mr-1"/>Visualizar canhoto</Button><Button size="sm" variant="outline" onClick={() => handleDownload(p.id)} disabled={download.isPending}>
                           <Download className="h-4 w-4 mr-1" /> Baixar
-                        </Button>
+                        </Button></div>
                       ) : (
                         <span className="text-xs text-muted-foreground">
                           {!p.has_file ? 'Arquivo pendente' : 'Sem permissão'}
@@ -153,9 +153,9 @@ export default function PortalPods() {
                   {p.receiver_name && ` · ${p.receiver_name}`}
                 </p>
                 {p.has_file && canDownload ? (
-                  <Button size="sm" variant="outline" onClick={() => handleDownload(p.id)} disabled={download.isPending} className="w-full">
+                  <div className="flex flex-wrap gap-2"><Button size="sm" variant="outline" onClick={()=>void handleDownload(p.id,'preview')} disabled={download.isPending}><Eye className="h-4 w-4 mr-1"/>Visualizar canhoto</Button><Button size="sm" variant="outline" onClick={() => handleDownload(p.id)} disabled={download.isPending}>
                     <Download className="h-4 w-4 mr-1" /> Baixar
-                  </Button>
+                  </Button></div>
                 ) : (
                   <p className="text-[10px] text-muted-foreground">
                     {!p.has_file ? 'Arquivo pendente' : 'Sem permissão para download'}

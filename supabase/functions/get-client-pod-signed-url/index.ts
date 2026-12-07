@@ -20,10 +20,12 @@ Deno.serve(async (req) => {
     if (claimsErr || !claims?.claims?.sub) {
       return new Response(JSON.stringify({ error: 'Unauthorized' }), { status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
     }
-    const userId = claims.claims.sub;
 
     const body = await req.json().catch(() => ({}));
     const { tenant_id, pod_id } = body || {};
+    const mode=body.mode??'download';
+    if(mode!=='download'&&mode!=='preview')return new Response(JSON.stringify({error:'invalid_mode'}),{status:400,headers:{...corsHeaders,'Content-Type':'application/json'}});
+    const auditSource=mode==='preview'?'portal_pod_preview':'portal_pod_download';
     if (!tenant_id || !pod_id) {
       return new Response(JSON.stringify({ error: 'tenant_id and pod_id required' }), { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
     }
@@ -53,17 +55,18 @@ Deno.serve(async (req) => {
     if (podErr || !pod) {
       return new Response(JSON.stringify({ error: 'POD not found' }), { status: 404, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
     }
-    const { data: signed, error: signErr } = await admin.storage
-      .from(metadata.storage_bucket || 'receipts')
-      .createSignedUrl(metadata.storage_path, 300);
+    const bucket=admin.storage.from(metadata.storage_bucket || 'receipts');
+    const {data:fileInfo,error:infoError}=await bucket.info(metadata.storage_path);
+    const extension:Record<string,string>={'image/jpeg':'.jpg','image/png':'.png','image/webp':'.webp','application/pdf':'.pdf','image/heic':'.heic','image/heif':'.heif'};
+    const filename=`canhoto-${pod.id}${extension[fileInfo?.contentType??'']??''}`;
+    const { data: signed, error: signErr } = infoError?{data:null,error:infoError}:await bucket
+      .createSignedUrl(metadata.storage_path, 300,mode==='download'?{download:filename}:undefined);
     if (signErr || !signed?.signedUrl) {
-      const { error: auditError } = await admin.rpc('log_pod_access_v2', {
+      const { error: auditError } = await userClient.rpc('log_client_pod_access_v1', {
         _tenant_id: tenant_id,
         _pod_id: pod.id,
-        _fiscal_document_id: pod.fiscal_document_id,
-        _actor_user_id: userId,
         _success: false,
-        _error_message: signErr?.message || 'Could not sign URL',
+        _source:auditSource,
       });
       if (auditError) {
         console.error('Failed to audit rejected POD access', auditError);
@@ -72,12 +75,11 @@ Deno.serve(async (req) => {
       return new Response(JSON.stringify({ error: 'Could not sign URL' }), { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
     }
 
-    const { error: auditError } = await admin.rpc('log_pod_access_v2', {
+    const { error: auditError } = await userClient.rpc('log_client_pod_access_v1', {
       _tenant_id: tenant_id,
       _pod_id: pod.id,
-      _fiscal_document_id: pod.fiscal_document_id,
-      _actor_user_id: userId,
       _success: true,
+      _source:auditSource,
     });
     if (auditError) {
       console.error('Failed to audit successful POD access', auditError);
