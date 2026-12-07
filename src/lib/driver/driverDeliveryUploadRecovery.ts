@@ -11,19 +11,34 @@ export function deliveryUploadQuotaRetryAt(draft:DriverDeliveryOfflineDraft):num
 }
 
 /** Explicit retry preserves the command, its failure history and every evidence byte. */
-export function canRecoverDeliveryUpload(draft:DriverDeliveryOfflineDraft):boolean{
+export function canRecoverDeliveryUpload(draft:DriverDeliveryOfflineDraft,now=Date.now()):boolean{
  const attention=draft.attention,retry=draft.synchronization?.retry;
  if(!['needs_attention','queued'].includes(draft.state??'')||attention?.kind!=='upload_failure'||!retry
-  ||retry.attempts>=DELIVERY_MAX_ATTEMPTS||!deliveryRetryReady(retry))return false;
+  ||retry.attempts>=DELIVERY_MAX_ATTEMPTS||!deliveryRetryReady(retry,now))return false;
  const status=retry.lastStatus;
  if(status!==null&&status!==408&&status!==425&&status!==429&&status<500)return false;
  if(attention.actualSha256!==null)return false;
  const codes=[attention.code,retry.lastCode].filter((code):code is string=>code!==null);
  if(status===429){
   const at=deliveryUploadQuotaRetryAt(draft);
-  return at!==null&&at<=Date.now()&&codes.every(code=>code==='429'||code==='upload_rate_limited');
+  return at!==null&&at<=now&&codes.every(code=>code==='429'||code==='upload_rate_limited');
  }
  const transient=new Set(['request_timeout','408','425','500','502','503','504','fetch_failed','network_error']);
  if(codes.some(code=>!transient.has(code)))return false;
  return codes.length>0||/Tempo esgotado sem confirmação|Failed to fetch|NetworkError|network request failed/i.test(attention.message);
+}
+
+/** A timeout is uncertain transport, not a document conflict. Never erase its history. */
+export function deliveryTimeoutRetryAt(draft:DriverDeliveryOfflineDraft,now=Date.now()):number|null{
+ const attention=draft.attention,retry=draft.synchronization?.retry;
+ if(!attention||!retry||retry.lastStatus!==null&&retry.lastStatus!==408)return null;
+ if(attention.code!=='request_timeout'&&attention.code!=='408'
+  &&!(attention.code===null&&/Tempo esgotado sem confirmação/i.test(attention.message)))return null;
+ const recordedAt=Date.parse(attention.recordedAt);if(!Number.isFinite(recordedAt))return null;
+ const delay=Math.min(120000,5000*2**Math.min(Math.max(0,retry.failures-1),5));
+ const at=Math.max(retry.nextAttemptAt??0,recordedAt+delay);
+ return canRecoverDeliveryUpload(draft,Math.max(now,at))?at:null;
+}
+export function canAutomaticallyRecoverDeliveryTimeout(draft:DriverDeliveryOfflineDraft):boolean{
+ const at=deliveryTimeoutRetryAt(draft);return at!==null&&at<=Date.now();
 }

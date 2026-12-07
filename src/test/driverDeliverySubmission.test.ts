@@ -136,7 +136,7 @@ describe('delivery frontend submission contract', () => {
       uploads:expect.arrayContaining([expect.objectContaining({slot:'receipt:original',state:'uploaded',sha256:expect.stringMatching(/^[a-f0-9]{64}$/)})])}});
     advanceRetryClock();
     mocks.rpc.mockResolvedValueOnce({data:{...result,replayed:true},error:null});
-    await expect(replayPendingDeliverySubmissions('tenant','driver-user')).resolves.toEqual({confirmed:1,cleaned:0,rejected:0,superseded:0,pending:0,needsAttention:0,pendingStopIds:[],nextRetryAt:null});
+    await expect(replayPendingDeliverySubmissions('tenant','driver-user')).resolves.toEqual({confirmed:1,cleaned:0,rejected:0,superseded:0,pending:0,needsAttention:0,automaticRetryCount:0,pendingStopIds:[],nextRetryAt:null});
     expect(mocks.rpc.mock.calls[1]).toEqual(firstCall);
     expect(mocks.upload).toHaveBeenCalledTimes(4);
     expect(mocks.offline.size).toBe(0);
@@ -144,8 +144,8 @@ describe('delivery frontend submission contract', () => {
   it('does not replay another actor or tenant outbox', async () => {
     mocks.rpc.mockResolvedValueOnce({data:null,error:{message:'Network lost'}});
     await expect(createDeliverySubmission(input()).submit()).resolves.toMatchObject({queued:true});
-    await expect(replayPendingDeliverySubmissions('tenant','other-driver')).resolves.toEqual({confirmed:0,cleaned:0,rejected:0,superseded:0,pending:0,needsAttention:0,pendingStopIds:[],nextRetryAt:null});
-    await expect(replayPendingDeliverySubmissions('other-tenant','driver-user')).resolves.toEqual({confirmed:0,cleaned:0,rejected:0,superseded:0,pending:0,needsAttention:0,pendingStopIds:[],nextRetryAt:null});
+    await expect(replayPendingDeliverySubmissions('tenant','other-driver')).resolves.toEqual({confirmed:0,cleaned:0,rejected:0,superseded:0,pending:0,needsAttention:0,automaticRetryCount:0,pendingStopIds:[],nextRetryAt:null});
+    await expect(replayPendingDeliverySubmissions('other-tenant','driver-user')).resolves.toEqual({confirmed:0,cleaned:0,rejected:0,superseded:0,pending:0,needsAttention:0,automaticRetryCount:0,pendingStopIds:[],nextRetryAt:null});
     expect(mocks.rpc).toHaveBeenCalledTimes(1);
     expect(mocks.offline.size).toBe(1);
     expect([...mocks.offline.values()][0]).toMatchObject({synchronization:{stage:'dispatch_pending'}});

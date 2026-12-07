@@ -1,6 +1,6 @@
-import {describe,it,expect,type Mock} from 'vitest';
+import {describe,it,expect,vi,type Mock} from 'vitest';
 import {createDeliverySubmission,replayPendingDeliverySubmissions,type DeliverySubmissionInput} from '@/lib/driver/driverDeliverySubmission';
-import {canRecoverDeliveryUpload} from '@/lib/driver/driverDeliveryUploadRecovery';
+import {canRecoverDeliveryUpload,deliveryTimeoutRetryAt} from '@/lib/driver/driverDeliveryUploadRecovery';
 import type {DriverDeliveryOfflineDraft} from '@/lib/driver/driverDeliveryOfflineStore';
 
 type Context={mocks:{rpc:Mock;upload:Mock;offline:Map<string,DriverDeliveryOfflineDraft>;offlineRemove:Mock};input:()=>DeliverySubmissionInput;result:unknown};
@@ -15,6 +15,37 @@ export function registerUploadRecoveryContractTests({mocks,input,result}:Context
    draft.attention={kind:'upload_failure',code:null,message:'Tempo esgotado sem confirmação. Recupere o mesmo pedido.',slot:first.slot,
     expectedSha256:first.sha256,actualSha256:null,path:null,recordedAt:new Date().toISOString()};return draft;
   }
+  it('automatically retries a saved timeout after a durable backoff, using the original request and counters',async()=>{
+   const draft=await exhausted(),at=deliveryTimeoutRetryAt(draft)!;
+   expect(at).toBe(Date.parse(draft.attention!.recordedAt)+80000);
+   expect(await replayPendingDeliverySubmissions('tenant','driver-user',undefined,{retryTimedOut:true})).toMatchObject({confirmed:0,pending:1,nextRetryAt:at,automaticRetryCount:1});
+   expect(mocks.upload).not.toHaveBeenCalled();vi.spyOn(Date,'now').mockReturnValue(at);
+   mocks.rpc.mockImplementationOnce(async()=>{expect(mocks.offline.get(draft.requestId)?.synchronization?.retry).toMatchObject({failures:5,attempts:8});return {data:result,error:null};});
+   expect(await replayPendingDeliverySubmissions('tenant','driver-user',undefined,{retryTimedOut:true})).toMatchObject({confirmed:1,pending:0});
+   expect(mocks.rpc.mock.calls[0][1]._client_event_id).toBe(draft.requestId);
+  });
+  it('schedules a later automatic retry after a sixth timeout and never claims an unacknowledged result',async()=>{
+   const draft=await exhausted();const at=deliveryTimeoutRetryAt(draft)!;vi.spyOn(Date,'now').mockReturnValue(at);
+   mocks.upload.mockRejectedValue(new Error('Tempo esgotado sem confirmação. Recupere o mesmo pedido.'));
+   await replayPendingDeliverySubmissions('tenant','driver-user',undefined,{retryTimedOut:true});
+   expect(mocks.offline.get(draft.requestId)).toMatchObject({uploadFailures:6,synchronization:{retry:{failures:6,attempts:6}}});
+   await replayPendingDeliverySubmissions('tenant','driver-user',undefined,{retryTimedOut:true});
+   expect(mocks.upload).toHaveBeenCalledTimes(1);expect(mocks.offlineRemove).not.toHaveBeenCalled();
+  });
+  it('keeps quota, permanent errors, integrity conflicts and the lifetime cap out of automatic timeout recovery',async()=>{
+   const draft=await exhausted();
+   for(const status of [429,401,403,422]){const blocked=structuredClone(draft);blocked.synchronization!.retry!.lastStatus=status;expect(deliveryTimeoutRetryAt(blocked)).toBeNull();}
+   for(const kind of ['remote_conflict','authorization','local_evidence_conflict'] as const){const blocked=structuredClone(draft);blocked.attention!.kind=kind;expect(deliveryTimeoutRetryAt(blocked)).toBeNull();}
+   draft.synchronization!.retry!.attempts=24;expect(deliveryTimeoutRetryAt(draft)).toBeNull();
+  });
+  it('waits for an actor quota deadline greater than the timeout backoff, without touching either command',async()=>{
+   const draft=await exhausted();draft.attention!.recordedAt=new Date(Date.now()-120000).toISOString();
+   const quota=structuredClone(draft);quota.requestId='30000000-0000-4000-8000-000000000009';quota.attention!.code='upload_rate_limited';
+   quota.synchronization!.retry!.lastStatus=429;quota.synchronization!.retry!.lastCode='upload_rate_limited';quota.synchronization!.retry!.nextAttemptAt=Date.now()+180000;
+   mocks.offline.set(quota.requestId,quota);
+   expect(await replayPendingDeliverySubmissions('tenant','driver-user',undefined,{retryTimedOut:true})).toMatchObject({confirmed:0,pending:2,automaticRetryCount:1,nextRetryAt:quota.synchronization!.retry!.nextAttemptAt});
+   expect(mocks.upload).not.toHaveBeenCalled();expect(mocks.rpc).not.toHaveBeenCalled();
+  });
   it('recovers the same files and command only on explicit synchronization, without resetting counters',async()=>{
    const draft=await exhausted(),bytes=draft.receiptScan!.original.blob;
    expect(await replayPendingDeliverySubmissions('tenant','driver-user')).toMatchObject({confirmed:0,pending:1});expect(mocks.upload).not.toHaveBeenCalled();

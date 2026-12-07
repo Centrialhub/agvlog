@@ -1,5 +1,6 @@
 import {canCompleteWithoutFailedThumbnail} from './driverDeliveryThumbnail';
-import {canRecoverDeliveryUpload,deliveryUploadQuotaRetryAt} from './driverDeliveryUploadRecovery';
+import {canRecoverDeliveryUpload,deliveryUploadQuotaRetryAt,canAutomaticallyRecoverDeliveryTimeout} from './driverDeliveryUploadRecovery';
+import {pendingDeliveryReplayState} from './driverDeliveryReplayState';
 export {canCompleteWithoutFailedThumbnail} from './driverDeliveryThumbnail';
 import { z } from 'zod';
 import {requestWithDeadline} from '@/lib/requestWithDeadline';
@@ -71,6 +72,7 @@ interface DeliverySubmissionOptions {
   offlineStore?: DriverDeliveryOfflineStore;
   durableDraft?: DriverDeliveryOfflineDraft;
   retryUploadFailures?: boolean;
+  retryTimedOut?: boolean;
 }
 export function deliveryOutcome(eventKey: string) { return outcomes[eventKey]; }
 function isKnownOffline(): boolean {
@@ -139,7 +141,7 @@ export async function replayPendingDeliverySubmissions(
   tenantId: string,
   actorId: string,
   offlineStore: DriverDeliveryOfflineStore = driverDeliveryOfflineStore,
-  options: {retryStateConflicts?:boolean;retryUploadFailures?:boolean} = {},
+  options: {retryStateConflicts?:boolean;retryUploadFailures?:boolean;retryTimedOut?:boolean} = {},
 ) {
   let confirmed=0;
   const cleaned=0;
@@ -162,11 +164,11 @@ export async function replayPendingDeliverySubmissions(
       &&draft.attention?.kind==='remote_conflict'&&draft.attention.code==='40001'){
       draft={...draft,state:'queued',attention:null};await offlineStore.save(draft);
     }
-    if(draft.state==='needs_attention'&&draft.attention?.kind!=='authorization'&&!(options.retryUploadFailures&&canRecoverDeliveryUpload(draft))){rejected+=1;continue;}
+    if(draft.state==='needs_attention'&&draft.attention?.kind!=='authorization'&&!(options.retryUploadFailures&&canRecoverDeliveryUpload(draft))&&!(options.retryTimedOut&&canAutomaticallyRecoverDeliveryTimeout(draft))){rejected+=1;continue;}
     if (!deliveryRetryReady(draft.synchronization?.retry) || await offlineStore.hasPendingPredecessor?.(draft)) continue;
     try {
       const result = await createDeliverySubmission(inputFromOfflineDraft(draft), {
-        requestId:draft.requestId, offlineStore, durableDraft:draft,retryUploadFailures:options.retryUploadFailures,
+        requestId:draft.requestId, offlineStore, durableDraft:draft,retryUploadFailures:options.retryUploadFailures,retryTimedOut:options.retryTimedOut,
       }).submit();
       if (!result.queued) confirmed+=1;
       else {
@@ -180,13 +182,7 @@ export async function replayPendingDeliverySubmissions(
   }
   const remaining = await offlineStore.list(tenantId, actorId);
   return {
-    confirmed, cleaned, rejected, superseded, pending:remaining.length,
-    needsAttention:remaining.filter(draft=>draft.state==='needs_attention').length,
-    pendingStopIds:[...new Set(remaining.map(draft => draft.stopId))],
-    nextRetryAt:remaining.reduce<number|null>((next,draft)=>{
-      const at=draft.state==='needs_attention'?null:draft.synchronization?.retry?.nextAttemptAt;
-      return at!=null&&at>Date.now()&&(next===null||at<next)?at:next;
-    },null),
+    confirmed, cleaned, rejected, superseded,...pendingDeliveryReplayState(remaining,!!options.retryTimedOut,quotaRetryAt),
   };
 }
 
@@ -416,7 +412,7 @@ export function createDeliverySubmission(input: DeliverySubmissionInput, options
     if(latest){durableDraft=latest;durableSaved=true;uploads=structuredClone(latest.synchronization?.uploads??[]);
       prepared=latest.synchronization?.preparedDetails??null;retry=structuredClone(latest.synchronization?.retry??newDeliveryRetry(latest.uploadFailures??0));uploadFailures=latest.uploadFailures??0;}
     if(durableDraft&&(durableDraft.tripId!==tripId||durableDraft.stopId!==stopId||durableDraft.eventKey!==eventKey))throw new Error('A chave do envio pertence a outro evento.');
-    recoveringUpload=!!(options.retryUploadFailures&&durableDraft&&canRecoverDeliveryUpload(durableDraft));
+    recoveringUpload=!!(durableDraft&&(options.retryUploadFailures&&canRecoverDeliveryUpload(durableDraft)||options.retryTimedOut&&canAutomaticallyRecoverDeliveryTimeout(durableDraft)));
     recoveryAttention=recoveringUpload?durableDraft!.attention??null:null;
     if(durableDraft&&canRecoverDeliveryUpload(durableDraft)&&!recoveringUpload)return queuedResult();
     if(durableDraft?.state==='needs_attention'&&durableDraft.attention?.kind!=='authorization'&&!recoveringUpload)return queuedResult();
