@@ -1,0 +1,5 @@
+# Release layout compacto de romaneios — 2026-12-08
+Base b09eb1b79f6af40474a9f9a1a856df174e4ff78d. Somente CSS e comentário do gerador compartilhado.
+Cidades podem continuar na folha seguinte; cada linha permanece indivisível e thead se repete. Títulos ficam junto ao conteúdo seguinte. Rotas passam a fluxo contínuo com separador e identificação, sem nova página compulsória. Margem A4 paisagem única de 6mm, eliminando padding de impressão adicional; espaçamentos de células e totais reduzidos sem diminuir a fonte das notas. Dados, ordem, agrupamento e valores não alterados.
+Oito testes existentes passaram. Chromium headless gerou PDFs antes/depois com as mesmas cinco rotas sintéticas e 151 notas: nove páginas antes, seis depois, 161 linhas de tbody em ambos (inclui totais). Inspeção visual da página em mídia print confirmou alinhamento e legibilidade. Nenhum dado de cliente usado nesta comparação.
+Publicação expedita autorizada no chat, sem Quality completo final. Retorno frontend para base acima; sem SQL/Edge. Conferir release.json público após merge.
