@@ -35,6 +35,21 @@ afterEach(()=>{cleanup();for(const client of clients)client.clear();clients.leng
 beforeEach(()=>{mocks.records.clear();mocks.tenant='tenant';mocks.actor='driver';mocks.online=false;mocks.upload.mockReset();mocks.rpc.mockReset();mocks.replay.mockClear();
   Object.defineProperty(navigator,'onLine',{configurable:true,value:false});mocks.rpc.mockResolvedValue({data:{event_id:crypto.randomUUID(),operational_event_id:crypto.randomUUID(),replayed:false},error:null});});
 describe('delivery banner with a real QueryClient',()=>{
+  it('automatically resumes an old timeout without asking for manual synchronization',async()=>{
+    const note=fixture();note.photos=[];await createDeliverySubmission(note).enqueue();vi.useFakeTimers();const draft=[...mocks.records.values()][0];
+    draft.state='needs_attention';draft.uploadFailures=5;draft.synchronization!.stage='needs_attention';
+    draft.synchronization!.retry={version:1,attempts:5,failures:5,nextAttemptAt:null,lastStatus:null,lastCode:null};
+    draft.attention={kind:'upload_failure',code:null,message:'Tempo esgotado sem confirmação. Recupere o mesmo pedido.',slot:null,expectedSha256:null,actualSha256:null,path:null,recordedAt:new Date().toISOString()};
+    mocks.upload.mockImplementation(async request=>`${request.tenantId}/${request.folder}/${request.evidence.requestId}-${request.evidence.slot.replace(':','-')}-${request.evidence.sha256}`);
+    mocks.online=true;Object.defineProperty(navigator,'onLine',{configurable:true,value:true});mount();
+    await act(async()=>{await vi.advanceTimersByTimeAsync(0);});
+    expect(mocks.upload).not.toHaveBeenCalled();expect(screen.queryByRole('alert')).not.toBeInTheDocument();expect(screen.getByRole('link')).toHaveTextContent('enviará automaticamente');
+    await act(async()=>{await vi.advanceTimersByTimeAsync(80000);});
+    expect(mocks.replay).toHaveBeenCalledTimes(2);
+    const resumedAt=Date.now();vi.useRealTimers();vi.spyOn(Date,'now').mockReturnValue(resumedAt);
+    await waitFor(()=>expect(mocks.records.size).toBe(0));
+    expect(mocks.upload).not.toHaveBeenCalled();expect(mocks.rpc).toHaveBeenCalledTimes(1);expect(mocks.rpc.mock.calls[0][1]._client_event_id).toBe(draft.requestId);
+  });
   it('makes one upload on permanent 400 despite progress events and 100 subsequent outbox notifications',async()=>{
     await createDeliverySubmission(fixture()).submit();const saved=[...mocks.records.values()][0];
     let release!:()=>void;mocks.upload.mockImplementation(async()=>{await new Promise<void>(resolve=>{release=resolve;});throw Object.assign(new Error('controlled invalid_upload'),{status:400,code:'invalid_upload'});});
@@ -69,7 +84,7 @@ describe('delivery banner with a real QueryClient',()=>{
     await act(async()=>{await vi.advanceTimersByTimeAsync(59_999);});expect(mocks.replay).toHaveBeenCalledTimes(1);
     await act(async()=>{await vi.advanceTimersByTimeAsync(1);});expect(mocks.replay).toHaveBeenCalledTimes(2);
     mocks.actor='other-driver';view.rerender(view.redraw());await act(async()=>{await vi.advanceTimersByTimeAsync(0);});
-    expect(mocks.replay.mock.calls.at(-1)).toEqual(['tenant','other-driver']);
+    expect(mocks.replay.mock.calls.at(-1)).toEqual(['tenant','other-driver',undefined,{retryTimedOut:true}]);
     const count=mocks.replay.mock.calls.length;view.unmount();await act(async()=>{await vi.advanceTimersByTimeAsync(180_000);});expect(mocks.replay).toHaveBeenCalledTimes(count);
     mocks.replay.mockImplementation(actual);
   });

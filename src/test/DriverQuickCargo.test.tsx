@@ -24,7 +24,7 @@ beforeEach(()=>{
 });
 afterEach(()=>{cleanup();client.clear();});
 function show(){render(<QueryClientProvider client={client}><MemoryRouter initialEntries={['/driver/cargo?trip=trip']}><Routes>
- <Route path="/driver/cargo" element={<DriverCargoCustody/>}/><Route path="/driver/stops" element={<h1>Entregas liberadas</h1>}/>
+ <Route path="/driver/cargo" element={<DriverCargoCustody/>}/><Route path="/driver/checklist" element={<h1>Checklist do veículo</h1>}/><Route path="/driver/stops" element={<h1>Entregas liberadas</h1>}/>
  </Routes></MemoryRouter></QueryClientProvider>);}
 it('uses one click to accept, bulk confirm and start, without physical evidence inputs',async()=>{
  show();const button=await screen.findByRole('button',{name:'Confirmar carga e iniciar entregas'});
@@ -48,4 +48,13 @@ it('does not navigate on an unconfirmed start and retries only that pending phas
 it('explains an offline connection and never sends a conference',async()=>{
  mocks.online=false;show();expect(await screen.findByText('Conecte-se à internet para confirmar a conferência.')).toBeInTheDocument();
  expect(screen.getByRole('button',{name:'Confirmar carga e iniciar entregas'})).toBeDisabled();expect(mocks.command).not.toHaveBeenCalled();expect(mocks.start).not.toHaveBeenCalled();
+});
+
+it('opens the vehicle checklist when departure requires it, without starting the trip',async()=>{
+ mocks.command.mockRejectedValueOnce(new Error('trip_cargo_pre_checklist_required'));
+ show();const button=await screen.findByRole('button',{name:'Confirmar carga e iniciar entregas'});
+ await waitFor(()=>expect(button).toBeEnabled());fireEvent.click(button);
+ await screen.findByRole('heading',{name:'Checklist do veículo'});
+ expect(mocks.start).not.toHaveBeenCalled();
+ expect(screen.queryByRole('heading',{name:'Entregas liberadas'})).not.toBeInTheDocument();
 });

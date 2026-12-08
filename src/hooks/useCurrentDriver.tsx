@@ -83,28 +83,30 @@ export function useActiveTrip(driverId: string | undefined) {
         if (loadsError) throw loadsError;
 
         if (transitLoads && transitLoads.length > 0) {
-          const { data: canonicalLink, error: linkError } = await supabase
+          const { data: canonicalLinks, error: linkError } = await supabase
             .from('dispatch_trip_loads')
             .select('dispatch_trip_id')
             .eq('tenant_id', tenantId)
             .in('load_id', transitLoads.map((load) => load.id))
             .order('created_at', { ascending: false })
-            .limit(1)
-            .maybeSingle();
+            .limit(100);
 
           if (linkError) throw linkError;
-          if (!canonicalLink?.dispatch_trip_id) return null;
+          if (!canonicalLinks?.length) return null;
 
           const { data: tripFromLoad, error: tripError } = await supabase
             .from('dispatch_trips')
             .select(DRIVER_TRIP_SELECT)
             .eq('tenant_id', tenantId)
             .eq('driver_id', driverId)
-            .eq('id', canonicalLink.dispatch_trip_id)
-            .maybeSingle();
+            .in('id', canonicalLinks.map(link => link.dispatch_trip_id))
+            .in('status', TRIP_ACTIVE_STATUSES)
+            .order('created_at', { ascending: false })
+            .limit(20);
           
           if (tripError) throw tripError;
-          if (tripFromLoad) return normalizeDriverTrip(tripFromLoad);
+          const selected = selectDriverCurrentTrip((tripFromLoad ?? []) as DriverTripQueryRow[]);
+          if (selected) return normalizeDriverTrip(selected);
         }
 
         return null;
@@ -112,5 +114,6 @@ export function useActiveTrip(driverId: string | undefined) {
     enabled: !!user && !!driverId && !!tenantId,
     retry: 1,
     staleTime: 1000 * 30, // 30 seconds
+    refetchInterval: 30000,
   });
 }
