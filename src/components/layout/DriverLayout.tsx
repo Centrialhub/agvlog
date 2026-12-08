@@ -96,8 +96,8 @@ export default function DriverLayout({ children }: { children: ReactNode }) {
       )}
 
       {/* Content area */}
-      <main className="flex-1 overflow-y-auto overscroll-contain" tabIndex={0} aria-label="Conteúdo do motorista">
-        <div className="p-4 pb-6 max-w-lg mx-auto"><ChatRecoveryPanel />{children}</div>
+      <main className={location.pathname.startsWith("/driver/chat")?"flex flex-1 min-h-0 flex-col overflow-hidden":"flex-1 overflow-y-auto overscroll-contain"} tabIndex={0} aria-label="Conteúdo do motorista">
+        <div className={location.pathname.startsWith("/driver/chat")?"flex min-h-0 flex-1 w-full max-w-lg mx-auto flex-col p-2":"p-4 pb-6 max-w-lg mx-auto"}><ChatRecoveryPanel />{children}</div>
       </main>
 
       {/* Bottom navigation - mobile style with iOS home-bar safe area */}

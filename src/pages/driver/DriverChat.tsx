@@ -10,5 +10,5 @@ export default function DriverChat(){
  if(driver.isPending)return <p role="status">Carregando motorista...</p>;
  if(driver.error)return <div><p role="alert">{chatError(driver.error)}</p><Button onClick={()=>void driver.refetch()}>Tentar novamente</Button></div>;
  if(!driver.data)return <p>Sua conta não está vinculada a um motorista ativo.</p>;
- return <div className="flex flex-col min-h-0 space-y-3"><h1 className="text-lg font-semibold p-3">Chat com a operação</h1><DriverAgentChats key={`${currentTenant?.id}:${user?.id}:${currentRole}:${driver.data.id}`} driverId={driver.data.id}/></div>;
+ return <div className="flex flex-1 flex-col min-h-0 gap-2"><h1 className="text-base font-semibold px-1">Chat com a operação</h1><DriverAgentChats key={`${currentTenant?.id}:${user?.id}:${currentRole}:${driver.data.id}`} driverId={driver.data.id}/></div>;
 }
