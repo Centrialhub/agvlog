@@ -1,33 +1,17 @@
 import {supabase} from '@/integrations/supabase/client';
-import {fetchAllPostgrestPages} from '@/lib/supabase/fetchAllPages';
 import type {RomaneioLoadItem} from './loadRomaneioDocuments';
-
-type Invoice=NonNullable<RomaneioLoadItem['fiscal_documents']>&{id:string};
+import {z} from 'zod';
+const row=z.object({id:z.string().guid(),load_id:z.string().guid(),fiscal_document_id:z.string().guid().nullable(),weight_kg:z.number().nullable(),pallet_count:z.number(),fiscal_documents:z.object({invoice_number:z.string().nullable(),remitter:z.string().nullable(),recipient:z.string().nullable(),recipient_city:z.string().nullable(),recipient_state:z.string().nullable(),recipient_neighborhood:z.string().nullable(),value:z.number().nullable(),weight_kg:z.number().nullable(),issue_date:z.string().nullable()}).nullable()});
 export async function fetchLoadRomaneioItems(tenantId:string,loadIds:readonly string[],signal?:AbortSignal):Promise<RomaneioLoadItem[]>{
  const ids=[...new Set(loadIds)],items:RomaneioLoadItem[]=[];
+ const rpc=supabase.rpc as unknown as (name:string,args:Record<string,unknown>)=>{abortSignal:(signal:AbortSignal)=>PromiseLike<{data:unknown;error:unknown}>}&PromiseLike<{data:unknown;error:unknown}>;
  for(let offset=0;offset<ids.length;offset+=100){
-  signal?.throwIfAborted();
-  items.push(...await fetchAllPostgrestPages<RomaneioLoadItem>((from,to)=>{
-   const query=supabase.from('load_items')
-    .select('id,load_id,fiscal_document_id,weight_kg,pallet_count')
-    .eq('tenant_id',tenantId).in('load_id',ids.slice(offset,offset+100))
-    .order('created_at',{ascending:true}).order('id',{ascending:true}).range(from,to);
-   return signal?query.abortSignal(signal):query;
-  }));
+  signal?.throwIfAborted();const batch=ids.slice(offset,offset+100);
+  const query=rpc.call(supabase,'get_load_romaneio_items_v1',{_tenant_id:tenantId,_load_ids:batch});
+  const {data,error}=await (signal?query.abortSignal(signal):query);if(error)throw error;
+  const rows=z.array(row).parse(data);
+  if(rows.some(item=>!batch.includes(item.load_id)))throw new Error('Romaneio incompatível com as cargas solicitadas.');
+  items.push(...rows);
  }
- // Read each invoice once instead of repeating its RLS lookup for every product.
- const documentIds=[...new Set(items.flatMap(item=>item.fiscal_document_id?[item.fiscal_document_id]:[]))];
- const invoices=new Map<string,Invoice>();
- for(let offset=0;offset<documentIds.length;offset+=100){
-  signal?.throwIfAborted();
-  const rows=await fetchAllPostgrestPages<Invoice>((from,to)=>{
-   const query=supabase.from('fiscal_documents')
-    .select('id,invoice_number,remitter,recipient,recipient_city,recipient_state,recipient_neighborhood,value,weight_kg,issue_date')
-    .eq('tenant_id',tenantId).in('id',documentIds.slice(offset,offset+100)).order('id').range(from,to);
-   return signal?query.abortSignal(signal):query;
-  });
-  rows.forEach(row=>invoices.set(row.id,row));
- }
- if(documentIds.some(id=>!invoices.has(id)))throw new Error('Uma nota da carga não está disponível para impressão. Atualize a carga e tente novamente.');
- return items.map(item=>({...item,fiscal_documents:item.fiscal_document_id?invoices.get(item.fiscal_document_id)??null:null}));
+ return items;
 }
