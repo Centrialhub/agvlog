@@ -1,6 +1,6 @@
 import {describe,expect,it} from 'vitest';
 import type {LoadItem} from '@/hooks/useLoadItems';
-import {filterWholeLoadInvoices,summarizeMovementInvoice} from '@/lib/loads/movementInvoices';
+import {filterWholeLoadInvoices,summarizeMovementInvoice,uniqueMovementInvoices} from '@/lib/loads/movementInvoices';
 import {documentRemovalRestrictions} from '@/lib/loads/documentRemovalRestrictions';
 const item=(id:string,doc:string|null,description=id,load='A'):LoadItem=>({id,tenant_id:'tenant',load_id:load,order_id:null,fiscal_document_id:doc,item_description:description,quantity:2,pallet_count:1,weight_kg:3,volume_m3:0.5,status:'pending',notes:null,created_at:'',updated_at:''});
 describe('selecting complete invoices instead of duplicated product rows',()=>{
@@ -25,4 +25,10 @@ describe('explain an authoritative fiscal restriction before submitting removal'
  });
  it('allows the server-reviewed planned detach while retaining final-result protection',()=>{expect(documentRemovalRestrictions({documents:[{id:'a',status:'confirmed',cte_emitted_at:'date',can_detach_preserving_fiscal:true}]})).toEqual([]);expect(documentRemovalRestrictions({documents:[{id:'a',status:'delivered',cte_emitted_at:'date',can_detach_preserving_fiscal:true}]})).toHaveLength(1);});
  it('does not mistake imported or confirmed NF-es for issued CT-es',()=>{expect(documentRemovalRestrictions({documents:[{id:'a',status:'confirmed'},{id:'b',status:'imported',cte_emitted_at:null}]})).toEqual([]);});
+});
+
+it('counts notes once across product rows without combining identities or manual allocations',()=>{
+ const items=[item('1','A'),item('2','A'),item('3','B'),item('4','A','X','B'),item('5',null),item('6',null)];
+ expect(uniqueMovementInvoices(items).map(i=>i.id)).toEqual(['1','3','4','5','6']);
+ expect(uniqueMovementInvoices(filterWholeLoadInvoices(items,i=>i.id==='2'))).toHaveLength(1);
 });
