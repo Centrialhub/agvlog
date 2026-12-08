@@ -90,7 +90,7 @@ export default function DriverDeliveries() {
     enabled:!!currentTenant?.id && !!user?.id,
     retry:false,
     staleTime:Infinity,
-    queryFn:() => replayPendingDeliverySubmissions(currentTenant!.id,user!.id),
+    queryFn:() => replayPendingDeliverySubmissions(currentTenant!.id,user!.id,undefined,{retryTimedOut:true}),
   });
   useEffect(() => {
     if (!outboxReplayQuery.data) { setPendingStopIds(new Set()); return; }
