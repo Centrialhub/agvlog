@@ -28,10 +28,10 @@ export type RomaneioRoute = {
 const printStyles = `
   * { margin: 0; padding: 0; box-sizing: border-box; }
   body { font-family: Arial, Helvetica, sans-serif; font-size: 10px; color: #000; padding: 8mm; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  @page { size: landscape; margin: 6mm; }
+  @page { size: A4 landscape; margin: 6mm; }
   h1 { font-size: 15px; font-weight: 900; margin-bottom: 2px; border-bottom: 3px solid #000; padding-bottom: 4px; text-transform: uppercase; }
   .subtitle { font-size: 10px; color: #333; margin-bottom: 10px; font-weight: 600; }
-  .city-section { margin-bottom: 12px; page-break-inside: avoid; }
+  .city-section { margin-bottom: 6px; break-inside: auto; }
   .city-header { background: #d9d9d9; padding: 5px 8px; font-size: 12px; font-weight: 900; color: #000; border: 2px solid #000; display: flex; justify-content: space-between; align-items: center; }
   .city-meta { display: flex; gap: 20px; padding: 3px 8px; background: #eee; border: 1px solid #000; border-top: none; font-size: 10px; font-weight: 700; }
   table { width: 100%; border-collapse: collapse; font-size: 9px; }
@@ -44,9 +44,24 @@ const printStyles = `
   .grand-totals { margin-top: 14px; padding: 8px 10px; background: #000; color: #fff; font-size: 12px; font-weight: 900; border: 3px solid #000; display: flex; gap: 20px; flex-wrap: wrap; }
   .grand-totals span { white-space: nowrap; }
   .footer { margin-top: 10px; text-align: center; font-size: 8px; color: #666; border-top: 1px solid #999; padding-top: 4px; }
-  .route-break { page-break-before: always; }
+  .route-break { break-before: auto; margin-top: 12px; padding-top: 8px; border-top: 2px solid #000; }
   .assign-info { font-size: 11px; color: #000; background: #e8f5e9; padding: 4px 8px; border: 1px solid #000; margin-bottom: 8px; font-weight: 700; }
-  @media print { body { padding: 5mm; } .city-section { page-break-inside: avoid; } }
+  thead { display: table-header-group; }
+  tr { break-inside: avoid; page-break-inside: avoid; }
+  h1, .subtitle, .assign-info, .city-header, .city-meta { break-after: avoid; page-break-after: avoid; }
+  .grand-totals, .footer { break-inside: avoid; }
+  .total-row, .grand-totals { break-before: avoid; }
+  @media print {
+    body { padding: 0; }
+    .city-section { break-inside: auto; page-break-inside: auto; }
+    .subtitle { margin-bottom: 5px; }
+    th { padding: 3px 4px; }
+    td { padding: 2px 4px; }
+    .city-header { padding: 3px 6px; }
+    .city-meta { padding: 2px 6px; }
+    .grand-totals { margin-top: 5px; padding: 4px 6px; font-size: 10px; gap: 12px; }
+    .footer { margin-top: 4px; padding-top: 2px; }
+  }
 `;
 
 const fmt = (v: number) => `R$ ${v.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`;
@@ -211,7 +226,7 @@ export function renderRomaneioRoutes(routes: RomaneioRoute[], title = 'Romaneio'
   return wrapDocument(title, pages.join(''));
 }
 
-/** Print one or more routes — each route becomes its own page (matches "Análise primária"). */
+/** Print routes continuously, keeping each route visibly identified. */
 export function printRomaneioRoutes(routes: RomaneioRoute[], title = 'Romaneio') {
   openPrintDocument(renderRomaneioRoutes(routes, title));
 }
