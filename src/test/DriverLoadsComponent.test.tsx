@@ -67,7 +67,7 @@ describe('driver load screen reconciliation', () => {
     const button = await screen.findByRole('button', { name: 'Revisão operacional necessária' });
     expect(button).toBeDisabled();
     expect(screen.getByText(/Confirme o início histórico com a operação/).closest('[role="status"]')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Iniciar Viagem' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Conferir carga e iniciar' })).not.toBeInTheDocument();
     fireEvent.click(button);
     expect(mocks.rpc.mock.calls.some(([name]) => name === 'driver_start_trip')).toBe(false);
     expect(screen.getByTestId('fiscal-catalog-' + ids.load)).toBeInTheDocument();
@@ -75,14 +75,14 @@ describe('driver load screen reconciliation', () => {
   it('routes a waiting load through cargo acceptance before departure', async () => {
     mocks.loadStatus = 'ready';
     show();
-    fireEvent.click(await screen.findByRole('button', { name: 'Iniciar Viagem' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Conferir carga e iniciar' }));
     await waitFor(() => expect(mocks.navigate).toHaveBeenCalledWith('/driver/cargo?trip=' + ids.trip));
     expect(mocks.rpc.mock.calls.some(([name]) => name === 'driver_start_trip')).toBe(false);
   });
   it('opens an actually started trip without another departure RPC', async () => {
     mocks.tripStatus = 'in_transit'; mocks.started = '2026-08-29T12:00:00Z';
     show();
-    fireEvent.click(await screen.findByRole('button', { name: 'Acessar Viagem' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Abrir entregas' }));
     expect(mocks.navigate).toHaveBeenCalledWith('/driver/stops?trip=' + ids.trip);
     expect(mocks.rpc.mock.calls.some(([name]) => name === 'driver_start_trip')).toBe(false);
   });
@@ -91,7 +91,7 @@ describe('driver load screen reconciliation', () => {
     show();
     expect(await screen.findByRole('alert')).toHaveTextContent('Não foi possível carregar suas cargas');
     expect(screen.queryByText('Nenhuma carga encontrada')).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Iniciar Viagem' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Conferir carga e iniciar' })).not.toBeInTheDocument();
   });
   it('loads the next keyset page without replacing the first load', async () => {
     mocks.paginated = true;

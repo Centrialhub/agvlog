@@ -1,0 +1,5 @@
+# Release organização de cargas do motorista — 2026-12-08
+Base 11706ab5d6ec1c192cab22cebef526be47889dcd. Frontend somente; sem mudanças de banco, permissões, baixas ou seleção operacional de viagem.
+Minhas Cargas ganha abas Atuais e Histórico. Atuais mostra abertas desta semana (segunda-feira), com a mais recente destacada, depois Pendências anteriores. Histórico reúne estados terminais e filtra semana da carga (agendamento ou criação), sem apresentar essa data como data de entrega. Ordenação decrescente em cada seção. Histórico de notas/canhotos e ações existentes preservados.
+Paginação canônica e filtros por motorista/empresa permanecem; botão de buscar mais continua disponível mesmo se a página carregada não tiver itens na aba. Contagens correspondem aos registros carregados, sem presumir consulta completa. Nenhum registro é apagado.
+Seis testes focados passaram: separação, ordenação, filtros semanais, navegação, identidade e erros. Publicação expedita autorizada no chat. Retorno frontend para base acima. Verificar release.json após publicação; aparelho real ainda não conferido.

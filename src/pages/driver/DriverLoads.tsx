@@ -1,3 +1,4 @@
+import {driverLoadSections} from '@/lib/driver/driverLoadSections';
 import { ListFilterBar } from '@/components/ui/list-filter-bar';
 import { useState } from 'react';
 import {useNavigate} from 'react-router-dom';
@@ -16,6 +17,8 @@ import DriverLoadNotes from '@/components/driver/DriverLoadNotes';
 
 export default function DriverLoads() {
   const navigate=useNavigate();
+  const [tab,setTab]=useState<'current'|'history'>('current');
+  const [historyWeek,setHistoryWeek]=useState('all');
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState('all');
   const debouncedSearch = useDebouncedValue(search, 300);
@@ -42,6 +45,8 @@ export default function DriverLoads() {
   } = loadHistory;
 
   const loads = loadHistory.data?.items ?? [];
+  const sections=driverLoadSections(loads,new Date(),historyWeek);
+  const visibleLoads=tab==='history'?sections.history:[...sections.current,...sections.previous];
   const loading = driverLoading || loadsLoading;
   const failed = driverFailed || loadsFailed;
 
@@ -53,10 +58,15 @@ export default function DriverLoads() {
     <div className="space-y-4 pb-20">
       <div>
         <h1 className="text-lg font-bold">Minhas Cargas</h1>
-        <p className="text-sm text-muted-foreground">Histórico e cargas atribuídas</p>
+        <p className="text-sm text-muted-foreground">Suas cargas recentes primeiro. Concluídas ficam no histórico.</p>
       </div>
 
-      {!failed && <ListFilterBar activeCount={Number(Boolean(search)) + Number(status !== 'all')} onReset={() => { setSearch(''); setStatus('all'); }} resultCount={loads.length} loading={loading} description={hasNextPage ? 'Há mais cargas neste filtro.' : 'Histórico consultado até o fim.'} fields={[
+      <div role="tablist" aria-label="Viagens do motorista" className="grid grid-cols-2 gap-2">
+        <Button role="tab" aria-selected={tab==='current'} variant={tab==='current'?'default':'outline'} onClick={()=>{setTab('current');setStatus('all');}}>Atuais</Button>
+        <Button role="tab" aria-selected={tab==='history'} variant={tab==='history'?'default':'outline'} onClick={()=>{setTab('history');setStatus('all');}}>Histórico</Button>
+      </div>
+      {tab==='history'&&<label className="block text-sm">Semana da carga<select aria-label="Semana da carga" className="ml-2 rounded border p-2" value={historyWeek} onChange={event=>setHistoryWeek(event.target.value)}><option value="all">Todas as semanas</option><option value="current">Esta semana</option><option value="previous">Semana passada</option></select></label>}
+      {!failed && <ListFilterBar activeCount={Number(Boolean(search)) + Number(status !== 'all')} onReset={() => { setSearch(''); setStatus('all'); }} resultCount={visibleLoads.length} loading={loading} description={hasNextPage ? 'Há mais cargas neste filtro.' : 'Histórico consultado até o fim.'} fields={[
         { key: 'search', label: 'Buscar carga', type: 'search', placeholder: 'Número, destino, origem ou placa', value: search, onChange: setSearch },
         { key: 'status', label: 'Situação da carga', value: status, onChange: setStatus, options: [{ value: 'all', label: 'Todas as cargas' }, ...Object.entries(LOAD_STATUS_LABELS).map(([value, label]) => ({ value, label }))] },
       ]} />}
@@ -82,7 +92,7 @@ export default function DriverLoads() {
             </Button>
           </CardContent>
         </Card>
-      ) : loads.length === 0 ? (
+      ) : visibleLoads.length === 0 ? (
         <Card className="border-dashed">
           <CardContent className="py-10 text-center space-y-3">
             <Package className="h-10 w-10 text-muted-foreground mx-auto" />
@@ -96,7 +106,7 @@ export default function DriverLoads() {
         </Card>
       ) : (
         <div className="space-y-3">
-          {loads.map((load) => {
+          {visibleLoads.map((load,index) => {
             const tripLink = resolveCanonicalTripLink(load.dispatch_trip_loads, TRIP_ACTIVE_STATUSES);
             const reviewTrip=resolveCanonicalTripLink(load.dispatch_trip_loads,[...TRIP_ACTIVE_STATUSES,'completed']);
             const tripStatus = tripLink?.dispatch_trips?.status ?? null;
@@ -107,7 +117,10 @@ export default function DriverLoads() {
             const transitMismatch = hasDriverLoadTransitMismatch(load.status, tripLink);
 
             return (
-            <Card key={load.id} className="overflow-hidden">
+            <div key={load.id}>
+            {tab==='current'&&index===0&&sections.current.length>0&&<h2 className="mb-2 font-semibold">Viagens atuais</h2>}
+            {tab==='current'&&index===sections.current.length&&sections.previous.length>0&&<h2 className="mb-2 pt-3 font-semibold text-amber-700">Pendências anteriores</h2>}
+            <Card className={tab==='current'&&index===0&&sections.current.length>0?'overflow-hidden border-primary shadow-md':'overflow-hidden'}>
               <CardContent className="p-4 space-y-3">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
@@ -173,7 +186,7 @@ export default function DriverLoads() {
                         load.status,
                       )}
                     >
-                      {transitMismatch ? 'Revisão operacional necessária' : tripStarted ? 'Acessar Viagem' : 'Iniciar Viagem'}
+                      {transitMismatch ? 'Revisão operacional necessária' : tripStarted ? 'Abrir entregas' : 'Conferir carga e iniciar'}
                     </Button>
                   )}
                 </div>
@@ -185,7 +198,7 @@ export default function DriverLoads() {
                   driverName={driver?.name}
                 />
               </CardContent>
-            </Card>
+            </Card></div>
             );
           })}
           {hasNextPage && (
@@ -201,6 +214,7 @@ export default function DriverLoads() {
           )}
         </div>
       )}
+      {!loading&&!failed&&visibleLoads.length===0&&hasNextPage&&<Button className="w-full" variant="outline" disabled={isFetchingNextPage} onClick={()=>void fetchNextPage()}>Buscar mais cargas neste período</Button>}
     </div>
   );
 }
