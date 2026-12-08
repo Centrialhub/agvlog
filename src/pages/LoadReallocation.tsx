@@ -14,7 +14,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
 import { Input } from '@/components/ui/input';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue, SelectGroup, SelectLabel } from '@/components/ui/select';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { ArrowRightLeft, Truck, Package, AlertTriangle, CheckCircle, ChevronRight, History, X, ExternalLink, Route as RouteIcon, Search, CheckSquare, Square } from 'lucide-react';
 import { useSonnerToast } from '@/hooks/useSonnerToast';
 import { supabase } from '@/integrations/supabase/client';
@@ -423,6 +423,7 @@ function LoadColumn({ load, items, isLoading, vehicles, selectedItems, onToggleI
 export default function LoadReallocation() {
   const toast = useSonnerToast();
   const [catalogSearch, setCatalogSearch] = useState('');
+  const [citySearch,setCitySearch]=useState('');
   const [catalogPage, setCatalogPage] = useState(1);
   const debouncedCatalogSearch = useDebouncedValue(catalogSearch, 300);
   const loadsQuery = useLoadsPage({
@@ -458,7 +459,7 @@ export default function LoadReallocation() {
   useEffect(() => { setCatalogPage(1); }, [debouncedCatalogSearch]);
   useEffect(() => {
     setSourceLoadId(''); setTargetLoadId(''); setSelectedItems(new Set());
-    setHistory([]); setLastResult(null); setMoveError(null); setLoadCache(new Map()); setCatalogSearch(''); setCatalogPage(1);
+    setHistory([]); setLastResult(null); setMoveError(null); setLoadCache(new Map()); setCatalogSearch(''); setCitySearch(''); setCatalogPage(1);
   }, [currentTenant?.id, user?.id]);
 
   // Only show active loads (not delivered)
@@ -478,8 +479,8 @@ export default function LoadReallocation() {
   // hierarchical grouping in the selectors: Client → City → Route → Load.
   const activeLoadIds = useMemo(() => activeLoads.map(l => l.id), [activeLoads]);
   const loadMetaQuery = useQuery({
-    queryKey: ['reallocation_load_meta', activeLoadIds.join(',')],
-    enabled: activeLoadIds.length > 0,
+    queryKey: ['reallocation_load_meta', currentTenant?.id, user?.id, activeLoadIds.join(',')],
+    enabled: !!currentTenant && !!user && activeLoadIds.length > 0,
     queryFn: async () => {
       const rows = [];
       for (let index = 0; index < activeLoadIds.length; index += REALLOCATION_FILTER_CHUNK) {
@@ -487,6 +488,7 @@ export default function LoadReallocation() {
         rows.push(...await fetchAllPostgrestPages((from, to) => supabase
           .from('load_items')
           .select(`load_id, order_id, orders(order_number), ${selectLoadItemFiscalDocument('remitter, recipient, recipient_city, recipient_state, invoice_number')}`)
+          .eq('tenant_id', currentTenant!.id)
           .in('load_id', ids)
           .order('load_id', { ascending: true })
           .order('id', { ascending: true })
@@ -504,84 +506,19 @@ export default function LoadReallocation() {
     ...(targetLoadId ? [targetItemsQuery.refetch()] : []),
   ]);
 
-  const norm = (v?: string | null) => normalizeCity(v);
-
-  // Predominant client / city per load id
-  const loadMeta = useMemo(() => {
-    const byLoad = new Map<string, { remitters: Map<string, number>; clients: Map<string, number>; cities: Map<string, number> }>();
-    for (const row of allActiveItems) {
-      const fd = Array.isArray(row.fiscal_documents) ? row.fiscal_documents[0] : (row.fiscal_documents || {});
-      const rem = fd?.remitter as string | null;
-      const rec = fd?.recipient as string | null;
-      const city = fd?.recipient_city as string | null;
-      const state = fd?.recipient_state as string | null;
-      const bucket = byLoad.get(row.load_id) || { remitters: new Map(), clients: new Map(), cities: new Map() };
-      if (rem) bucket.remitters.set(rem, (bucket.remitters.get(rem) || 0) + 1);
-      if (rec) bucket.clients.set(rec, (bucket.clients.get(rec) || 0) + 1);
-      if (city) {
-        const label = state ? `${city}/${state}` : city;
-        bucket.cities.set(label, (bucket.cities.get(label) || 0) + 1);
-      }
-      byLoad.set(row.load_id, bucket);
+  const groupedLoads=useMemo(()=>{
+    const cities=new Map<string,Map<string,string>>();
+    for(const row of allActiveItems){
+      const fd=Array.isArray(row.fiscal_documents)?row.fiscal_documents[0]:row.fiscal_documents;
+      if(!fd?.recipient_city)continue;
+      const label=fd.recipient_city+(fd.recipient_state?'/'+fd.recipient_state:'');
+      const values=cities.get(row.load_id)||new Map<string,string>();
+      values.set(normalizeCity(label),label);cities.set(row.load_id,values);
     }
-    const pick = (m: Map<string, number>) => {
-      let best: string | null = null; let bestN = 0;
-      m.forEach((n, k) => { if (n > bestN) { bestN = n; best = k; } });
-      return best;
-    };
-    const out = new Map<string, { remitter: string | null; client: string | null; city: string | null }>();
-    byLoad.forEach((b, id) => out.set(id, { remitter: pick(b.remitters), client: pick(b.clients), city: pick(b.cities) }));
-    return out;
-  }, [allActiveItems]);
-
-  // Hierarchical tree: Client → City → Route (destination) → loads
-  const groupedLoads = useMemo(() => {
-    const tree = new Map<string, Map<string, Map<string, Load[]>>>();
-    for (const l of activeLoads) {
-      const meta = loadMeta.get(l.id);
-      const client = meta?.client || 'Sem destinatário';
-      const city = meta?.city || 'Sem cidade';
-      const route = l.destination || 'Sem rota';
-      const cKey = meta?.remitter ? `[FORN: ${meta.remitter}] ${client}` : client;
-      const cityKey = city;
-      const rKey = route;
-      let byCity = tree.get(cKey);
-      if (!byCity) { byCity = new Map(); tree.set(cKey, byCity); }
-      let byRoute = byCity.get(cityKey);
-      if (!byRoute) { byRoute = new Map(); byCity.set(cityKey, byRoute); }
-      let arr = byRoute.get(rKey);
-      if (!arr) { arr = []; byRoute.set(rKey, arr); }
-      arr.push(l);
-    }
-    // Flatten to ordered SelectGroup structure: [{ header, loads }]
-    const groups: Array<{ header: string; loads: Load[] }> = [];
-    const clients = Array.from(tree.keys()).sort((a, b) => norm(a).localeCompare(norm(b)));
-    for (const c of clients) {
-      const byCity = tree.get(c)!;
-      const cities = Array.from(byCity.keys()).sort((a, b) => norm(a).localeCompare(norm(b)));
-      for (const city of cities) {
-        const byRoute = byCity.get(city)!;
-        const routes = Array.from(byRoute.keys()).sort((a, b) => norm(a).localeCompare(norm(b)));
-        for (const r of routes) {
-          const ls = byRoute.get(r)!.slice().sort((a, b) => norm(a.load_number).localeCompare(norm(b.load_number)));
-          
-          // Extrai o nome do fornecedor da chave cKey ([FORN: Nome] Cliente) para não poluir o cabeçalho excessivamente
-          const remitterMatch = c.match(/\[FORN: (.*?)\]/);
-          const remitterName = remitterMatch ? remitterMatch[1] : null;
-          const clientName = c.replace(/\[FORN: .*?\]\s*/, '');
-          
-          // Abrevia nomes muito longos no cabeçalho para evitar quebra de layout
-          const truncate = (s: string, max: number) => s.length > max ? s.slice(0, max) + '...' : s;
-          const displayClient = truncate(clientName, 30);
-          const displayRemitter = remitterName ? truncate(remitterName, 20) : null;
-
-          const header = `${displayRemitter ? `${displayRemitter} → ` : ''}${displayClient} · ${city}${r && r !== city ? ` · ${r}` : ''}`;
-          groups.push({ header, loads: ls });
-        }
-      }
-    }
-    return groups;
-  }, [activeLoads, loadMeta]);
+    const q=normalizeCity(citySearch);
+    return activeLoads.map(load=>({loads:[load],header:[...(cities.get(load.id)?.values()||[])].sort((a,b)=>a.localeCompare(b,'pt-BR')).join(' · ')||load.destination||'Cidades não informadas'}))
+      .filter(group=>!q||normalizeCity(group.header).includes(q));
+  },[activeLoads,allActiveItems,citySearch]);
 
   const sourceLoad = activeLoads.find(l => l.id === sourceLoadId) || loadCache.get(sourceLoadId);
   const targetLoad = activeLoads.find(l => l.id === targetLoadId) || loadCache.get(targetLoadId);
@@ -680,6 +617,8 @@ export default function LoadReallocation() {
         <div className="min-w-[220px] flex-1">
           <label htmlFor="reallocation-load-search" className="text-xs font-medium text-muted-foreground mb-1 block">Buscar cargas ativas</label>
           <Input id="reallocation-load-search" value={catalogSearch} onChange={(event) => setCatalogSearch(event.target.value)} placeholder="Número, placa ou destino" />
+          <label htmlFor="reallocation-city-search" className="text-xs font-medium text-muted-foreground mt-2 mb-1 block">Pesquisar cidade nas cargas desta página</label>
+          <Input id="reallocation-city-search" value={citySearch} onChange={event=>setCitySearch(event.target.value)} placeholder="Digite o nome da cidade" />
         </div>
         <span className="text-xs text-muted-foreground">{loadTotal} carga(s) · página {catalogPage} de {catalogPages}</span>
         <Button type="button" size="sm" variant="outline" disabled={catalogPage <= 1 || loadsQuery.isFetching} onClick={() => setCatalogPage((page) => Math.max(1, page - 1))}>Anterior</Button>
@@ -689,35 +628,27 @@ export default function LoadReallocation() {
         <div className="min-w-0">
           <label htmlFor="reallocation-source" className="text-xs font-medium text-muted-foreground mb-1 block">Carga Origem</label>
           <Select disabled={compositionBusy || hasReadError} value={sourceLoadId} onValueChange={v => { rememberLoad(v); setSourceLoadId(v); setSelectedItems(new Set()); }}>
-            <SelectTrigger id="reallocation-source" className="w-full">
+            <SelectTrigger id="reallocation-source" className="w-full h-auto min-h-10 text-left [&>span]:line-clamp-none">
               <SelectValue placeholder="Selecione a carga de origem..." />
             </SelectTrigger>
             <SelectContent className="max-h-[420px] w-[var(--radix-select-trigger-width)] md:w-[450px]">
               {groupedLoads.map((g, idx) => (
-                <SelectGroup key={`src-${idx}`}>
-                  <SelectLabel className="text-[10px] uppercase tracking-wide text-muted-foreground bg-muted/30 py-1.5 px-2 mb-1 sticky top-0 z-10">
-                    {g.header}
-                  </SelectLabel>
+                <div key={`src-${idx}`}>
                   {g.loads.map(l => (
-                    <SelectItem key={l.id} value={l.id} disabled={l.id === targetLoadId} className="pl-6 py-2">
+                    <SelectItem key={l.id} value={l.id} disabled={l.id === targetLoadId} className="pl-6 py-3 whitespace-normal">
                       <div className="flex flex-col gap-0.5 min-w-0">
                         <div className="flex items-center gap-2">
                           <span className="font-bold text-sm text-primary">
                             {l.load_number}
                           </span>
-                          {l.vehicles && (
-                            <Badge variant="outline" className="text-[10px] h-4 px-1 py-0 border-primary/20 bg-primary/5">
-                              {l.vehicles.plate}
-                            </Badge>
-                          )}
                         </div>
-                        <span className="text-[10px] text-muted-foreground leading-tight truncate max-w-[380px]">
+                        <span className="text-xs text-muted-foreground leading-relaxed whitespace-normal break-words">
                           {g.header}
                         </span>
                       </div>
                     </SelectItem>
                   ))}
-                </SelectGroup>
+                </div>
               ))}
             </SelectContent>
           </Select>
@@ -730,35 +661,27 @@ export default function LoadReallocation() {
         <div className="min-w-0">
           <label htmlFor="reallocation-target" className="text-xs font-medium text-muted-foreground mb-1 block">Carga Destino</label>
           <Select disabled={compositionBusy || hasReadError} value={targetLoadId} onValueChange={(value) => { rememberLoad(value); setTargetLoadId(value); }}>
-            <SelectTrigger id="reallocation-target" className="w-full">
+            <SelectTrigger id="reallocation-target" className="w-full h-auto min-h-10 text-left [&>span]:line-clamp-none">
               <SelectValue placeholder="Selecione a carga de destino..." />
             </SelectTrigger>
             <SelectContent className="max-h-[420px] w-[var(--radix-select-trigger-width)] md:w-[450px]">
               {groupedLoads.map((g, idx) => (
-                <SelectGroup key={`tgt-${idx}`}>
-                  <SelectLabel className="text-[10px] uppercase tracking-wide text-muted-foreground bg-muted/30 py-1.5 px-2 mb-1 sticky top-0 z-10">
-                    {g.header}
-                  </SelectLabel>
+                <div key={`tgt-${idx}`}>
                   {g.loads.map(l => (
-                    <SelectItem key={l.id} value={l.id} disabled={l.id === sourceLoadId} className="pl-6 py-2">
+                    <SelectItem key={l.id} value={l.id} disabled={l.id === sourceLoadId} className="pl-6 py-3 whitespace-normal">
                       <div className="flex flex-col gap-0.5 min-w-0">
                         <div className="flex items-center gap-2">
                           <span className="font-bold text-sm text-primary">
                             {l.load_number}
                           </span>
-                          {l.vehicles && (
-                            <Badge variant="outline" className="text-[10px] h-4 px-1 py-0 border-primary/20 bg-primary/5">
-                              {l.vehicles.plate}
-                            </Badge>
-                          )}
                         </div>
-                        <span className="text-[10px] text-muted-foreground leading-tight truncate max-w-[380px]">
+                        <span className="text-xs text-muted-foreground leading-relaxed whitespace-normal break-words">
                           {g.header}
                         </span>
                       </div>
                     </SelectItem>
                   ))}
-                </SelectGroup>
+                </div>
               ))}
             </SelectContent>
           </Select>
