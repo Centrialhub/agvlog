@@ -108,3 +108,10 @@ describe('driver trip canonical load relation', () => {
     })).toBe(false);
   });
 });
+
+it('never selects completed or cancelled trips as current',()=>{
+ const finished={...baseTrip,status:'completed',dispatch_trip_loads:[]};
+ const planned={...baseTrip,id:'this-week',status:'planned',dispatch_trip_loads:[]};
+ expect(selectDriverCurrentTrip([finished,planned])?.id).toBe('this-week');
+ expect(selectDriverCurrentTrip([finished,{...finished,status:'cancelled'}])).toBeNull();
+});

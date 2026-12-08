@@ -83,7 +83,7 @@ export function useActiveTrip(driverId: string | undefined) {
         if (loadsError) throw loadsError;
 
         if (transitLoads && transitLoads.length > 0) {
-          const { data: canonicalLink, error: linkError } = await supabase
+          const { data: canonicalLinks, error: linkError } = await supabase
             .from('dispatch_trip_loads')
             .select('dispatch_trip_id')
             .eq('tenant_id', tenantId)
@@ -93,7 +93,7 @@ export function useActiveTrip(driverId: string | undefined) {
             .maybeSingle();
 
           if (linkError) throw linkError;
-          if (!canonicalLink?.dispatch_trip_id) return null;
+          if (!canonicalLinks?.length) return null;
 
           const { data: tripFromLoad, error: tripError } = await supabase
             .from('dispatch_trips')
@@ -104,7 +104,8 @@ export function useActiveTrip(driverId: string | undefined) {
             .maybeSingle();
           
           if (tripError) throw tripError;
-          if (tripFromLoad) return normalizeDriverTrip(tripFromLoad);
+          const selected = selectDriverCurrentTrip((tripFromLoad ?? []) as DriverTripQueryRow[]);
+          if (selected) return normalizeDriverTrip(selected);
         }
 
         return null;
@@ -112,5 +113,6 @@ export function useActiveTrip(driverId: string | undefined) {
     enabled: !!user && !!driverId && !!tenantId,
     retry: 1,
     staleTime: 1000 * 30, // 30 seconds
+    refetchInterval: 30000,
   });
 }

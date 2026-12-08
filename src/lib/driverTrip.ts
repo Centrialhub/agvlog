@@ -1,3 +1,4 @@
+import { TRIP_ACTIVE_STATUSES } from '@/lib/status';
 import type { Database } from '@/integrations/supabase/types';
 
 type DispatchTripRow = Database['public']['Tables']['dispatch_trips']['Row'];
@@ -70,6 +71,7 @@ export function normalizeDriverTrip(row: DriverTripQueryRow): DriverTrip {
 }
 
 export function selectDriverCurrentTrip(rows: DriverTripQueryRow[]): DriverTripQueryRow | null {
+  rows = rows.filter(row => (TRIP_ACTIVE_STATUSES as readonly string[]).includes(row.status));
   const running=rows.filter(row=>row.status==='in_transit'||row.status==='in_progress');
   if(running.length>1)throw new Error('Motorista possui mais de uma viagem em andamento. A operação precisa reconciliar o despacho.');
   return running[0]??rows[0]??null;
