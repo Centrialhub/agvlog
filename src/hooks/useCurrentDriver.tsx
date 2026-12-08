@@ -89,8 +89,7 @@ export function useActiveTrip(driverId: string | undefined) {
             .eq('tenant_id', tenantId)
             .in('load_id', transitLoads.map((load) => load.id))
             .order('created_at', { ascending: false })
-            .limit(1)
-            .maybeSingle();
+            .limit(100);
 
           if (linkError) throw linkError;
           if (!canonicalLinks?.length) return null;
@@ -100,8 +99,10 @@ export function useActiveTrip(driverId: string | undefined) {
             .select(DRIVER_TRIP_SELECT)
             .eq('tenant_id', tenantId)
             .eq('driver_id', driverId)
-            .eq('id', canonicalLink.dispatch_trip_id)
-            .maybeSingle();
+            .in('id', canonicalLinks.map(link => link.dispatch_trip_id))
+            .in('status', TRIP_ACTIVE_STATUSES)
+            .order('created_at', { ascending: false })
+            .limit(20);
           
           if (tripError) throw tripError;
           const selected = selectDriverCurrentTrip((tripFromLoad ?? []) as DriverTripQueryRow[]);
