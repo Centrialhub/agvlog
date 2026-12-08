@@ -7,12 +7,12 @@ import {chatError,parseChatAck,type ChatCommand,type ChatContext} from '@/lib/dr
 import {CHAT_MESSAGE_CONFIRMED} from '@/lib/driver/chatOutbox';
 import {Button} from '@/components/ui/button';
 import {Textarea} from '@/components/ui/textarea';
-type ConversationTarget=({driverId:string;eventId?:never;agentId?:string}|{driverId?:never;eventId:string;agentId?:never})&{active?:boolean};
-export function DriverConversation({driverId,eventId,agentId,active=true}:ConversationTarget){
- const {currentTenant}=useTenant(),{user}=useAuth();return currentTenant&&user?<Conversation key={currentTenant.id+':'+user.id+':'+(eventId?'event:'+eventId:'driver:'+driverId)+':'+(agentId??'general')} driverId={driverId??null} eventId={eventId} agentId={agentId} active={active} actor={user.id}/>:<p>Entre e selecione a empresa.</p>;
+type ConversationTarget=({driverId:string;eventId?:never;agentId?:string}|{driverId?:never;eventId:string;agentId?:never})&{active?:boolean;compact?:boolean};
+export function DriverConversation({driverId,eventId,agentId,active=true,compact=false}:ConversationTarget){
+ const {currentTenant}=useTenant(),{user}=useAuth();return currentTenant&&user?<Conversation key={currentTenant.id+':'+user.id+':'+(eventId?'event:'+eventId:'driver:'+driverId)+':'+(agentId??'general')} driverId={driverId??null} eventId={eventId} agentId={agentId} active={active} compact={compact} actor={user.id}/>:<p>Entre e selecione a empresa.</p>;
 }
 export function EventConversation({eventId}:{eventId:string}){return <DriverConversation eventId={eventId}/>;}
-function Conversation({driverId,eventId,agentId,active,actor}:{driverId:string|null;eventId?:string;agentId?:string;active:boolean;actor:string}){
+function Conversation({driverId,eventId,agentId,active,actor,compact}:{driverId:string|null;eventId?:string;agentId?:string;active:boolean;actor:string;compact:boolean}){
  const query=useDriverMessages(driverId,eventId,agentId),context=useDriverChatContext(driverId,eventId,agentId),send=useDriverChatSend(agentId&&driverId?{driverId,agentId}:undefined);
  const [text,setText]=useState(''),[message,setMessage]=useState(''),[preview,setPreview]=useState<ChatContext|null>(null),[invalidated,setInvalidated]=useState(false);
  const alive=useRef(true);
@@ -42,30 +42,30 @@ function Conversation({driverId,eventId,agentId,active,actor}:{driverId:string|n
   try{await send.submit({driver_id:preview.driver_id,...(eventId?{event_id:eventId}:{}),...(agentId?{agent_user_id:agentId}:{}),expected_revision:preview.revision,message:text.trim()});if(alive.current){setText(current=>current===draft?'':current);setMessage('Mensagem registrada no servidor. Isso não confirma a leitura.');}}
   catch(cause){if(alive.current){setMessage(chatError(cause));setInvalidated(true);}}
  };
- return <section aria-label={eventId?'Conversa da ocorrência':'Conversa com motorista e operação'} className="flex flex-1 flex-col min-h-0 space-y-3 p-3">
+ return <section aria-label={eventId?'Conversa da ocorrência':'Conversa com motorista e operação'} className={compact?"flex flex-1 flex-col min-h-0 gap-2 overflow-hidden p-2":"flex flex-1 flex-col min-h-0 space-y-3 p-3"}>
   {eventId&&preview?<p>{preview.audience==='operation'?'Conversa interna da operação — nenhum motorista recebe estas mensagens.':'Conversa da ocorrência com '+preview.driver_name+'. Mensagens anteriores a outra atribuição não são compartilhadas.'}</p>:null}
-  {agentId&&preview?<p className="text-sm">Conversa direta com {preview.sender_role==='driver'?preview.agent_name:preview.driver_name}. Apenas os participantes desta conversa têm acesso.</p>:null}
-  <p className="text-xs text-muted-foreground">Atualização automática a cada 15 segundos e por eventos quando conectada.</p>
+  {!compact&&agentId&&preview?<p className="text-sm">Conversa direta com {preview.sender_role==='driver'?preview.agent_name:preview.driver_name}. Apenas os participantes desta conversa têm acesso.</p>:null}
+  {!compact&&<p className="text-xs text-muted-foreground">Atualização automática a cada 15 segundos e por eventos quando conectada.</p>}
   {query.live&&!query.error&&!context.error?<p role="status" className="text-xs text-muted-foreground">Conexão ao vivo ativa</p>:null}
   {context.error?<p role="alert">{chatError(context.error)}</p>:null}
   {preview&&!preview.can_send?<p role="alert">{agentId&&preview.agent_active===false?'Este atendente está indisponível. O histórico foi preservado.':'O motorista não possui um acesso ativo para receber mensagens.'}</p>:null}
   {changed||invalidated?<p role="alert">Confira o contexto atualizado antes de enviar.</p>:null}
-  <Button variant="outline" disabled={send.isPending} onClick={()=>{void context.refetch().then(r=>{if(alive.current&&r.data&&!r.error){setPreview(r.data);setInvalidated(false);}});void query.refetch();}}>Atualizar conversa</Button>
+  <Button size={compact?"sm":"default"} className={compact?"shrink-0 self-end":""} variant="outline" disabled={send.isPending} onClick={()=>{void context.refetch().then(r=>{if(alive.current&&r.data&&!r.error){setPreview(r.data);setInvalidated(false);}});void query.refetch();}}>Atualizar conversa</Button>
   {query.isPending?<p role="status">Carregando mensagens...</p>:null}
   {query.error?<p role="alert">{chatError(query.error)}</p>:null}
   {query.hasNextPage?<Button variant="outline" disabled={query.isFetchingNextPage} onClick={()=>void query.fetchNextPage()}>Carregar mensagens anteriores</Button>:null}
-  <div ref={history} role="log" tabIndex={0} aria-live="polite" aria-label="Histórico da conversa" className="flex-1 max-h-[55vh] min-h-48 overflow-y-auto space-y-2"
+  <div ref={history} role="log" tabIndex={0} aria-live="polite" aria-label="Histórico da conversa" className={compact?"flex-1 min-h-0 overflow-y-auto rounded-lg bg-muted/40 p-2 space-y-2":"flex-1 max-h-[55vh] min-h-48 overflow-y-auto space-y-2"}
    onScroll={()=>{const node=history.current;if(node){stickToBottom.current=node.scrollHeight-node.scrollTop-node.clientHeight<100;if(stickToBottom.current)setHasNew(false);}}}>
    {!query.isPending&&!query.error&&!context.error&&rows.length===0?<p>Nenhuma mensagem disponível nesta conversa.</p>:null}
-   {rows.map(row=><article key={row.id} className={'rounded border p-3 '+(row.sender_id===actor?'bg-primary/10':'bg-background')}>
+   {rows.map(row=><article key={row.id} className={'rounded-xl border p-3 '+(compact?'max-w-[90%] shadow-sm ':'')+(row.sender_id===actor?(compact?'ml-auto bg-emerald-50 text-slate-900':'bg-primary/10'):'bg-background')}>
     <p className="text-xs opacity-80">{row.verified_sender?(row.sender_id===actor?'Você':row.sender_name||'Participante'):'Registro anterior — identidade não verificada'} · {new Date(row.created_at).toLocaleString('pt-BR')}</p>
     <p className="whitespace-pre-wrap break-words">{row.message}</p>
     {row.has_legacy_attachment?<p className="text-xs">Anexo histórico aguardando validação de acesso pela operação.</p>:null}
    </article>)}
   </div>
   {hasNew?<Button type="button" variant="outline" onClick={()=>{const node=history.current;if(node)node.scrollTop=node.scrollHeight;stickToBottom.current=true;setHasNew(false);}}>Ver mensagens recentes</Button>:null}
-  <form className="space-y-2" onSubmit={event=>{event.preventDefault();void submit();}}>
-   <label htmlFor={'driver-chat-'+(eventId||driverId)+(agentId?'-'+agentId:'')}>Mensagem</label><Textarea id={'driver-chat-'+(eventId||driverId)+(agentId?'-'+agentId:'')} value={text} maxLength={4000} onChange={event=>setText(event.target.value)} disabled={send.isPending}
+  <form className={compact?"shrink-0 space-y-1 border-t bg-background pt-2":"space-y-2"} onSubmit={event=>{event.preventDefault();void submit();}}>
+   <label htmlFor={'driver-chat-'+(eventId||driverId)+(agentId?'-'+agentId:'')} className={compact?"sr-only":""}>Mensagem</label><Textarea id={'driver-chat-'+(eventId||driverId)+(agentId?'-'+agentId:'')} placeholder="Digite sua mensagem…" rows={2} className={compact?"min-h-11 max-h-28 rounded-xl text-base":""} value={text} maxLength={4000} onChange={event=>setText(event.target.value)} disabled={send.isPending}
     onKeyDown={event=>{
      if(event.key!=='Enter'||event.shiftKey||event.ctrlKey||event.altKey||event.metaKey||event.defaultPrevented
       ||event.nativeEvent.isComposing||event.nativeEvent.keyCode===229||!window.matchMedia('(any-pointer: fine)').matches)return;
@@ -76,7 +76,7 @@ function Conversation({driverId,eventId,agentId,active,actor}:{driverId:string|n
    {ownPending?<Button type="button" disabled={send.isPending} onClick={()=>void send.recover().catch(cause=>{if(alive.current)setMessage(chatError(cause));})}>Recuperar envio desta conversa</Button>:null}
    {send.recoveryError?<p role="alert">{send.recoveryError}</p>:null}
    {message?<p role="status">{message}</p>:null}
-   <Button type="submit" disabled={disabled||!text.trim()}>Enviar mensagem</Button>
+   <Button className={compact?"w-full rounded-xl":""} type="submit" disabled={disabled||!text.trim()}>Enviar mensagem</Button>
   </form>
  </section>;
 }
