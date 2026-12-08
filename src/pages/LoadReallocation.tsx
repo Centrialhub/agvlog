@@ -1,4 +1,4 @@
-import { filterWholeLoadInvoices, summarizeMovementInvoice } from '@/lib/loads/movementInvoices';
+import { filterWholeLoadInvoices, summarizeMovementInvoice, uniqueMovementInvoices } from '@/lib/loads/movementInvoices';
 import { useState, useMemo, useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useLoadsPage, Load } from '@/hooks/useLoads';
@@ -101,7 +101,7 @@ function LoadColumn({ load, items, isLoading, vehicles, selectedItems, onToggleI
     const recipients = new Map<string, { label: string; count: number }>();
     const cities = new Map<string, { label: string; count: number }>();
     const remitters = new Map<string, { label: string; count: number }>();
-    for (const i of items) {
+    for (const i of uniqueMovementInvoices(items)) {
       const fd = fiscalDetails(i.fiscal_documents);
       const rec = (fd?.recipient || '').trim();
       const city = (fd?.recipient_city || '').trim();
@@ -292,10 +292,10 @@ function LoadColumn({ load, items, isLoading, vehicles, selectedItems, onToggleI
               {allFilteredSelected
                 ? <CheckSquare className="h-3.5 w-3.5 text-primary" />
                 : <Square className="h-3.5 w-3.5" />}
-              {allFilteredSelected ? 'Desmarcar' : 'Marcar'} {search ? `filtrados (${filteredIds.length})` : `todos (${filteredIds.length})`}
+              {allFilteredSelected ? 'Desmarcar' : 'Marcar'} {search ? `notas filtradas (${uniqueMovementInvoices(filteredItems).length})` : `todas as notas (${uniqueMovementInvoices(filteredItems).length})`}
             </button>
             <span className="text-muted-foreground">
-              {filteredItems.length} de {items.length}
+              {uniqueMovementInvoices(filteredItems).length} de {uniqueMovementInvoices(items).length} nota(s)
             </span>
           </div>
         )}
@@ -644,7 +644,7 @@ export default function LoadReallocation() {
     }
   };
 
-  const selectedCount = selectedItems.size;
+  const selectedCount = uniqueMovementInvoices(sourceItems.filter(item=>selectedItems.has(item.id))).length;
   const selectedPallets = sourceItems.filter(i => selectedItems.has(i.id)).reduce((s, i) => s + (i.pallet_count || 0), 0);
   const selectedWeight = sourceItems.filter(i => selectedItems.has(i.id)).reduce((s, i) => s + (i.weight_kg || 0), 0);
 
@@ -810,7 +810,7 @@ export default function LoadReallocation() {
           </>
         ) : (
           <>
-            <Badge className="bg-primary/10 text-primary">{selectedCount} selecionado(s)</Badge>
+            <Badge className="bg-primary/10 text-primary">{selectedCount} nota(s) selecionada(s)</Badge>
             <span className="text-xs text-muted-foreground">
               {selectedPallets} pal · {selectedWeight.toLocaleString('pt-BR')} kg
             </span>
