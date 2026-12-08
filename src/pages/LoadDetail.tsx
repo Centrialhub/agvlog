@@ -523,7 +523,7 @@ export default function LoadDetail() {
             </Button>
           )}
           {['ready', 'loaded', 'loading'].includes(load.status) && !load.trip_id && (
-            <><DirectLoadDispatch load={load} disabled={itemsQuery.isPending||itemsQuery.isError||createTrip.isPending||documentsQuery.isPending||!!documentsQuery.error}
+            <><DirectLoadDispatch load={load} disabled={createTrip.isPending}
               refresh={async()=>{const [freshLoad,freshItems]=await Promise.all([refetch(),itemsQuery.refetch()]);
                 if(freshLoad.error||freshItems.error||!freshLoad.data||!freshItems.data)throw new Error('Não foi possível atualizar a carga e as notas. Tente novamente.');
                 return {load:freshLoad.data,items:freshItems.data};}}
