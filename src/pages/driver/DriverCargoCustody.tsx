@@ -58,7 +58,14 @@ function QuickConference({ tripId, driverId }: { tripId?: string; driverId?: str
   }, onSuccess: async () => {
     await Promise.all([qc.invalidateQueries({ queryKey: ['trip-cargo-control'] }), invalidateTripLoadQueries(qc)]);
     if (active.current) navigate(`/driver/stops?trip=${encodeURIComponent(tripId!)}`);
-  }, onError: () => { if (active.current) void cargo.refetch(); } });
+  }, onError: (error) => {
+    if (!active.current) return;
+    if (error instanceof Error && error.message.includes('trip_cargo_pre_checklist_required')) {
+      navigate('/driver/checklist?trip=' + encodeURIComponent(tripId!) + '&welcome=1');
+      return;
+    }
+    void cargo.refetch();
+  } });
   const started = cargo.data?.available && ['returned', 'closed'].includes(cargo.data.control.status);
   return <div className="space-y-4">
     <h1 className="text-lg font-bold">Conferência rápida</h1>
