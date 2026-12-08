@@ -54,7 +54,7 @@ vi.mock('@/hooks/useLoadItems', () => ({ useLoadItems: (loadId: string) => ({ da
 ] : [], isLoading: false }) }));
 vi.mock('@/integrations/supabase/client', () => ({ supabase: { rpc: mock.rpc, from: () => {
   let projection='';
-  const query = { select: (value:string) => {projection=value;return query;}, in: () => query, order: () => query,
+  const query = { select: (value:string) => {projection=value;return query;}, in: () => query, eq: () => query, order: () => query,
     range: () => Promise.resolve(projection.includes('fiscal_documents!load_items_fiscal_tenant_fkey(')
       ?{ data: [], error: null }:{data:null,error:{code:'PGRST201',message:'More than one relationship between load_items and fiscal_documents'}}),
     update: mock.write, delete: mock.write };
@@ -83,7 +83,7 @@ describe('real reallocation screen with isolated transport', () => {
   it('keeps the load selectors enabled when metadata has two fiscal-document foreign keys', async () => {
     render(page());
     await waitFor(()=>expect(screen.getByLabelText('Carga Origem')).toBeEnabled());
-    await waitFor(()=>expect(client.getQueryState(['reallocation_load_meta','source,target'])?.status).toBe('success'));
+    await waitFor(()=>expect(client.getQueryState(['reallocation_load_meta','tenant','actor','source,target'])?.status).toBe('success'));
     expect(screen.getByLabelText('Carga Origem')).toBeEnabled();
     expect(screen.getByLabelText('Carga Destino')).toBeEnabled();
     expect(screen.getAllByRole('option',{name:/1001/})).toHaveLength(2);
@@ -121,4 +121,14 @@ describe('real reallocation screen with isolated transport', () => {
     expect(screen.queryByText(/Histórico desta sessão/)).not.toBeInTheDocument();
     expect(screen.getByLabelText('Carga Origem')).toHaveTextContent('Selecione a carga de origem');
   });
+});
+
+it('filters selectors by city/route and keeps selected load identity',async()=>{
+ render(page());await waitFor(()=>expect(screen.getByLabelText('Carga Origem')).toBeEnabled());
+ const city=screen.getByLabelText('Pesquisar cidade nas cargas desta página');
+ fireEvent.change(city,{target:{value:'Destino QA'}});
+ expect(screen.getAllByRole('option',{name:/1002/})).toHaveLength(2);
+ expect(screen.queryByRole('option',{name:/1001/})).not.toBeInTheDocument();
+ fireEvent.change(city,{target:{value:''}});
+ expect(screen.getAllByRole('option',{name:/1001/})).toHaveLength(2);
 });

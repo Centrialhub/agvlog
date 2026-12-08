@@ -1,0 +1,4 @@
+# Release seleção de cargas por cidades — 2026-12-08
+Base 79c2df9db1e5999071783d340ecb2b0b28b280cb. Somente frontend, tela Mover Cargas.
+Seletores de origem e destino exibem número e todas as cidades das notas, sem remetentes, destinatários ou placa nesta etapa. Remove agrupamento por cliente e texto truncado; campos e opções usam quebra de linha. Busca adicional normaliza acentos e filtra cidades das cargas da página atual; paginação e busca geral continuam disponíveis e identificadas. Sem cidades nas notas, destino é fallback explícito. Clientes e notas nas colunas após seleção preservados.
+Metadados incluem tenant/ator na chave de cache e filtro tenant explícito. Sem alteração de Auth/RLS, escrita, movimento ou banco. Sete testes da tela passaram, incluindo busca por cidade/destino, isolamento da seleção e confirmação de movimentos. Publicação expedita autorizada pelo usuário. Retorno frontend para base acima; verificar alias após merge.
