@@ -83,7 +83,7 @@ function QuickConference({ tripId, driverId }: { tripId?: string; driverId?: str
           <Button variant="outline" onClick={() => { void cargo.refetch(); void identity.refetch(); }}>Atualizar carga</Button></div>}
         {!identity.isFetching && !identity.isError && !validIdentity && <div role="status"><p>A carga ou a placa ainda não está identificada. Atualize; se continuar, peça à operação para conferir o vínculo.</p>
           <Button variant="outline" onClick={() => void identity.refetch()}>Atualizar identificação</Button></div>}
-        {execute.isError && <p role="alert">{execute.error instanceof Error ? execute.error.message : 'Não foi possível confirmar. Atualize e tente novamente.'}</p>}
+        {execute.isError && <p role="alert">{friendlyStartError(execute.error)}</p>}
         {started ? <>
           <Button className="h-12 w-full" onClick={() => navigate(`/driver/stops?trip=${encodeURIComponent(tripId)}`)}>Ir para entregas</Button>
           <Button variant="link" onClick={() => navigate(`/driver/cargo?trip=${encodeURIComponent(tripId)}&details=1`)}>Ver registro e retorno da viagem</Button>
@@ -92,4 +92,11 @@ function QuickConference({ tripId, driverId }: { tripId?: string; driverId?: str
       </>}
     </CardContent></Card>
   </div>;
+}
+
+function friendlyStartError(error: unknown): string {
+  const msg = error instanceof Error ? error.message : '';
+  if (msg.includes('one_running_per_driver')) return 'Você ainda tem outra viagem em andamento com entregas não finalizadas. Abra "Entregas", dê baixa (entregue ou devolvida) nas paradas pendentes da viagem anterior e depois volte aqui. Se a viagem anterior já terminou, peça à operação para encerrá-la.';
+  if (msg.includes('trip_cargo_pre_checklist_required')) return 'Antes de iniciar, preencha o checklist de saída do veículo (menu Mais › Checklist).';
+  return msg || 'Não foi possível confirmar. Atualize e tente novamente.';
 }
