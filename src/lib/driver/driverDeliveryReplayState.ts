@@ -13,6 +13,6 @@ export function pendingDeliveryReplayState(remaining:DriverDeliveryOfflineDraft[
   nextRetryAt:remaining.reduce<number|null>((next,draft)=>{
    const at=deadline(draft)??(draft.state==='needs_attention'?null:draft.synchronization?.retry?.nextAttemptAt);
    return at!=null&&at>Date.now()&&(next===null||at<next)?at:next;
-  },null),
+  },quotaRetryAt>Date.now()?quotaRetryAt:null),
  };
 }

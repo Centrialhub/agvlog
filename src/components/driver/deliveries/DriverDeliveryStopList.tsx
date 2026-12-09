@@ -89,7 +89,8 @@ export function DriverDeliveryStopList({
                       </p>
                       {orderNumber && <p className="text-[11px] text-muted-foreground">Pedido: {orderNumber}</p>}
                     </div>
-                    {isArrived && <Badge variant="secondary" className="bg-primary/10 text-primary text-[10px] mr-1">No local</Badge>}
+                    {pendingStopIds.has(stop.id) && <Badge variant="outline" className="text-[10px] text-amber-700">Sincronização pendente</Badge>}
+                    {isArrived && !pendingStopIds.has(stop.id) && <Badge variant="secondary" className="bg-primary/10 text-primary text-[10px] mr-1">No local</Badge>}
                     <ChevronRight className="h-4 w-4 text-muted-foreground" />
                   </CardContent>
                 </button>

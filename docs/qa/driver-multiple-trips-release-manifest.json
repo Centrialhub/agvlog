@@ -1,0 +1,10 @@
+{
+  "formatVersion": 1,
+  "purpose": "agvlog-driver-multiple-trips",
+  "filename": "20261209152619_allow_multiple_running_trips_per_driver.sql",
+  "sha256": "ad0461c8103d79915c19a10e86f5d157977bee5dba54d2cb3a3f38a1521bbd44",
+  "previous": {
+    "filename": "20261208161410_load_romaneio_invoice_snapshot.sql",
+    "sha256": "21192f1d38268d77be78fc89918927551b6aae24bcbe92bf5d514747a5a10378"
+  }
+}

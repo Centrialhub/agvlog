@@ -22,3 +22,10 @@ describe('one running trip per driver',()=>{
     await expect(db.exec(migration)).rejects.toThrow('running_trip_conflict');
   });
 });
+
+ it('allows concurrent running trips after the new migration',async()=>{
+ await db.exec(migration);
+ await db.exec(readFileSync('supabase/migrations/20261209152619_allow_multiple_running_trips_per_driver.sql','utf8'));
+ await db.query("insert into dispatch_trips values(gen_random_uuid(),$1,$2,'in_transit'),(gen_random_uuid(),$1,$2,'in_progress')",[tenant,driver]);
+ expect((await db.query('select * from dispatch_trips')).rows).toHaveLength(2);
+ });

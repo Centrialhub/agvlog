@@ -114,7 +114,7 @@ export default function DriverSyncPending(){
         description:confirmed?`${confirmed} ${confirmed===1?'registro confirmado':'registros confirmados'} pelo servidor.`:undefined});
     },
     onError:error=>toast({title:'Ainda há pendências',description:deliveryErrorMessage(error),variant:'destructive'}),
-    onSettled:async()=>{await queryClient.invalidateQueries({queryKey});},
+    onSettled:async()=>{await Promise.all([queryClient.invalidateQueries({queryKey}),queryClient.invalidateQueries({queryKey:["driver_delivery_outbox_replay",tenantId,actorId]})]);},
   });
   const reviewFiscalConflict=useMutation({
     mutationFn:(requestId:string)=>discardResolvedDeliverySubmission(tenantId!,actorId!,requestId),
