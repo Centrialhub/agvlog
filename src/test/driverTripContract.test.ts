@@ -89,12 +89,11 @@ describe('driver trip canonical load relation', () => {
     expect(isDriverTripStarted('planned', null)).toBe(false);
   });
 
-  it('prioritizes a running trip and refuses an ambiguous running context',()=>{
+  it('prioritizes the most recently started running trip',()=>{
     const planned={...baseTrip,id:'planned',status:'planned',dispatch_trip_loads:[]};
     const running={...baseTrip,id:'running',status:'in_transit',dispatch_trip_loads:[]};
     expect(selectDriverCurrentTrip([planned,running])?.id).toBe('running');
-    expect(()=>selectDriverCurrentTrip([running,{...running,id:'other',status:'in_progress'}]))
-      .toThrow('mais de uma viagem em andamento');
+    expect(selectDriverCurrentTrip([running,{...running,id:'other',status:'in_progress',actual_start_at:'2099-01-01T00:00:00Z'}])?.id).toBe('other');
   });
 
   it('flags an in-transit load whose trip was not started', () => {

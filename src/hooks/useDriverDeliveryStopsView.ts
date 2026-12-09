@@ -3,7 +3,7 @@ import { isStopTerminal } from '@/lib/status/stopStatus';
 import { getStopOrderNumber, type DriverStop } from '@/components/driver/deliveries/driverDeliveryEvents';
 import type { DeliveryStopTab } from '@/components/driver/deliveries/DriverDeliveryStopList';
 
-export function useDriverDeliveryStopsView(stops: DriverStop[], pendingStopIds: Set<string>) {
+export function useDriverDeliveryStopsView(stops: DriverStop[], _pendingStopIds: Set<string>) {
   const [tab, setTab] = useState<DeliveryStopTab>('em_rota');
   const [search, setSearch] = useState('');
 
@@ -18,15 +18,14 @@ export function useDriverDeliveryStopsView(stops: DriverStop[], pendingStopIds: 
         .some(value=>String(value??'').toLowerCase().includes(query)));
       return name.includes(query) || order.includes(query) || notes.includes(query) || invoices;
     };
-    const completed = (stop: DriverStop) => pendingStopIds.has(stop.id)
-      || isStopTerminal(stop.status)
+    const completed = (stop: DriverStop) => isStopTerminal(stop.status)
       || stop.status === 'completed'
       || stop.status === 'delivered';
     return {
       enRouteStops: stops.filter((stop) => !completed(stop) && matchesSearch(stop)),
       completedStops: stops.filter((stop) => completed(stop) && matchesSearch(stop)),
     };
-  }, [pendingStopIds, search, stops]);
+  }, [search, stops]);
   const filteredStops = tab === 'em_rota' ? enRouteStops : completedStops;
 
   const confirmedCount=stops.filter(stop=>isStopTerminal(stop.status)||stop.status==='completed').length;

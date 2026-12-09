@@ -21,5 +21,6 @@ it('searches every invoice while confirmed progress stays independent of search 
  const {result}=renderHook(()=>useDriverDeliveryStopsView(stops,new Set(['queued'])));
  expect(result.current.confirmedCount).toBe(1);act(()=>result.current.setSearch('222'));
  expect(result.current.completedStops.map(s=>s.id)).toEqual(['done']);expect(result.current.confirmedCount).toBe(1);
+ act(()=>result.current.setSearch('444'));expect(result.current.completedStops).toEqual([]);expect(result.current.filteredStops.map(s=>s.id)).toEqual(['queued']);expect(result.current.enRouteCount).toBe(1);
  act(()=>result.current.setSearch('not-found'));expect(result.current.completedStops).toEqual([]);expect(result.current.confirmedCount).toBe(1);
 });
