@@ -437,6 +437,8 @@ export function createDeliverySubmission(input: DeliverySubmissionInput, options
           request_id:requestId,photo_paths:receiptScan||photos.length?payload.photo_paths:details.correction_photo_paths??[],
           ...(receiptScan?{receipt_evidence:Object.fromEntries(Object.entries(payload).filter(([key])=>key.startsWith('receipt_')))}:{}),receiver_name:payload.receiver_name,
           receiver_document:payload.receiver_document??'',delivery_date:payload.delivery_date}})
+        : details.catalog_event_id || details.event_subtype==='solicitar_reentrega'
+        ? await supabase.rpc('driver_record_catalog_event_v1' as never,{_stop_id:stopId,_catalog_event_id:details.catalog_event_id??null,_details:payload,_client_event_id:requestId} as never)
         : outcome
         ? await supabase.rpc('driver_record_delivery_outcome',{_stop_id:stopId,_outcome:outcome,_details:payload,
           _client_event_id:requestId,_expected_status:expectedStatus})

@@ -33,6 +33,17 @@ const input = (): DeliverySubmissionInput => ({tenantId:'tenant',actorId:'driver
   photos:[file()],receiptScan:receiptScan(),signatureDataUrl:'data:image/png;base64,AA==',details:{receiver_name:'Recebedor',notes:'Entregue',
     latitude:-23.55052,longitude:-46.633308,accuracy_m:8,fiscal_snapshot:{version:1,tenant_id:'tenant',actor_id:'driver-user',
       trip_id:'trip',stop_id:'stop',captured_at:'2026-09-10T09:58:00.000Z',revision:'a'.repeat(32),documents:[]}}});
+
+it('dispatches a redelivery request through the scoped catalog API using the saved request id',async()=>{
+ const store=createMemoryDriverDeliveryOfflineStore();
+ const attempt=createDeliverySubmission({...input(),eventKey:'outros',photos:[],receiptScan:null,signatureDataUrl:null,
+  details:{event_subtype:'solicitar_reentrega',event_label:'SOLICITAR REENTREGA',target_document_id:'doc',notes:'Solicito uma nova tentativa'}},{offlineStore:store});
+ await attempt.enqueue();const saved=(await store.list('tenant','driver-user'))[0];
+ await replayPendingDeliverySubmissions('tenant','driver-user',store);
+ expect(mocks.rpc).toHaveBeenCalledWith('driver_record_catalog_event_v1',expect.objectContaining({_catalog_event_id:null,_client_event_id:saved.requestId,
+  _details:expect.objectContaining({event_subtype:'solicitar_reentrega',target_document_id:'doc'})}));
+ expect(mocks.upload).not.toHaveBeenCalled();
+});
 afterEach(()=>vi.restoreAllMocks());
 function advanceRetryClock(){
   const at=Math.max(...[...mocks.offline.values()].map(draft=>draft.synchronization?.retry?.nextAttemptAt??Date.now()));

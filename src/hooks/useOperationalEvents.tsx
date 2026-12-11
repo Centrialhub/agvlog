@@ -52,6 +52,7 @@ export type OperationalEvent = Omit<Tables<'operational_events'>, 'event_type'> 
   drivers?: { id?: string; name: string } | null;
   clients?: { company_name: string } | null;
   vehicles?: { plate: string } | null;
+  fiscal_documents?: {invoice_number: string | null} | null;
 };
 
 export type OperationalEventCreate = {

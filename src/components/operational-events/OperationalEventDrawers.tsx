@@ -7,6 +7,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from '
 import { DriverConversation, EventConversation } from '@/components/driver/DriverConversation';
 import { useToast } from '@/hooks/use-toast';
 import { clientOccurrenceText } from '@/lib/operationalEvents/clientOccurrenceText';
+import {eventDisplayLabel} from '@/lib/operationalEvents/eventDisplayLabel';
 import {Textarea} from '@/components/ui/textarea';
 import { fmtDateTimeInTimeZone } from '@/lib/utils/formatDate';
 import { EVENT_TYPE_LABELS, SEVERITY_LABELS, type OperationalEvent } from '@/hooks/useOperationalEvents';
@@ -63,7 +64,7 @@ export function EventDetailDrawer({ event, timeZone, onClose, onResolve, isResol
                 <div>
                   <SheetTitle className="flex items-center gap-2">
                     <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: TYPE_COLORS[event.event_type] || '#64748b' }} />
-                    {EVENT_TYPE_LABELS[event.event_type as keyof typeof EVENT_TYPE_LABELS] || event.event_type}
+                    {eventDisplayLabel(event)}
                   </SheetTitle>
                   <SheetDescription>
                     {fmtDateTimeInTimeZone(event.created_at, timeZone)}
@@ -82,6 +83,7 @@ export function EventDetailDrawer({ event, timeZone, onClose, onResolve, isResol
             <div className="max-h-[55dvh] shrink-0 overflow-y-auto p-5 space-y-3 border-b bg-muted/20">
               <div className="grid grid-cols-2 gap-3 text-sm">
                 <InfoRow icon={<Package className="h-3.5 w-3.5" />} label="Carga" value={event.loads?.load_number || '—'} />
+                <InfoRow icon={<Package className="h-3.5 w-3.5" />} label="Nota fiscal" value={event.fiscal_documents?.invoice_number||String(reportDetail(event,'invoice_number','nota')||'—')} />
                 <InfoRow
                   icon={<MapPinned className="h-3.5 w-3.5" />}
                   label="Parada"
@@ -94,10 +96,10 @@ export function EventDetailDrawer({ event, timeZone, onClose, onResolve, isResol
               <OccurrenceClientText event={event} />
               <ReturnedProductRows details={event.report_details}/>
               {event.description && (
-                <div className="text-sm bg-background rounded-md border p-3">
-                  <div className="text-[10px] uppercase tracking-wide text-muted-foreground mb-1">Descrição</div>
+                <details className="text-sm bg-background rounded-md border p-3">
+                  <summary className="cursor-pointer text-xs text-muted-foreground">Ver relato original</summary>
                   <pre className="whitespace-pre-wrap font-sans text-sm">{event.description}</pre>
-                </div>
+                </details>
               )}
               {event.resolution && (
                 <div className="text-sm bg-success/5 border border-success/20 rounded-md p-3">

@@ -9,6 +9,7 @@ import {
   PackageX,
   Percent,
   UserX,
+  RotateCcw,
 } from 'lucide-react';
 import type { Tables } from '@/integrations/supabase/types';
 
@@ -28,9 +29,12 @@ export type EventDef = {
   showsDiscount?: boolean;
   showsContact?: boolean;
   needsOperatorReply?: boolean;
+  catalogEventId?: string;
+  requiresDocument?: boolean;
 };
 
 export const DRIVER_DELIVERY_EVENTS: EventDef[] = [
+  { key: 'solicitar_reentrega', label: 'SOLICITAR REENTREGA', icon: RotateCcw, category: 'informativo', requiresDocument: true, needsOperatorReply: true },
   { key: 'entregue', label: 'ENTREGUE', icon: CheckCircle, category: 'finalizador', finalAction: 'delivered', requiresReceiver: true, requiresReceipt: true },
   { key: 'devolucao_parcial', label: 'DEVOLUÇÃO PARCIAL', icon: PackageX, category: 'finalizador', finalAction: 'partial', requiresReceiver: true, requiresReceipt: true, showsItems: true, needsOperatorReply: true },
   { key: 'devolucao_total', label: 'DEVOLUÇÃO TOTAL', icon: Ban, category: 'finalizador', finalAction: 'refused', showsItems: true, needsOperatorReply: true },
@@ -44,8 +48,13 @@ export const DRIVER_DELIVERY_EVENTS: EventDef[] = [
   { key: 'outros', label: 'OUTROS', icon: AlertTriangle, category: 'informativo' },
 ];
 
-export function getDriverDeliveryEvent(key: string): EventDef | undefined {
-  return DRIVER_DELIVERY_EVENTS.find((event) => event.key === key);
+export function getDriverDeliveryEvent(key: string, additional: EventDef[] = []): EventDef | undefined {
+  return [...DRIVER_DELIVERY_EVENTS,...additional].find((event) => event.key === key);
+}
+
+export const allowsClosedStopRequest = (key: string) => key === 'solicitar_reentrega';
+export function customDriverEvents(rows: Array<{id:string;label:string;enabled:boolean}>):EventDef[]{
+ return rows.filter(row=>row.enabled).map(row=>({key:`custom:${row.id}`,label:row.label,icon:AlertCircle,category:'informativo',requiresDocument:true,catalogEventId:row.id}));
 }
 
 export type DriverStopClient = Pick<Tables<'clients'>, 'company_name' | 'phone' | 'mobile' | 'email'>;

@@ -24,6 +24,7 @@ import {
   Activity, Wifi, Link2, Unlink, Radio, Pencil,
 } from 'lucide-react';
 import { CompanySettings } from '@/components/settings/CompanySettings';
+import {DriverEventCatalogSettings} from '@/components/settings/DriverEventCatalogSettings';
 import { WorkspaceTenantsSettings } from '@/components/settings/WorkspaceTenantsSettings';
 import { InsuranceSettings } from '@/components/settings/InsuranceSettings';
 import EmittersSettings from '@/components/settings/EmittersSettings';
@@ -119,7 +120,7 @@ export default function Settings() {
   const { isEnabled, error, refetch } = useTenantCapabilities();
   const ssxEnabled = isEnabled('ssx');
   const requestedTab = searchParams.get('tab');
-  const allowedTabs = ['company', 'emitters', 'integration', 'units', 'telemetry', 'mapping', 'logs', 'maintenance'];
+  const allowedTabs = ['company', 'driver-events', 'emitters', 'integration', 'units', 'telemetry', 'mapping', 'logs', 'maintenance'];
   const initialTab = requestedTab && allowedTabs.includes(requestedTab) ? requestedTab : 'company';
   const ssxUnavailable = (
     <IntegrationUnavailable
@@ -138,6 +139,7 @@ export default function Settings() {
       <Tabs key={initialTab} defaultValue={initialTab}>
         <TabsList className="flex-wrap">
           <TabsTrigger value="company">Empresas</TabsTrigger>
+          <TabsTrigger value="driver-events">Eventos do motorista</TabsTrigger>
           <TabsTrigger value="emitters">Emitentes Fiscais</TabsTrigger>
           <TabsTrigger value="integration">Integração SSX</TabsTrigger>
           <TabsTrigger value="units" disabled={!ssxEnabled}>Rastreadores</TabsTrigger>
@@ -151,6 +153,7 @@ export default function Settings() {
           <CompanySettings />
           <InsuranceSettings />
         </TabsContent>
+        <TabsContent value="driver-events" className="mt-4"><DriverEventCatalogSettings /></TabsContent>
         <TabsContent value="emitters" className="mt-4"><EmittersSettings /></TabsContent>
         <TabsContent value="integration" className="mt-4"><IntegrationSection ssxEnabled={ssxEnabled} /></TabsContent>
         <TabsContent value="units" className="mt-4">{ssxEnabled ? <UnitsSection /> : ssxUnavailable}</TabsContent>

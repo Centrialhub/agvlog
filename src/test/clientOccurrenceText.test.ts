@@ -15,3 +15,7 @@ it('distinguishes a requested discount from a recorded operational resolution',(
  expect(text).toContain('solicita desconto');expect(text).toContain('em análise');expect(text).not.toContain('aprovado');
  expect(clientOccurrenceText({...event,resolved_at:'2026-12-05T12:00:00Z',resolution:'Cliente orientado sobre a reposição'})).toContain('Retorno da operação: Cliente orientado sobre a reposição');
 });
+it('uses the historical catalog name and the canonical invoice in the copied report',()=>{
+ const text=clientOccurrenceText({...event,report_details:{label:'Solicitar reentrega'},fiscal_documents:{invoice_number:'636421'}},'Outro');
+ expect(text).toContain('Ocorrência: Solicitar reentrega');expect(text).toContain('NF: 636421');
+});

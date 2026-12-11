@@ -1,4 +1,6 @@
 import { useState, useMemo, useCallback } from 'react';
+import {useSearchParams} from 'react-router-dom';
+import {useDriverOccurrenceDetail} from '@/hooks/useDriverOccurrenceAlerts';
 import {
   useOperationalEvents, useCreateOperationalEvent, useUpdateOperationalEvent,
   useOperationalEventsFiltered,
@@ -40,6 +42,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import { APP_TIME_ZONE, dateInputPickerValue, datePickerInputValue, fmtDateInTimeZone, fmtDateTimeInTimeZone, localDateInputValue, shiftDateInputValue } from '@/lib/utils/formatDate';
 import { operationalEventDateBounds, operationalEventMonthKey, trailingOperationalEventMonths } from '@/lib/operationalEvents/operationalEventDates';
+import {eventDisplayLabel} from '@/lib/operationalEvents/eventDisplayLabel';
 import {
   operationalEventPresetsKey,
   loadOperationalEventPresets,
@@ -329,7 +332,7 @@ export default function OperationalEvents() {
       ];
       const detailRows = baseRows.map((e) => [
         fmtDateTimeInTimeZone(e.created_at, tenantTimezone),
-        EVENT_TYPE_LABELS[e.event_type as keyof typeof EVENT_TYPE_LABELS] || e.event_type || '',
+        eventDisplayLabel(e),
         SEVERITY_LABELS[e.severity] || e.severity || '',
         e.resolved_at ? 'Resolvida' : 'Aberta',
         e.loads?.load_number || '',
@@ -451,7 +454,7 @@ export default function OperationalEvents() {
           case 'near_expiration':
             cur.falta_qtd += 1; cur.falta_valor += v; break;
           default:
-            cur.observacao = (cur.observacao ? cur.observacao + ' | ' : '') + (EVENT_TYPE_LABELS[e.event_type] || e.event_type);
+            cur.observacao = (cur.observacao ? cur.observacao + ' | ' : '') + eventDisplayLabel(e);
         }
         driverMap.set(k, cur);
       }
@@ -582,6 +585,11 @@ export default function OperationalEvents() {
   };
   const [dialogOpen, setDialogOpen] = useState(false);
   const [selectedEvent, setSelectedEvent] = useState<OperationalEvent | null>(null);
+  const [eventParams,setEventParams]=useSearchParams();
+  const requestedEvent=eventParams.get('event');
+  const requestedDetail=useDriverOccurrenceDetail(requestedEvent);
+  const closeEventDetail=()=>{setSelectedEvent(null);if(requestedEvent){const next=new URLSearchParams(eventParams);next.delete('event');setEventParams(next,{replace:true});}};
+  const openEventDetail=(event:OperationalEvent)=>{setSelectedEvent(event);if(requestedEvent&&requestedEvent!==event.id){const next=new URLSearchParams(eventParams);next.delete('event');setEventParams(next,{replace:true});}};
   const [resolveTarget, setResolveTarget] = useState<OperationalEvent | null>(null);
   const [resolutionText, setResolutionText] = useState('');
   const qc = useQueryClient();
@@ -621,7 +629,13 @@ export default function OperationalEvents() {
     setDateFrom(undefined); setDateTo(undefined); setDateBasis('created_at'); setDriverFilter('all'); setClientFilter('all'); setLoadFilter('all');
     setImpactMin(''); setImpactMax(''); setHasImpactOnly(false); setRespFilter('all'); setAdvancedOpen(false);
     setDriverPanelSearch(''); setExpandedDriver(null); setPage(1); setSavePresetOpen(false); setNewPresetName('');
-  }, [currentTenant?.id]);
+  }, [currentTenant?.id,user?.id]);
+
+  useEffect(()=>{
+    if(!requestedEvent)return;
+    if(requestedDetail.invalidId||requestedDetail.error||!requestedDetail.isFetchedAfterMount){setSelectedEvent(null);return;}
+    if(requestedDetail.data)setSelectedEvent(requestedDetail.data);
+  },[requestedEvent,requestedDetail.data,requestedDetail.error,requestedDetail.isFetchedAfterMount,requestedDetail.invalidId,currentTenant?.id,user?.id]);
 
   // O reader só libera `tableEvents` depois de percorrer o cursor até o fim.
   // Busca e responsabilidade também são vinculadas ao escopo do cursor no servidor.
@@ -634,7 +648,7 @@ export default function OperationalEvents() {
     arr.sort((a, b) => {
       switch (sortKey) {
         case 'created_at': return (new Date(a.created_at).getTime() - new Date(b.created_at).getTime()) * dir;
-        case 'event_type': return cmpStr(EVENT_TYPE_LABELS[a.event_type] || '', EVENT_TYPE_LABELS[b.event_type] || '');
+        case 'event_type': return cmpStr(eventDisplayLabel(a),eventDisplayLabel(b));
         case 'severity': return ((SEVERITY_ORDER[a.severity] || 0) - (SEVERITY_ORDER[b.severity] || 0)) * dir;
         case 'load_number': return cmpStr(a.loads?.load_number || '', b.loads?.load_number || '');
         case 'client': return cmpStr(a.clients?.company_name || '', b.clients?.company_name || '');
@@ -874,6 +888,7 @@ export default function OperationalEvents() {
 
   return (
     <div className="animate-fade-in space-y-6">
+      {requestedEvent&&(requestedDetail.invalidId||requestedDetail.error)&&<div role="alert" className="rounded border border-destructive p-3 text-sm">Não foi possível abrir esta ocorrência na empresa selecionada. {!requestedDetail.invalidId&&<Button variant="outline" onClick={()=>void requestedDetail.refetch()}>Tentar novamente</Button>}<Button variant="ghost" onClick={closeEventDetail}>Fechar aviso</Button></div>}
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-bold text-foreground flex items-center gap-2">
@@ -1678,7 +1693,7 @@ export default function OperationalEvents() {
                                   )}
                                 />
                                 <span className="font-medium truncate flex-1" title={ev.description || ''}>
-                                  {EVENT_TYPE_LABELS[ev.event_type] || ev.event_type}
+                                  {eventDisplayLabel(ev)}
                                   {ev.loads?.load_number && (
                                     <span className="text-muted-foreground font-normal"> · Carga {ev.loads.load_number}</span>
                                   )}
@@ -1696,7 +1711,7 @@ export default function OperationalEvents() {
                                   variant="ghost"
                                   size="sm"
                                   className="h-6 px-2 gap-1 text-[10px]"
-                                  onClick={(e) => { e.stopPropagation(); setSelectedEvent(ev); }}
+                                  onClick={(e) => { e.stopPropagation(); openEventDetail(ev); }}
                                   title="Abrir ocorrência"
                                 >
                                   Abrir <ExternalLink className="h-3 w-3" />
@@ -1997,19 +2012,19 @@ export default function OperationalEvents() {
                   key={e.id}
                   role="button"
                   tabIndex={0}
-                  aria-label={`Abrir detalhes da ocorrência ${EVENT_TYPE_LABELS[e.event_type as keyof typeof EVENT_TYPE_LABELS] || e.event_type}`}
+                  aria-label={`Abrir detalhes da ocorrência ${eventDisplayLabel(e)}`}
                   className={`cursor-pointer hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring ${e.resolved_at ? 'opacity-60' : ''}`}
-                  onClick={() => setSelectedEvent(e)}
+                  onClick={() => openEventDetail(e)}
                   onKeyDown={(event) => {
                     if (event.target !== event.currentTarget || (event.key !== 'Enter' && event.key !== ' ')) return;
                     event.preventDefault();
-                    setSelectedEvent(e);
+                    openEventDetail(e);
                   }}
                 >
                   <TableCell className="text-sm font-medium">
                     <div className="flex items-center gap-2">
                       <span className="h-2 w-2 rounded-full" style={{ backgroundColor: TYPE_COLORS[e.event_type] || '#64748b' }} />
-                      {EVENT_TYPE_LABELS[e.event_type as keyof typeof EVENT_TYPE_LABELS] || e.event_type}
+                      {eventDisplayLabel(e)}
                     </div>
                   </TableCell>
                   <TableCell><Badge variant="outline" className={severityColor(e.severity)}>{SEVERITY_LABELS[e.severity] || e.severity}</Badge></TableCell>
@@ -2023,7 +2038,7 @@ export default function OperationalEvents() {
                   <TableCell className="text-xs text-muted-foreground">{formatDistanceToNow(new Date(e.created_at), { addSuffix: true, locale: ptBR })}</TableCell>
                   <TableCell className="text-right" onClick={(ev) => ev.stopPropagation()}>
                     <div className="flex items-center justify-end gap-1">
-                      <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => setSelectedEvent(e)} title="Abrir chat" aria-label={`Abrir conversa da ocorrência ${e.loads?.load_number || e.id}`}>
+                      <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => openEventDetail(e)} title="Abrir chat" aria-label={`Abrir conversa da ocorrência ${e.loads?.load_number || e.id}`}>
                         <MessageSquare aria-hidden="true" className="h-4 w-4 text-primary" />
                       </Button>
                       {!e.resolved_at && (
@@ -2079,9 +2094,9 @@ export default function OperationalEvents() {
       </div>
 
       <EventDetailDrawer
-        event={selectedEvent}
+        event={selectedEvent?.tenant_id===currentTenant?.id?selectedEvent:null}
         timeZone={tenantTimezone}
-        onClose={() => setSelectedEvent(null)}
+        onClose={closeEventDetail}
         onResolve={openResolveDialog}
         isResolving={updateEvent.isPending || !!pendingCommand}
       />

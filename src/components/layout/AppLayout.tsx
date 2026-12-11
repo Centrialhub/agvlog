@@ -32,6 +32,7 @@ import { ChatRecoveryPanel } from '@/components/driver/ChatRecoveryPanel';
 import {useFinanceAccess} from '@/hooks/useFinanceLedger';
 
 const DriverChatNotifications=lazy(()=>import('@/components/driver/DriverChatNotifications').then(module=>({default:module.DriverChatNotifications})));
+const DriverOccurrenceNotifications=lazy(()=>import('@/components/operational-events/DriverOccurrenceNotifications').then(module=>({default:module.DriverOccurrenceNotifications})));
 
 export default function AppLayout({ children }: { children: ReactNode }) {
   const { signOut } = useAuth();
@@ -186,7 +187,8 @@ export default function AppLayout({ children }: { children: ReactNode }) {
             <Menu className="h-5 w-5" />
           </Button>
           <PageBreadcrumbs />
-          <Button asChild type="button" variant="ghost" size="sm" className="ml-auto gap-2">
+          <div className="ml-auto"><Suspense fallback={null}><DriverOccurrenceNotifications/></Suspense></div>
+          <Button asChild type="button" variant="ghost" size="sm" className="gap-2">
             <Link to={`/help?from=${encodeURIComponent(location.pathname)}`} aria-label="Abrir central de ajuda">
               <CircleHelp aria-hidden="true" className="h-4 w-4" /><span className="hidden sm:inline">Ajuda</span>
             </Link>

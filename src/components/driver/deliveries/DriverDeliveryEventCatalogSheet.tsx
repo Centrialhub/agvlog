@@ -6,9 +6,13 @@ import {
   type DeliveryEventSelection,
   type DriverStop,
   type EventCategory,
+  type EventDef,
+  allowsClosedStopRequest,
 } from './driverDeliveryEvents';
 
 type Props = {
+  additionalEvents?: EventDef[];
+  catalogError?: boolean;
   onCloseAutoFocus?: (event: Event) => void;
   stop: DriverStop | null;
   loading?: boolean;
@@ -24,7 +28,7 @@ const GROUPS: Array<{ category: EventCategory; label: string }> = [
   { category: 'informativo', label: 'Informativo' },
 ];
 
-export function DriverDeliveryEventCatalogSheet({ stop, onClose, onSelect, loading = false, refreshError = false, onRefresh, actionsDisabled = false, onCloseAutoFocus }: Props) {
+export function DriverDeliveryEventCatalogSheet({ additionalEvents = [], catalogError = false, stop, onClose, onSelect, loading = false, refreshError = false, onRefresh, actionsDisabled = false, onCloseAutoFocus }: Props) {
   return (
     <Sheet open={!!stop} onOpenChange={(open) => !open && onClose()}>
       <SheetContent onCloseAutoFocus={onCloseAutoFocus} side="bottom" className="rounded-t-2xl max-h-[85vh] overflow-y-auto">
@@ -37,18 +41,19 @@ export function DriverDeliveryEventCatalogSheet({ stop, onClose, onSelect, loadi
           {onRefresh && <button type="button" onClick={() => void onRefresh()}>Tentar novamente</button>}
         </div>}
         {loading && <p role="status">Atualizando os dados desta entrega. Aguarde antes de lançar um evento.</p>}
-        {stop && isStopTerminal(stop.status) && <p role="alert">Esta parada foi encerrada. Não é possível lançar outro evento.</p>}
+        {catalogError && <p role="alert">Não foi possível carregar os eventos adicionais. Os eventos padrão continuam disponíveis.</p>}
+        {stop && isStopTerminal(stop.status) && <p role="status">Esta parada foi encerrada. Você pode solicitar reentrega sem alterar a baixa anterior.</p>}
         <div className="space-y-4 mt-2">
           {GROUPS.map((group) => (
             <div key={group.category} className="space-y-2">
               <p className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wide">{group.label}</p>
-              {DRIVER_DELIVERY_EVENTS.filter((event) => event.category === group.category).map((event) => {
+              {[...DRIVER_DELIVERY_EVENTS,...additionalEvents].filter((event) => event.category === group.category).map((event) => {
                 const Icon = event.icon;
                 return (
                   <button
                     key={event.key}
                     type="button"
-                    disabled={actionsDisabled || loading || !stop || isStopTerminal(stop.status)}
+                    disabled={actionsDisabled || loading || !stop || (isStopTerminal(stop.status)&&!allowsClosedStopRequest(event.key))}
                     onClick={() => stop && onSelect({ stop, eventKey: event.key })}
                     className="w-full flex items-center gap-3 px-3 py-3 rounded-md border border-border hover:bg-accent active:bg-accent/70 transition-colors"
                   >
