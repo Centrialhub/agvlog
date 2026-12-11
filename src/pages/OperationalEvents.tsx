@@ -2116,9 +2116,10 @@ export default function OperationalEvents() {
       }}>
         <DialogContent className="sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle>Resolver ocorrência</DialogTitle>
+            <DialogTitle>{resolveTarget&&reportDetail(resolveTarget,'event_subtype')==='solicitar_reentrega'?'Encerrar solicitação sem autorizar':'Resolver ocorrência'}</DialogTitle>
           </DialogHeader>
           <div className="space-y-4">
+            {resolveTarget&&reportDetail(resolveTarget,'event_subtype')==='solicitar_reentrega'&&<p className="text-sm">Este encerramento não libera a nota para outra carga. Para liberar, use Autorizar reentrega no detalhe da solicitação.</p>}
             <div className="space-y-2">
               <Label htmlFor="operational-event-resolution">Resolução aplicada</Label>
               <Textarea
