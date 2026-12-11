@@ -9,6 +9,7 @@ import { useToast } from '@/hooks/use-toast';
 import { clientOccurrenceText } from '@/lib/operationalEvents/clientOccurrenceText';
 import {eventDisplayLabel} from '@/lib/operationalEvents/eventDisplayLabel';
 import {Textarea} from '@/components/ui/textarea';
+import {RedeliveryApprovalPanel} from './RedeliveryApprovalPanel';
 import { fmtDateTimeInTimeZone } from '@/lib/utils/formatDate';
 import { EVENT_TYPE_LABELS, SEVERITY_LABELS, type OperationalEvent } from '@/hooks/useOperationalEvents';
 import type { Json } from '@/integrations/supabase/types';
@@ -74,7 +75,7 @@ export function EventDetailDrawer({ event, timeZone, onClose, onResolve, isResol
                 </div>
                 {!event.resolved_at && (
                   <Button size="sm" variant="outline" onClick={() => onResolve(event)} disabled={isResolving}>
-                    <CheckCircle className="h-4 w-4 mr-1 text-success" /> {isResolving ? 'Resolvendo…' : 'Resolver'}
+                    <CheckCircle className="h-4 w-4 mr-1 text-success" /> {isResolving ? 'Resolvendo…' : reportDetail(event,'event_subtype')==='solicitar_reentrega'?'Encerrar sem autorizar':'Resolver'}
                   </Button>
                 )}
               </div>
@@ -95,6 +96,7 @@ export function EventDetailDrawer({ event, timeZone, onClose, onResolve, isResol
               </div>
               <OccurrenceClientText event={event} />
               <ReturnedProductRows details={event.report_details}/>
+              {reportDetail(event,'event_subtype')==='solicitar_reentrega'&&<RedeliveryApprovalPanel key={event.id} eventId={event.id} onApproved={onClose}/>}
               {event.description && (
                 <details className="text-sm bg-background rounded-md border p-3">
                   <summary className="cursor-pointer text-xs text-muted-foreground">Ver relato original</summary>
