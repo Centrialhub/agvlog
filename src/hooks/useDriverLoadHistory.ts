@@ -8,6 +8,7 @@ import {
   type DriverLoadCursor,
 } from '@/lib/driver/driverLoadHistory';
 import type { LoadStatus } from '@/lib/status/loadStatus';
+import {useDriverCompletedLoadVisibility} from './useDriverCompletedLoadVisibility';
 
 export function useDriverLoadHistory(input: {
   driverId?: string;
@@ -20,7 +21,7 @@ export function useDriverLoadHistory(input: {
   const actorId = user?.id;
   const search = input.search.trim() || null;
 
-  return useInfiniteQuery({
+  const history=useInfiniteQuery({
     queryKey: ['driver_load_history', tenantId, actorId, input.driverId, search, input.status],
     enabled: !!tenantId && !!actorId && !!input.driverId,
     retry: false,
@@ -48,4 +49,7 @@ export function useDriverLoadHistory(input: {
       items: mergeDriverLoadHistoryPages(data.pages),
     }),
   });
+  const hidden=useDriverCompletedLoadVisibility(history.data?.items??[],input.driverId);
+  const hiddenTripIds=new Set((history.data?.items??[]).filter(load=>hidden.has(load.id)).flatMap(load=>load.dispatch_trip_loads.map(link=>link.dispatch_trip_id)));
+  return {...history,hiddenTripIds,data:history.data?{...history.data,items:history.data.items.filter(load=>!hidden.has(load.id))}:history.data};
 }

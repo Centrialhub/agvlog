@@ -344,6 +344,7 @@ export default function DriverDeliveries() {
   const loadSelector = <DriverDeliveryLoadSelector key={`${currentTenant?.id}:${user?.id}:${driver?.id}`}
     driverId={driver?.id} tripId={selectedTripId ?? trip?.id} loadNumber={trip?.loads?.load_number} automatic={!selectedTripId}
     online={isOnline} disabled={submitEvent.isPending || !!eventForm || !!correctionStop}
+    onCompleted={()=>navigate('/driver/loads',{replace:true})}
     onSelect={id => {
       if (submitEvent.isPending || eventForm || correctionStop) return;
       const next = new URLSearchParams(searchParams); if (id) next.set('trip',id); else next.delete('trip');
