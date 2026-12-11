@@ -55,3 +55,12 @@ Retorno compatível: voltar o frontend anterior mantém catálogo e comunicaçõ
 - Verificação cumulativa: nove suítes, **170 testes passaram**. ESLint dos arquivos centrais alterados passou. A verificação de tipos dirigida revelou e permitiu corrigir a ordem de `abortSignal` antes de `maybeSingle`; permaneceu apenas a dependência anterior de `Array.at` em `operatorEventPagination.ts` sob o recorte ES2020. O gate geral continua não aprovado pelos erros externos registrados acima.
 - Este complemento continua **local e não publicado**; a migração do catálogo agora inclui o índice de avisos, ainda não aplicado. Não confundir os avisos de ocorrências confirmadas com confirmação de um envio pendente no aparelho.
 - Build cumulativo repetido em 11/12/2026 após a correção da leitura abortável: passou. Acesso de cliente existente: `/auth?access=client`, confirmado no código de Auth; login específico da J. Macedo não foi executado nesta tarefa.
+
+## Promoção autorizada em 11/12
+
+- Usuário autorizou expressamente publicar este pacote: “PUBLICA ... FEZ TESTOU POUBLICOU”, após ser informado de que reentrega, catálogo e avisos ainda estavam locais. Essa autorização excepciona a restrição anterior de publicação desta tarefa. Não inclui o pacote independente de primeiro acesso CNPJ.
+- Base remota reconferida: `52bbb320dff5a379b6b3d89d93c421a8ec5b9f57`, também confirmada no alias público antes da promoção (build `477272b5df1d6265`).
+- Repetição dirigida imediatamente antes de promover: nove suítes, **170/170 testes passaram**. Gate completo continua com as limitações previamente registradas; não houve alteração de workflows ou relaxamento de testes.
+- Forward aplicado por `apply_migration` ao projeto `qcvnsdrbcchaxvawcngk`, nome `driver_event_catalog_and_occurrence_alerts`, versão de ledger **20261211174827**. Arquivo fonte `20261211144157_driver_event_catalog.sql`; diferença de timestamp reconciliada, não reaplicar por `db push`.
+- Contrato live conferido após aplicação: RLS ativo, SELECT somente autenticado, sem INSERT direto autenticado, RPCs executáveis por authenticated e negadas a anon; índice de avisos válido. Verificações security/performance/health completas, sem achado crítico antes e depois. Nenhuma baixa ou mensagem real criada como teste; nenhuma Edge Function publicada.
+- Frontend e smoke final em acompanhamento; atualizar evidência ao confirmar o SHA no alias.
