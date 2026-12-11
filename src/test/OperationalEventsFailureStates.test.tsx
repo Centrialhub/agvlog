@@ -1,6 +1,6 @@
-import { cleanup, render, screen,waitFor } from '@testing-library/react';
+import { cleanup, render, screen,waitFor,fireEvent,within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, afterEach, describe, expect, it, vi } from 'vitest';
 import OperationalEvents from '@/pages/OperationalEvents';
 
 const state = vi.hoisted(() => ({
@@ -52,12 +52,35 @@ vi.mock('@/integrations/supabase/client', () => {
   };
 });
 
+// JSDOM has no layout observer; charts are outside the table filtering contract.
+beforeAll(()=>vi.stubGlobal('ResizeObserver',class {observe(){} unobserve(){} disconnect(){}}));
+afterAll(()=>vi.unstubAllGlobals());
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
 });
 
 describe('OperationalEvents failure states', () => {
+  it('keeps routine deliveries separate and switches the table to redelivery requests',async()=>{
+    state.detail={};state.global={data:[],isPending:false,isError:false};
+    const common={tenant_id:'tenant-1',severity:'low',created_at:'2026-12-11T12:00:00Z',resolved_at:null,description:'Relato QA'};
+    state.filtered={data:[
+      {...common,id:'delivered-qa',event_type:'delivered',report_details:{label:'ENTREGUE'},clients:{company_name:'Cliente entregue QA'}},
+      {...common,id:'redelivery-qa',event_type:'outros',report_details:{label:'SOLICITAR REENTREGA',event_subtype:'solicitar_reentrega'},clients:{company_name:'Cliente reentrega QA'}},
+    ],isLoading:false,isError:false,isFetching:false};
+    render(<MemoryRouter><OperationalEvents/></MemoryRouter>);
+    expect(screen.getByText('Cliente reentrega QA')).toBeVisible();
+    expect(screen.queryByText('Cliente entregue QA')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab',{name:/^Entregues/}));
+    expect(screen.getByText('Cliente entregue QA')).toBeVisible();
+    expect(screen.queryByText('Cliente reentrega QA')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab',{name:/^Reentregas/}));
+    expect(screen.getByText('Cliente reentrega QA')).toBeVisible();
+    expect(screen.queryByText('Cliente entregue QA')).not.toBeInTheDocument();
+    fireEvent.keyDown(screen.getByRole('tab',{name:/^Reentregas/}),{key:'End'});
+    expect(screen.getByRole('tab',{name:/^Todas/})).toHaveAttribute('aria-selected','true');
+    expect(screen.getByText('Cliente entregue QA')).toBeVisible();
+  });
   it('opens the complete notified occurrence independently of table filters and hides it on read failure',async()=>{
     state.global={data:[],isPending:false,isError:false};state.filtered={data:[],isLoading:false,isError:false,isFetching:false};
     state.detail={isFetchedAfterMount:true,error:null,data:{id:'c0000000-0000-4000-8000-000000000001',tenant_id:'tenant-1',event_type:'partial_delivery',severity:'medium',created_at:'2026-12-11T12:00:00Z',resolved_at:null,
@@ -91,7 +114,8 @@ describe('OperationalEvents failure states', () => {
 
     expect(screen.getByText('indisponível')).toBeInTheDocument();
     expect(screen.getByText(/Totais indisponíveis/)).toBeInTheDocument();
-    expect(screen.getAllByText('—')).toHaveLength(4);
+    expect(screen.getAllByText('—').filter(node=>!node.closest('[role="tablist"]'))).toHaveLength(4);
+    expect(within(screen.getByRole('tablist',{name:'Tipos de ocorrência'})).getAllByText('—')).toHaveLength(9);
     expect(screen.getByText('falha geral QA')).toBeInTheDocument();
     expect(screen.getByText('falha filtrada QA')).toBeInTheDocument();
     expect(screen.getByText('Responsabilidade indisponível enquanto a consulta não puder ser confirmada.')).toBeInTheDocument();
