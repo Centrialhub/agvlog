@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { isStopTerminal } from '@/lib/status/stopStatus';
 import { driverOperationalSnapshotStore, type DriverOperationalSnapshot } from '@/lib/driver/driverOperationalOffline';
 import type { DeliveryEventSelection, DriverStop } from '@/components/driver/deliveries/driverDeliveryEvents';
+import {allowsClosedStopRequest} from '@/components/driver/deliveries/driverDeliveryEvents';
 
 export type DeliveryTrip = {
   id: string;
@@ -44,9 +45,10 @@ type Props = {
   error: boolean;
   authoritative: boolean;
   tripStarted: boolean;
+  tripAllowsRedeliveryRequest?: boolean;
 };
 
-export function useDriverDeliverySelection({ scope, stops, pendingStopIds, refreshing, error, authoritative, tripStarted }: Props) {
+export function useDriverDeliverySelection({ scope, stops, pendingStopIds, refreshing, error, authoritative, tripStarted, tripAllowsRedeliveryRequest=false }: Props) {
   const scopeKey = JSON.stringify(scope);
   const generation = useRef({ key: scopeKey, version: 0 });
   if (generation.current.key !== scopeKey) generation.current = { key: scopeKey, version: generation.current.version + 1 };
@@ -72,8 +74,8 @@ export function useDriverDeliverySelection({ scope, stops, pendingStopIds, refre
   const currentFormStop = formStop && !pendingStopIds.has(formStop.id) ? formStop : undefined;
   const openSheets = useRef(false);
   openSheets.current = !!(detailStop || eventCatalogStop || eventForm);
-  const latestState = useRef({ stops, pendingStopIds, refreshing, error, tripStarted });
-  latestState.current = { stops, pendingStopIds, refreshing, error, tripStarted };
+  const latestState = useRef({ stops, pendingStopIds, refreshing, error, tripStarted, tripAllowsRedeliveryRequest });
+  latestState.current = { stops, pendingStopIds, refreshing, error, tripStarted, tripAllowsRedeliveryRequest };
 
   useEffect(() => {
     latestContext.current = context;
@@ -91,12 +93,12 @@ export function useDriverDeliverySelection({ scope, stops, pendingStopIds, refre
     setDetailSelection({ stopId: stop.id, context });
   };
   const openCatalog = (stop: DriverStop) => {
-    if (refreshing || error || pendingStopIds.has(stop.id) || isStopTerminal(stop.status)) return;
+    if (refreshing || error || pendingStopIds.has(stop.id)) return;
     setCatalogSelection({ stopId: stop.id, context }); setDetailSelection(null);
   };
   const selectEvent = (selection: DeliveryEventSelection) => {
     const stop = stops.find(item => item.id === selection.stop.id);
-    if (!stop || refreshing || error || pendingStopIds.has(stop.id) || isStopTerminal(stop.status)) return false;
+    if (!stop || refreshing || error || pendingStopIds.has(stop.id) || (isStopTerminal(stop.status)&&!allowsClosedStopRequest(selection.eventKey))) return false;
     setFormSelection({ stopId: stop.id, eventKey: selection.eventKey, entryMode: selection.entryMode, context, lastKnownStop: stop });
     setDetailSelection(null); setCatalogSelection(null);
     return true;
@@ -107,11 +109,12 @@ export function useDriverDeliverySelection({ scope, stops, pendingStopIds, refre
     if (returnFocus.current?.isConnected) returnFocus.current.focus();
     else pageHeading.current?.focus();
   };
-  const assertCurrentStop = (submittedContext: string, stopId: string | undefined, frozenRetry: boolean) => {
+  const assertCurrentStop = (submittedContext: string, stopId: string | undefined, frozenRetry: boolean, eventKey='') => {
     const state = latestState.current;
     const stop = state.stops.find(item => item.id === stopId);
-    if (submittedContext !== latestContext.current || (!frozenRetry && (!stop || isStopTerminal(stop.status)
-      || state.pendingStopIds.has(stop.id) || state.refreshing || state.error || !state.tripStarted))) {
+    const request=allowsClosedStopRequest(eventKey);
+    if (submittedContext !== latestContext.current || (!frozenRetry && (!stop || (isStopTerminal(stop.status)&&!request)
+      || state.pendingStopIds.has(stop.id) || state.refreshing || state.error || (!state.tripStarted&&!(request&&state.tripAllowsRedeliveryRequest))))) {
       throw new Error('A parada foi encerrada ou reatribuída. Atualize a viagem antes de enviar.');
     }
     return stop;

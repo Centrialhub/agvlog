@@ -40,6 +40,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import { APP_TIME_ZONE, dateInputPickerValue, datePickerInputValue, fmtDateInTimeZone, fmtDateTimeInTimeZone, localDateInputValue, shiftDateInputValue } from '@/lib/utils/formatDate';
 import { operationalEventDateBounds, operationalEventMonthKey, trailingOperationalEventMonths } from '@/lib/operationalEvents/operationalEventDates';
+import {eventDisplayLabel} from '@/lib/operationalEvents/eventDisplayLabel';
 import {
   operationalEventPresetsKey,
   loadOperationalEventPresets,
@@ -329,7 +330,7 @@ export default function OperationalEvents() {
       ];
       const detailRows = baseRows.map((e) => [
         fmtDateTimeInTimeZone(e.created_at, tenantTimezone),
-        EVENT_TYPE_LABELS[e.event_type as keyof typeof EVENT_TYPE_LABELS] || e.event_type || '',
+        eventDisplayLabel(e),
         SEVERITY_LABELS[e.severity] || e.severity || '',
         e.resolved_at ? 'Resolvida' : 'Aberta',
         e.loads?.load_number || '',
@@ -451,7 +452,7 @@ export default function OperationalEvents() {
           case 'near_expiration':
             cur.falta_qtd += 1; cur.falta_valor += v; break;
           default:
-            cur.observacao = (cur.observacao ? cur.observacao + ' | ' : '') + (EVENT_TYPE_LABELS[e.event_type] || e.event_type);
+            cur.observacao = (cur.observacao ? cur.observacao + ' | ' : '') + eventDisplayLabel(e);
         }
         driverMap.set(k, cur);
       }
@@ -634,7 +635,7 @@ export default function OperationalEvents() {
     arr.sort((a, b) => {
       switch (sortKey) {
         case 'created_at': return (new Date(a.created_at).getTime() - new Date(b.created_at).getTime()) * dir;
-        case 'event_type': return cmpStr(EVENT_TYPE_LABELS[a.event_type] || '', EVENT_TYPE_LABELS[b.event_type] || '');
+        case 'event_type': return cmpStr(eventDisplayLabel(a),eventDisplayLabel(b));
         case 'severity': return ((SEVERITY_ORDER[a.severity] || 0) - (SEVERITY_ORDER[b.severity] || 0)) * dir;
         case 'load_number': return cmpStr(a.loads?.load_number || '', b.loads?.load_number || '');
         case 'client': return cmpStr(a.clients?.company_name || '', b.clients?.company_name || '');
@@ -1678,7 +1679,7 @@ export default function OperationalEvents() {
                                   )}
                                 />
                                 <span className="font-medium truncate flex-1" title={ev.description || ''}>
-                                  {EVENT_TYPE_LABELS[ev.event_type] || ev.event_type}
+                                  {eventDisplayLabel(ev)}
                                   {ev.loads?.load_number && (
                                     <span className="text-muted-foreground font-normal"> · Carga {ev.loads.load_number}</span>
                                   )}
@@ -1997,7 +1998,7 @@ export default function OperationalEvents() {
                   key={e.id}
                   role="button"
                   tabIndex={0}
-                  aria-label={`Abrir detalhes da ocorrência ${EVENT_TYPE_LABELS[e.event_type as keyof typeof EVENT_TYPE_LABELS] || e.event_type}`}
+                  aria-label={`Abrir detalhes da ocorrência ${eventDisplayLabel(e)}`}
                   className={`cursor-pointer hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring ${e.resolved_at ? 'opacity-60' : ''}`}
                   onClick={() => setSelectedEvent(e)}
                   onKeyDown={(event) => {
@@ -2009,7 +2010,7 @@ export default function OperationalEvents() {
                   <TableCell className="text-sm font-medium">
                     <div className="flex items-center gap-2">
                       <span className="h-2 w-2 rounded-full" style={{ backgroundColor: TYPE_COLORS[e.event_type] || '#64748b' }} />
-                      {EVENT_TYPE_LABELS[e.event_type as keyof typeof EVENT_TYPE_LABELS] || e.event_type}
+                      {eventDisplayLabel(e)}
                     </div>
                   </TableCell>
                   <TableCell><Badge variant="outline" className={severityColor(e.severity)}>{SEVERITY_LABELS[e.severity] || e.severity}</Badge></TableCell>

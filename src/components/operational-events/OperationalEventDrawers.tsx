@@ -7,6 +7,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from '
 import { DriverConversation, EventConversation } from '@/components/driver/DriverConversation';
 import { useToast } from '@/hooks/use-toast';
 import { clientOccurrenceText } from '@/lib/operationalEvents/clientOccurrenceText';
+import {eventDisplayLabel} from '@/lib/operationalEvents/eventDisplayLabel';
 import {Textarea} from '@/components/ui/textarea';
 import { fmtDateTimeInTimeZone } from '@/lib/utils/formatDate';
 import { EVENT_TYPE_LABELS, SEVERITY_LABELS, type OperationalEvent } from '@/hooks/useOperationalEvents';
@@ -63,7 +64,7 @@ export function EventDetailDrawer({ event, timeZone, onClose, onResolve, isResol
                 <div>
                   <SheetTitle className="flex items-center gap-2">
                     <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: TYPE_COLORS[event.event_type] || '#64748b' }} />
-                    {EVENT_TYPE_LABELS[event.event_type as keyof typeof EVENT_TYPE_LABELS] || event.event_type}
+                    {eventDisplayLabel(event)}
                   </SheetTitle>
                   <SheetDescription>
                     {fmtDateTimeInTimeZone(event.created_at, timeZone)}

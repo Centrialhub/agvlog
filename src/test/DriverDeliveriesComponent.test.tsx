@@ -17,8 +17,10 @@ const mocks=vi.hoisted(() => ({
   offlineCommands:[] as Record<string,unknown>[],
   selectedTrip:null as string|null,
   documents:[] as Record<string,unknown>[],items:[] as Record<string,unknown>[],
+  catalog:[] as Array<{id:string;label:string;enabled:boolean}>,
 }));
 vi.mock('@/hooks/useTenant',()=>({useTenant:()=>({currentTenant:{id:mocks.tenant}})}));
+vi.mock('@/hooks/useDriverEventCatalog',()=>({useDriverEventCatalog:()=>({data:mocks.catalog,isError:false})}));
 vi.mock('@/hooks/useAuth',()=>({useAuth:()=>({user:{id:mocks.actor}})}));
 vi.mock('@/hooks/useOnlineStatus',()=>({useOnlineStatus:()=>mocks.online}));
 vi.mock('@/hooks/useDriverOperationalOffline',()=>({useDriverOperationalOffline:()=>({
@@ -78,6 +80,7 @@ vi.mock('@/integrations/supabase/client',()=>({supabase:{
 }}));
 let client:QueryClient;
 beforeEach(()=>{
+  mocks.catalog=[];
   vi.clearAllMocks();mocks.realSheets=false;mocks.tenant='tenant';mocks.actor='driver-user'; mocks.status='in_transit';mocks.started=true;mocks.pending=false;mocks.readError=false;mocks.selectedTrip=null;
   mocks.online=true;mocks.liveDriver=true;mocks.liveTrip=true;mocks.snapshot=null;
   mocks.documents=[{fiscal_document_id:'invoice',fiscal_documents:{status:'in_transit'}}];mocks.items=[];mocks.offlineCommands=[];
@@ -125,6 +128,26 @@ async function openEvent(label:string){
 
 
 describe('driver deliveries rendered frontend',()=>{
+  it('requests redelivery from a completed trip and a returned invoice without a new delivery outcome',async()=>{
+    mocks.status='completed';mocks.stops=[{...mocks.stops[0],status:'returned'}];
+    mocks.documents=mocks.documents.map(doc=>({...doc,fiscal_documents:{...(doc.fiscal_documents as object),status:'returned'}}));
+    renderPage();fireEvent.keyDown(await screen.findByRole('tab',{name:/Concluídas/}),{key:'Enter'});
+    fireEvent.click(await screen.findByRole('button',{name:/Cliente QA/}));
+    fireEvent.click(screen.getByRole('button',{name:'Lançar evento'}));fireEvent.click(screen.getByRole('button',{name:'SOLICITAR REENTREGA'}));
+    const doc=await screen.findByLabelText('Nota fiscal deste evento *');
+    await waitFor(()=>expect((doc as HTMLSelectElement).value).not.toBe(''));
+    fireEvent.change(screen.getByLabelText('Observações'),{target:{value:'Cliente pediu nova tentativa amanhã'}});
+    const button=screen.getByRole('button',{name:'Lançar evento'});await waitFor(()=>expect(button).toBeEnabled());fireEvent.click(button);
+    await waitFor(()=>expect(mocks.create).toHaveBeenCalledWith(expect.objectContaining({eventKey:'outros',
+      details:expect.objectContaining({event_subtype:'solicitar_reentrega',target_document_id:(doc as HTMLSelectElement).value})})));
+  });
+  it('shows an administrator event in the driver catalog with its own label and document',async()=>{
+    mocks.catalog=[{id:'c0000000-0000-4000-8000-000000000001',label:'Aguardando descarga',enabled:true}];
+    await openEvent('Aguardando descarga');
+    expect(await screen.findByLabelText('Nota fiscal deste evento *')).toBeInTheDocument();
+    expect(screen.getByText('Aguardando descarga')).toBeInTheDocument();
+    mocks.catalog=[];
+  });
   it('associates boleto fields with their visible labels',async()=>{
     await openEvent('ATUALIZAR BOLETO');
     for(const label of ['Novo vencimento sugerido','Detalhe / motivo']){
@@ -351,7 +374,7 @@ describe('live delivery selection and refresh',()=>{
     await openDetail();expect(screen.getByText('Saída não registrada')).toBeInTheDocument();
     await updateStops([{...mocks.stops[0],status:'delivered',actual_departure_at:'2026-10-06T12:34:00Z',dispatch_stop_documents:[{fiscal_documents:{invoice_number:null,reference_number:'443659'}}]}]);
     expect(screen.getByText('Outro: 443659')).toBeInTheDocument();expect(screen.getByText(/06\/10\/2026/)).toBeInTheDocument();
-    expect(screen.getByRole('button',{name:'TudoEntregue'})).toBeDisabled();expect(screen.getByRole('button',{name:/^(Lançar evento|Confirmar entrega)$/})).toBeDisabled();
+    expect(screen.getByRole('button',{name:'TudoEntregue'})).toBeDisabled();expect(screen.getByRole('button',{name:/^(Lançar evento|Confirmar entrega)$/})).toBeEnabled();
   });
   it('makes refresh visible and disables actions until a delayed response arrives',async()=>{
     await openDetail();let finish!:(value:unknown)=>void;
@@ -367,11 +390,12 @@ describe('live delivery selection and refresh',()=>{
     expect(screen.queryByText('Entrega',{selector:'h2'})).not.toBeInTheDocument();
     await updateStops(mocks.stops);expect(screen.queryByText('Entrega',{selector:'h2'})).not.toBeInTheDocument();
   });
-  it('updates the selected catalog and blocks all actions after terminal update',async()=>{
+  it('updates the selected catalog and keeps only redelivery requests available after terminal update',async()=>{
     await openDetail();fireEvent.click(screen.getByRole('button',{name:/^(Lançar evento|Confirmar entrega)$/}));
     await updateStops([{...mocks.stops[0],status:'cancelled'}]);
-    expect(screen.getByRole('alert')).toHaveTextContent('Esta parada foi encerrada');
+    expect(screen.getByRole('status')).toHaveTextContent('Esta parada foi encerrada');
     expect(screen.getByRole('button',{name:'ENTREGUE'})).toBeDisabled();expect(screen.getByRole('button',{name:'OUTROS'})).toBeDisabled();
+    expect(screen.getByRole('button',{name:'SOLICITAR REENTREGA'})).toBeEnabled();
   });
   it('renders the latest client and document in an open form while preserving proof fields',async()=>{
     await openDelivery();fireEvent.change(screen.getByLabelText(/Recebedor/),{target:{value:'Recebedor preservado'}});

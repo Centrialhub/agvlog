@@ -91,7 +91,7 @@ export function DriverDeliveryDetailSheet({ stop, onClose, onOpenCatalog, onSele
                 size="lg"
                 className="flex-1"
                 onClick={() => onOpenCatalog(stop)}
-                disabled={actionsDisabled || loading || isStopTerminal(stop.status)}
+                disabled={actionsDisabled || loading}
               >
                 <PenLine className="h-4 w-4 mr-1.5" /> Lançar evento
               </Button>

@@ -24,7 +24,8 @@ import { DriverDeliveryEventFormSheet } from '@/components/driver/deliveries/Dri
 import { DriverDeliveryDetailSheet } from '@/components/driver/deliveries/DriverDeliveryDetailSheet';
 import { DriverDeliveryStopList } from '@/components/driver/deliveries/DriverDeliveryStopList';
 import { useDriverDeliveryStopsView } from '@/hooks/useDriverDeliveryStopsView';
-import { getDriverDeliveryEvent, type DeliveryEventSelection, type DriverStop, type StopProduct } from '@/components/driver/deliveries/driverDeliveryEvents';
+import { getDriverDeliveryEvent, customDriverEvents, allowsClosedStopRequest, type DeliveryEventSelection, type DriverStop, type StopProduct } from '@/components/driver/deliveries/driverDeliveryEvents';
+import {useDriverEventCatalog} from '@/hooks/useDriverEventCatalog';
 import { driverOperationalSnapshotStore, type DriverOperationalSnapshot } from '@/lib/driver/driverOperationalOffline';
 import { useDriverOperationalOffline } from '@/hooks/useDriverOperationalOffline';
 import { useDriverDeliverySelection, useDriverDeliverySnapshotPersistence, stopFromSnapshot, tripFromSnapshot, type DeliveryTrip } from '@/hooks/useDriverDeliverySelection';
@@ -142,6 +143,7 @@ export default function DriverDeliveries() {
     scope: [currentTenant?.id, user?.id, driver?.id, trip?.id], stops: effectiveStops, pendingStopIds,
     refreshing: stopContextRefreshing, error: stopContextError,
     tripStarted: !!trip && isDriverTripStarted(trip.status, trip.actual_start_at),
+    tripAllowsRedeliveryRequest: trip?.status==='completed'&&!!trip.actual_start_at,
     authoritative: stopsQuery.data !== undefined && !stopsQuery.isFetching && !stopsQuery.isError,
   });
   const { context: selectionContext, latestContext, detailStop, eventCatalogStop, eventForm, currentFormStop,
@@ -150,7 +152,9 @@ export default function DriverDeliveries() {
     submissionRef.current = null; setSubmissionLocked(false); setLastEventId(null);setCorrectionStop(null);
   }, [selectionContext]);
   const draft = useDriverDeliveryEventDraft();
-  const eventDefinition = getDriverDeliveryEvent(eventForm?.eventKey ?? '');
+  const eventCatalog=useDriverEventCatalog();
+  const additionalEvents=customDriverEvents(eventCatalog.data??[]);
+  const eventDefinition = getDriverDeliveryEvent(eventForm?.eventKey ?? '',additionalEvents);
 
   // Read the exact allocation/attempt: one invoice may have items on several trips.
   const productsQuery = useQuery<StopProduct[]>({
@@ -176,7 +180,7 @@ export default function DriverDeliveries() {
   const cachedStopProducts = eventForm?.stop.id && snapshotForTrip
     ? snapshotForTrip.deliveryItemsByStop?.[eventForm.stop.id] ?? [] : [];
   const allStopProducts = productsQuery.data ?? cachedStopProducts;
-  const stopProducts = getDriverDeliveryEvent(eventForm?.eventKey ?? '')?.category === 'finalizador'
+  const stopProducts = eventDefinition?.category === 'finalizador'
     ? allStopProducts.filter(item => !isDocumentTerminal(item.documentStatus) && (!draft.documentId || item.fiscalDocumentId===draft.documentId)) : allStopProducts;
 
   const totalReturnValue = stopProducts.reduce((sum, p) => {
@@ -218,7 +222,7 @@ export default function DriverDeliveries() {
   const currentFiscalSnapshot = activeFiscalSnapshotQuery.data
     ?? (eventForm?.stop.id ? deliveryFiscalSnapshotQuery.data?.[eventForm.stop.id]
       ?? snapshotForTrip?.deliveryFiscalSnapshotsByStop?.[eventForm.stop.id] : undefined);
-  const documentOptions=useDriverDeliveryDocuments(currentFiscalSnapshot,allStopProducts,eventDefinition?.category==='finalizador',draft.documentId,draft.setDocumentId,eventForm?.stop.dispatch_stop_documents);
+  const documentOptions=useDriverDeliveryDocuments(currentFiscalSnapshot,allStopProducts,eventDefinition?.category==='finalizador'||!!eventDefinition?.requiresDocument,draft.documentId,draft.setDocumentId,eventForm?.stop.dispatch_stop_documents,!!eventDefinition?.requiresDocument);
 
   useDriverDeliverySnapshotPersistence({
     tenantId: currentTenant?.id, actorId: user?.id, driver, trip: liveTrip, stops: stopsQuery.data,
@@ -247,10 +251,10 @@ export default function DriverDeliveries() {
   };
   const submitEvent = useMutation({
     mutationFn: async (context: string) => {
-      const assertCurrent = () => assertCurrentStop(context, eventForm?.stop.id, !!submissionRef.current);
+      const assertCurrent = () => assertCurrentStop(context, eventForm?.stop.id, !!submissionRef.current,eventForm?.eventKey);
       assertCurrent();
       if (!eventForm || !trip || !currentTenant) throw new Error('Sem viagem ou evento selecionado.');
-      if (!submissionRef.current && (!currentFormStop || isStopTerminal(currentFormStop.status))) {
+      if (!submissionRef.current && (!currentFormStop || (isStopTerminal(currentFormStop.status)&&!allowsClosedStopRequest(eventForm.eventKey)))) {
         throw new Error('A parada foi encerrada ou reatribuída. Atualize a viagem antes de enviar.');
       }
       if (eventForm.eventKey === 'chegada_no_cliente') {
@@ -260,8 +264,9 @@ export default function DriverDeliveries() {
         return {arrival:true as const,queued:arrival.queued};
       }
       if (!submissionRef.current) {
-        const def = getDriverDeliveryEvent(eventForm.eventKey);
+        const def = getDriverDeliveryEvent(eventForm.eventKey,additionalEvents);
         if (!def) throw new Error('Evento inválido.');
+        if(def.requiresDocument&&!documentOptions.some(doc=>doc.id===draft.documentId))throw new Error('Selecione a nota fiscal deste evento.');
         if(def.category==='finalizador' && !currentFiscalSnapshot?.documents.some(doc=>doc.document_id===draft.documentId && !isDocumentTerminal(doc.status)))throw new Error('Selecione a nota fiscal desta baixa.');
         if(eventForm.entryMode==='all_delivered' && !draft.receiptScan?.quality.accepted)throw new Error('Fotografe o canhoto desta nota para confirmar Tudo Entregue.');
         const reason = [draft.notes.trim(),draft.returnReason.trim(),draft.discountReason.trim(),draft.boletoNote.trim()].filter(Boolean).join('\n');
@@ -278,10 +283,11 @@ export default function DriverDeliveries() {
         if(def.category==='finalizador'&&!fiscalSnapshot)throw new Error('O snapshot fiscal desta parada não está disponível. Conecte-se antes de confirmar.');
         const stopAtSubmission = assertCurrent();
         submissionRef.current = createDeliverySubmission({tenantId:currentTenant.id,actorId:user!.id,tripId:trip.id,stopId:eventForm.stop.id,
-          expectedStatus:stopAtSubmission!.status,eventKey:def.key,photos:draft.photos,receiptScan:draft.receiptScan?confirmReceiptScanQuality(draft.receiptScan):null,signatureDataUrl:draft.signatureDataUrl,details:{
+          expectedStatus:stopAtSubmission!.status,eventKey:def.catalogEventId||def.key==='solicitar_reentrega'?'outros':def.key,photos:draft.photos,receiptScan:draft.receiptScan?confirmReceiptScanQuality(draft.receiptScan):null,signatureDataUrl:draft.signatureDataUrl,details:{
             event_subtype:def.key,event_label:def.label,notes:reason,return_reason:draft.returnReason.trim() || null,
+            ...(def.catalogEventId?{catalog_event_id:def.catalogEventId}:{}),
             entry_mode:eventForm.entryMode ?? 'event',
-            ...(def.category==='finalizador'?{target_document_id:draft.documentId}:{}),
+            ...(def.category==='finalizador'||def.requiresDocument?{target_document_id:draft.documentId}:{}),
             receiver_name:draft.receiverName.trim() || null,receiver_document:draft.receiverDoc.trim() || null,
             ...(['delivered','partial_delivery'].includes(deliveryOutcome(def.key) ?? '') ? {delivery_date:draft.deliveryDate} : {}),
             latitude:null,longitude:null,accuracy_m:null,
@@ -385,11 +391,12 @@ export default function DriverDeliveries() {
   const fiscalSnapshotError = activeFiscalSnapshotQuery.error ?? (!isOnline && !hasFiscalSnapshot
     ? new Error('O snapshot fiscal desta parada ainda não foi salvo no aparelho. Conecte-se antes de confirmar a entrega.') : null);
   const fiscalSnapshotLoading = activeFiscalSnapshotQuery.isLoading && !hasFiscalSnapshot;
-  const canSubmit = !!def && isDriverTripStarted(trip.status,trip.actual_start_at)
+  const canSubmit = !!def && (isDriverTripStarted(trip.status,trip.actual_start_at)||(allowsClosedStopRequest(def.key)&&trip.status==='completed'&&!!trip.actual_start_at))
     && (def.category!=='finalizador' || documentOptions.some(doc=>doc.id===draft.documentId))
+    && (!def.requiresDocument || documentOptions.some(doc=>doc.id===draft.documentId))
     && (eventForm?.entryMode!=='all_delivered' || !!draft.receiptScan?.quality.accepted)
     && (!['delivered','partial_delivery'].includes(mappedOutcome ?? '') || isValidDeliveryDate(draft.deliveryDate))
-    && !!currentFormStop && !isStopTerminal(currentFormStop.status) && !stopContextRefreshing && !stopContextError
+    && !!currentFormStop && (!isStopTerminal(currentFormStop.status)||allowsClosedStopRequest(def.key)) && !stopContextRefreshing && !stopContextError
     && (!def.requiresReceiver || draft.receiverName.trim().length>=2)
     && (!draft.receiptScan || !!draft.receiptScan.quality.accepted)
     && (!def.requiresPhoto || draft.photos.length>0) && (!def.requiresSignature || !!draft.signatureDataUrl)
@@ -433,6 +440,8 @@ export default function DriverDeliveries() {
       />
 
       <DriverDeliveryEventCatalogSheet
+        additionalEvents={additionalEvents}
+        catalogError={eventCatalog.isError}
         stop={eventCatalogStop}
         loading={stopContextRefreshing}
         refreshError={stopContextError}

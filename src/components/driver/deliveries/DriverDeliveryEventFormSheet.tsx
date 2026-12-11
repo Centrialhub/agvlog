@@ -16,6 +16,7 @@ import type { DriverDeliveryEventDraft } from '@/hooks/useDriverDeliveryEventDra
 import { DriverDeliveryProductsField } from './DriverDeliveryProductsField';
 import {
   getStopOrderNumber,
+  allowsClosedStopRequest,
   type DeliveryEventSelection,
   type DriverStop,
   type EventDef,
@@ -104,8 +105,9 @@ export function DriverDeliveryEventFormSheet({
             </div>
 
             <fieldset disabled={submitting || submissionLocked || stopsLoading} className="space-y-4 disabled:opacity-70">
-              {def.category==='finalizador' && <div className="space-y-2">
-                <Label htmlFor="delivery-document-target">Nota fiscal desta baixa *</Label>
+              {def.key==='solicitar_reentrega'&&<p className="rounded-md bg-primary/10 p-3 text-sm">Informe a nota e o motivo. A operação organizará a nova tentativa; esta solicitação não altera a baixa anterior.</p>}
+              {(def.category==='finalizador'||def.requiresDocument) && <div className="space-y-2">
+                <Label htmlFor="delivery-document-target">{def.category==='finalizador'?'Nota fiscal desta baixa *':'Nota fiscal deste evento *'}</Label>
                 <select id="delivery-document-target" className="flex h-11 w-full rounded-md border bg-background px-3 text-sm" value={draft.documentId} onChange={event=>{
                   draft.setDocumentId(event.target.value);draft.setReceiptScan(null);draft.setReturnedItems({});
                   for(let index=draft.photos.length-1;index>=0;index--)draft.removePhoto(index);
@@ -277,7 +279,7 @@ export function DriverDeliveryEventFormSheet({
                 <Button variant="outline" type="button" onClick={() => void refetchProducts()}>Recarregar itens</Button>
               </div>
             )}
-            {!submissionLocked && (!currentStop || isStopTerminal(currentStop.status)) && <p role="alert" className="text-sm">A parada foi encerrada ou reatribuída. Os campos preenchidos foram preservados.</p>}
+            {!submissionLocked && (!currentStop || (isStopTerminal(currentStop.status)&&!allowsClosedStopRequest(def.key))) && <p role="alert" className="text-sm">A parada foi encerrada ou reatribuída. Os campos preenchidos foram preservados.</p>}
             {mappedOutcome && <p className="text-sm text-muted-foreground">Você pode registrar de qualquer local. {photoRequired?'Em Tudo Entregue, fotografe o canhoto de cada nota.':'No lançamento de evento, a foto é opcional.'}</p>}
             {mappedOutcome === 'partial_delivery' && !(totalReturnedQuantity > 0 && totalReturnedQuantity < totalProductQuantity) && <p role="alert" className="text-sm">Na entrega parcial, devolva uma quantidade maior que zero e menor que o total.</p>}
             {def.key !== 'entregue' && def.key !== 'chegada_no_cliente' && reason.length < 3 && <p className="text-sm">Informe um motivo ou descrição com pelo menos três caracteres.</p>}
