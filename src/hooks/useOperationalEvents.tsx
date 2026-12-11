@@ -21,7 +21,25 @@ export const EVENT_TYPES = [
 
 export type OperationalEventType = typeof EVENT_TYPES[number];
 
-export const EVENT_TYPE_LABELS: Record<OperationalEventType, string> = {
+export const EVENT_TYPE_LABELS: Record<string, string> = {
+  delivered: 'Entregue',
+  returned: 'Devolução',
+  outros: 'Outros',
+  refused: 'Recusada',
+  failed: 'Não entregue',
+  delivery_completed: 'Entrega concluída',
+  delivery_failed: 'Entrega não realizada',
+  entregue: 'Entregue',
+  avaria: 'Avaria',
+  devolucao_parcial: 'Devolução parcial',
+  devolucao_total: 'Devolução total',
+  cliente_recusou: 'Cliente recusou',
+  cliente_estava_fora: 'Cliente ausente',
+  chegada_no_cliente: 'Chegada ao cliente',
+  solicitar_reentrega: 'Solicitação de reentrega',
+  solicitar_desconto: 'Solicitação de desconto',
+  atualizar_boleto: 'Atualização de boleto',
+  coleta_realizada: 'Coleta realizada',
   missing_goods: 'Falta de Mercadoria (fechada)',
   missing_goods_fractional: 'Falta de Mercadoria (fracionado)',
   wrong_quantity: 'Quantidade Errada',
