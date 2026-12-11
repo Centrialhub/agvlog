@@ -1,0 +1,11 @@
+# Atualização da conversa da ocorrência — 11/12/2026
+
+Base `c599b65e7a2392de804c9a15955738c912ac1061`. Usuário relatou botão Atualizar conversa sem retorno e perguntou o significado de Resolver.
+
+- Atualização manual agora valida primeiro o contexto e depois as mensagens, com limite de 15 s por leitura, trava contra clique duplo, botão Atualizando e confirmação explícita. História vazia é informada como conversa da ocorrência sem mensagens; não importa mensagens do chat geral.
+- Erro fica visível, não é tratado como histórico vazio ou sucesso; rascunho permanece. Conteúdo antigo fica oculto durante a conferência/falha; envio exige contexto validado. Nenhuma mudança de Auth, RLS, RPC, UUID ou outbox.
+- Janela de detalhe reserva área flexível para conversa e campo de escrita; metadados têm rolagem própria até 40dvh, histórico rola separado e compositor permanece acessível no layout compacto. Texto de destinatário continua identificando o público da ocorrência.
+- Resolver renomeado para **Encerrar ocorrência**. Confirmação explica que registra a solução e tira a ocorrência das pendências, sem alterar a baixa ou devolver a NF a outra carga. Reentrega mantém Autorizar separado de Encerrar sem autorizar.
+- **30 testes passaram** em quatro suítes focadas: chat de ocorrência ligado a SQL nativo (incluindo atualização vazia, falha, retry e rascunho preservado), chat geral ligado a SQL nativo, falhas de ocorrências e seletor/rascunhos do chat. ESLint e diff check passaram; build passou em **27,71 s**.
+- Rodada adicional encontrou cinco testes antigos em `agentChatFrontendDatabase.test.tsx` procurando botões de atendentes que foram substituídos pelo seletor publicado no PR77; falham antes de executar a ação de chat. A tela de seleção não foi alterada neste delta e as assertions não foram reduzidas. Não declarar gate completo aprovado; essa adaptação da suíte permanece fora deste ajuste.
+- Sem mensagens reais de teste, banco/Edge novos ou alterações de entrega. Retorno por frontend anterior. Publicação conforme orientação vigente de testar e publicar; confirmar identidade no alias. Smoke visual/autenticado real ainda não executado; testes DOM não medem o posicionamento em pixels do aparelho.
