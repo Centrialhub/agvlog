@@ -8,7 +8,7 @@ type Item={source_item_id:string;item_description:string;pallet_count:string;wei
 export function RedeliveryApprovalPanel({eventId,onApproved}:{eventId:string;onApproved?:()=>void}){
   const api=useDriverRedeliveryApproval(eventId);const {toast}=useToast();
   const [open,setOpen]=useState(false),[review,setReview]=useState<ApprovalReview|null>(null),[items,setItems]=useState<Item[]>([]);
-  const [reason,setReason]=useState('Autorizada nova programação conforme solicitação do motorista.');
+  const [reason,setReason]=useState('Autorizada nova programação conforme solicitação registrada.');
   const [checked,setChecked]=useState(false),[error,setError]=useState<string|null>(null);
   if(!api.allowed)return null;
   const refreshReview=()=>{

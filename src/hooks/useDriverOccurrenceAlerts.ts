@@ -11,7 +11,7 @@ const rowSchema=z.object({id:z.string().uuid(),tenant_id:z.string().uuid(),event
 export type DriverOccurrenceAlert=z.infer<typeof rowSchema>;
 export async function readDriverOccurrenceAlerts(tenant:string,signal?:AbortSignal){
  const {data,error}=await supabase.from('operational_events').select('id,tenant_id,event_type,description,label:report_details->>label,event_label:report_details->>event_label,created_at,resolved_at')
-  .eq('tenant_id',tenant).eq('payload->>source','driver_app').is('resolved_at',null).neq('event_type','delivered')
+  .eq('tenant_id',tenant).or('payload->>source.eq.driver_app,and(payload->>source.eq.operation,report_details->>event_subtype.eq.solicitar_reentrega)').is('resolved_at',null).neq('event_type','delivered')
   .order('created_at',{ascending:false}).order('id',{ascending:false}).limit(30).abortSignal(signal??new AbortController().signal);
  if(error)throw error;
  const rows=z.array(rowSchema).max(30).parse(data);

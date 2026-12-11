@@ -1,3 +1,4 @@
+import {OperationRedeliveryRequest} from './OperationRedeliveryRequest';
 import {useEffect,useState} from 'react';
 import {useAuth} from '@/hooks/useAuth';import {useTenant} from '@/hooks/useTenant';
 import {useRedelivery,useRedeliveryContext} from '@/hooks/useRedelivery';
@@ -10,6 +11,7 @@ export function RedeliveryDialog({documentId,loadId,invoiceNumber,onClose,onConf
  const context=useRedeliveryContext(documentId);const api=useRedelivery();const {user}=useAuth();const {currentTenant}=useTenant();
  const [selected,setSelected]=useState<RedeliveryContext|null>(null);const [items,setItems]=useState<Draft[]>([]);const [reason,setReason]=useState('');const [error,setError]=useState<string|null>(null);
  useEffect(()=>{setSelected(null);setItems([]);setReason('');setError(null);},[documentId,loadId,user?.id,currentTenant?.id]);
+ const manualRequest=context.data?.blocking_reason==='redelivery_requires_recorded_outcome'&&context.data.load_id===loadId;
  const pending=api.pending.find(row=>row.payload.document_id===documentId);const changed=!!selected&&selected.revision!==context.data?.revision;
  const frozen=api.isPending||!!pending||!!api.recoveryError;
  const review=()=>{const c=context.data;if(!c?.can_request||!c.remainder||c.load_id!==loadId)return;
@@ -33,6 +35,7 @@ export function RedeliveryDialog({documentId,loadId,invoiceNumber,onClose,onConf
   {context.error?<p role="alert">{getErrorMessage(context.error,'Falha ao carregar saldo.')} <Button variant="outline" onClick={()=>void context.refetch()}>Tentar novamente</Button></p>:null}
   {context.data&&!context.data.can_request?<p role="status">{redeliveryMessage(new Error(context.data.blocking_reason||'requires_undelivered_balance'))}</p>:null}
   {context.data?.can_request&&context.data.load_id!==loadId?<p role="alert">A nota não pertence mais a esta carga. Consulte sua alocação atual.</p>:null}
+  {manualRequest&&!pending&&!api.recoveryError?<OperationRedeliveryRequest key={`${currentTenant?.id}:${user?.id}:${documentId}`} documentId={documentId} loadId={loadId} revision={context.data!.revision} onClose={onClose}/>:<>
   <Button variant="outline" disabled={frozen||context.isFetching||!context.data?.can_request||context.data.load_id!==loadId} onClick={review}>Revisar saldo atual</Button>
   {selected?.financial_review?<p className="text-sm">O acerto anterior ({selected.financial_review.status}) será preservado. O frete não será reaproveitado automaticamente na nova viagem.</p>:null}
   {items.map((item,index)=><fieldset key={item.source_item_id} disabled={frozen} className="space-y-2 rounded border p-3"><legend>Item {index+1} — saldo {selected?.remainder?.items[index].remaining_quantity} de {selected?.remainder?.items[index].quantity}</legend>
@@ -44,6 +47,6 @@ export function RedeliveryDialog({documentId,loadId,invoiceNumber,onClose,onConf
   {changed?<p role="alert">O saldo mudou. Revise o saldo atual antes de confirmar; a justificativa foi preservada.</p>:null}
   {pending?<p role="alert">Há pedido sem confirmação. Não envie outra reentrega. <Button disabled={api.isPending} onClick={()=>void recover()}>Recuperar reentrega</Button></p>:null}
   {api.recoveryError?<p role="alert">{api.recoveryError}</p>:null}{error?<p role="alert">{error}</p>:null}
-  <DialogFooter><Button variant="outline" disabled={api.isPending} onClick={onClose}>Fechar</Button><Button disabled={frozen||changed||!valid||context.isFetching} onClick={()=>void submit()}>Confirmar reentrega</Button></DialogFooter>
+  <DialogFooter><Button variant="outline" disabled={api.isPending} onClick={onClose}>Fechar</Button><Button disabled={frozen||changed||!valid||context.isFetching} onClick={()=>void submit()}>Confirmar reentrega</Button></DialogFooter></>}
  </DialogContent></Dialog>;
 }
