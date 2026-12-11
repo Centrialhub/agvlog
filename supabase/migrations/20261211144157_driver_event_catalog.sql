@@ -99,3 +99,7 @@ begin
 end;$fn$;
 revoke all on function public.driver_record_catalog_event_v1(uuid,uuid,jsonb,uuid) from public,anon,service_role;
 grant execute on function public.driver_record_catalog_event_v1(uuid,uuid,jsonb,uuid) to authenticated;
+
+-- Bounded global inbox: avoid scanning routine delivered events every poll.
+create index operational_events_driver_alerts_idx on public.operational_events(tenant_id,created_at desc,id desc)
+ where resolved_at is null and payload->>'source'='driver_app' and event_type<>'delivered';

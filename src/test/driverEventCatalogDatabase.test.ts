@@ -13,6 +13,7 @@ const details=(custom=false)=>({event_label:custom?'Aguardando descarga':'SOLICI
 const record=(custom=false,payload=details(custom),request=i.request)=>db.query('select public.driver_record_catalog_event_v1($1,$2,$3,$4) result',[i.stop,custom?event:null,JSON.stringify(payload),request]);
 beforeAll(async()=>{
  db=await createDeliveryDatabase();
+ await db.exec('alter table public.operational_events add column created_at timestamptz default now(),add column resolved_at timestamptz;');
  await db.exec(`create schema private;create table tenants(id uuid primary key);insert into tenants values('${i.tenant}'),('${other}');
  create table tenant_memberships(tenant_id uuid,user_id uuid,role text,active boolean);
  insert into tenant_memberships values('${i.tenant}','${admin}','admin',true),('${i.tenant}','${i.user}','driver',true);
@@ -64,4 +65,13 @@ it('does not accept a photo outside the selected stop and preserves idempotency 
  await expect(record(false,{...details(),photo_paths:['other-tenant/photo.jpg']})).rejects.toThrow('event_photo_not_in_stop');
  await record();
  await expect(record(false,{...details(),notes:'Outra solicitação'})).rejects.toMatchObject({code:'23505'});
+});
+it('uses the bounded alert index without scanning ordinary completed deliveries',async()=>{
+ await db.exec(`reset role;
+ insert into operational_events(tenant_id,event_type,payload,created_at) select '${i.tenant}','delivered','{"source":"driver_app"}'::jsonb,now() from generate_series(1,2000);
+ insert into operational_events(tenant_id,event_type,payload,created_at) select '${i.tenant}','partial_delivery','{"source":"driver_app"}'::jsonb,now()+n*interval '1 second' from generate_series(1,10) n;
+ insert into operational_events(tenant_id,event_type,payload,created_at) values('${other}','partial_delivery','{"source":"driver_app"}'::jsonb,now());analyze operational_events;`);
+ const query="select id from operational_events where tenant_id=$1 and resolved_at is null and payload->>'source'='driver_app' and event_type<>'delivered' order by created_at desc,id desc limit 30";
+ expect((await db.query(query,[i.tenant])).rows).toHaveLength(10);
+ expect(JSON.stringify((await db.query('explain (format json) '+query,[i.tenant])).rows)).toContain('operational_events_driver_alerts_idx');
 });

@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen,waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import OperationalEvents from '@/pages/OperationalEvents';
@@ -8,7 +8,9 @@ const state = vi.hoisted(() => ({
   filtered: {} as Record<string, unknown>,
   invalidateQueries: vi.fn(),
   toast: vi.fn(),
+  detail:{} as Record<string,unknown>,
 }));
+vi.mock('@/hooks/useDriverOccurrenceAlerts',()=>({useDriverOccurrenceDetail:()=>state.detail}));
 
 vi.mock('@/hooks/useOperationalEvents', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/hooks/useOperationalEvents')>();
@@ -56,6 +58,18 @@ afterEach(() => {
 });
 
 describe('OperationalEvents failure states', () => {
+  it('opens the complete notified occurrence independently of table filters and hides it on read failure',async()=>{
+    state.global={data:[],isPending:false,isError:false};state.filtered={data:[],isLoading:false,isError:false,isFetching:false};
+    state.detail={isFetchedAfterMount:true,error:null,data:{id:'c0000000-0000-4000-8000-000000000001',tenant_id:'tenant-1',event_type:'partial_delivery',severity:'medium',created_at:'2026-12-11T12:00:00Z',resolved_at:null,
+      description:'Duas unidades devolvidas por avaria',report_details:{label:'DEVOLUÇÃO PARCIAL',returned_product_rows:[{description:'Produto QA',quantity_returned:2,unit:'UN'}]},fiscal_documents:{invoice_number:'636421'}}};
+    const view=render(<MemoryRouter initialEntries={['/events?event=c0000000-0000-4000-8000-000000000001']}><OperationalEvents/></MemoryRouter>);
+    expect(await screen.findByRole('heading',{name:'DEVOLUÇÃO PARCIAL'})).toBeInTheDocument();
+    expect((screen.getByRole('textbox',{name:'Texto da ocorrência para cliente'}) as HTMLTextAreaElement).value).toContain('NF: 636421');
+    expect((screen.getByRole('textbox',{name:'Texto da ocorrência para cliente'}) as HTMLTextAreaElement).value).toContain('Produto QA — quantidade informada: 2 UN');
+    state.detail={...state.detail,error:new Error('Sessão expirada')};view.rerender(<MemoryRouter><OperationalEvents/></MemoryRouter>);
+    await waitFor(()=>expect(screen.queryByRole('heading',{name:'DEVOLUÇÃO PARCIAL'})).not.toBeInTheDocument());
+    expect(screen.getByRole('alert')).toHaveTextContent('Não foi possível abrir esta ocorrência');state.detail={};
+  });
   it('never turns failed total and filtered reads into zero counts or empty reports', () => {
     state.global = {
       data: undefined,
