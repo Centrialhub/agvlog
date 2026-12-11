@@ -1,0 +1,10 @@
+# Ocultar cargas concluídas do motorista — 11/12/2026
+
+Base `e5b56afbd468037b0c80f00c8e43dda5e67095ff`. Usuário pediu que cargas finalizadas, totalmente entregues e sem pendências desapareçam apenas do aplicativo do motorista, mantendo todos os dados no admin.
+
+- Filtro de apresentação compartilhado por Minhas Cargas e seletor de Entregas. Requer carga entregue, todas as viagens canônicas concluídas, paradas existentes e todas entregues, nenhuma ocorrência aberta visível no escopo da viagem e nenhum envio local pendente dessa viagem.
+- Confirmação usa leituras autenticadas com tenant explícito, RLS existente e paginação completa. Política live `_driver_trip_ids` inclui viagens concluídas do próprio motorista, sem limite de status; conferidas as políticas de SELECT sem modificar ACL. Sem RPC/migração/Edge nova.
+- Confere outbox atual e registros legados de entregas; anexos, UUIDs e histórico não são apagados. Evento local de mudança força nova conferência antes de ocultar; erro/armazenamento ilegível/evidência ausente mantém a carga visível. Correções, devoluções, paradas pendentes, ocorrências abertas e sincronização pendente impedem ocultação.
+- Carga selecionada que passa a estar concluída e conferida volta à lista do motorista após fechar o formulário; invalidação após baixa também atualiza histórico e visibilidade. Início já lista viagens ativas e exclui cargas terminais. Consulta e registros administrativos continuam intactos.
+- **165 testes distintos passaram** em sete suítes, incluindo entregas, submissão/outbox, histórico, seções e regra de ocultação. Três testes novos de hook exercitam consulta por tenant/ator, pendência local e falha remota. ESLint e diff check passaram. Build de promoção passou em **40,02 s**, incluindo identificação da viagem em comandos locais.
+- Retorno por frontend anterior, sem compensação SQL ou restauração de registros. Alteração de interface, sem confirmação de entrega artificial. Publicação conforme orientação vigente de testar e publicar; confirmar SHA no alias.

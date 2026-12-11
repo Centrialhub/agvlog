@@ -492,7 +492,7 @@ export async function invalidateDeliveryQueries(client: QueryClient) {
   // A failed refresh cannot turn an already committed delivery into an error.
   // Use the shared graph keys so the operation and portal receive the same result.
   await Promise.allSettled([invalidateCompositionQueries(client), ...['driver_delivery_stops','driver_stops','driver_stop_products','driver_active_trip','driver_trip',
-    'driver_trip_specific','driver_loads','driver_events','driver_event_detail','driver_delivery_corrections','driver_delivery_fiscal_snapshot','driver_delivery_fiscal_snapshots','driver_delivery_items_snapshot','loads','load','load_trip_state','load_documents','dispatch_trips',
+    'driver_trip_specific','driver_loads','driver_load_history','driver_completed_load_visibility','driver_events','driver_event_detail','driver_delivery_corrections','driver_delivery_fiscal_snapshot','driver_delivery_fiscal_snapshots','driver_delivery_items_snapshot','loads','load','load_trip_state','load_documents','dispatch_trips',
     'fiscal_documents','load_items','operational_events','pod-history','product-history','load-control','load-documents','load-unloading']
     .map(key => client.invalidateQueries({queryKey:[key]}))]);
 }

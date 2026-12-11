@@ -58,7 +58,7 @@ export default function DriverLoads() {
     <div className="space-y-4 pb-20">
       <div>
         <h1 className="text-lg font-bold">Minhas Cargas</h1>
-        <p className="text-sm text-muted-foreground">Suas cargas recentes primeiro. Concluídas ficam no histórico.</p>
+        <p className="text-sm text-muted-foreground">Suas cargas e pendências. Cargas concluídas sem pendências ficam registradas no painel administrativo.</p>
       </div>
 
       <div role="tablist" aria-label="Viagens do motorista" className="grid grid-cols-2 gap-2">

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useDriverLoadHistory } from '@/hooks/useDriverLoadHistory';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import { LOAD_STATUS_LABELS } from '@/lib/status/loadStatus';
@@ -13,12 +13,15 @@ type Props = {
   disabled?: boolean;
   online: boolean;
   onSelect: (tripId: string) => void;
+  onCompleted?: () => void;
 };
 
-export function DriverDeliveryLoadSelector({ driverId, tripId, loadNumber, automatic, disabled, online, onSelect }: Props) {
+export function DriverDeliveryLoadSelector({ driverId, tripId, loadNumber, automatic, disabled, online, onSelect, onCompleted }: Props) {
   const [search, setSearch] = useState('');
   const debouncedSearch = useDebouncedValue(search, 300);
   const history = useDriverLoadHistory({ driverId, search: debouncedSearch, status: null });
+  const completed=!!tripId&&!!history.hiddenTripIds?.has(tripId);
+  useEffect(()=>{if(completed&&!disabled&&online)onCompleted?.();},[completed,disabled,online,onCompleted]);
   const loads = history.isError ? [] : history.data?.items ?? [];
   const options = loads.flatMap(load => load.dispatch_trip_loads.map(link => ({
     key: `${load.id}:${link.dispatch_trip_id}`, tripId: link.dispatch_trip_id,
@@ -36,7 +39,7 @@ export function DriverDeliveryLoadSelector({ driverId, tripId, loadNumber, autom
       {tripId && !selectedVisible && <option value={tripId}>Carga {loadNumber || 'selecionada'}</option>}
       {options.map(option => <option key={option.key} value={option.tripId}>{option.label}</option>)}
     </select>
-    <p className="text-xs text-muted-foreground">Escolha entre suas cargas em andamento, anteriores e concluídas. A troca não encerra nenhuma viagem.</p>
+    <p className="text-xs text-muted-foreground">Escolha suas cargas e pendências anteriores. Concluídas sem pendências ficam registradas no painel administrativo.</p>
     {!online && <p role="status" className="text-xs">Conecte-se para trocar de carga. Os registros desta carga continuam disponíveis no aparelho.</p>}
     {history.isLoading && <p role="status" className="text-xs">Carregando suas cargas...</p>}
     {history.isError && <div role="alert" className="text-sm">Não foi possível listar suas cargas.
