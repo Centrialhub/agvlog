@@ -21,6 +21,7 @@ const mocks=vi.hoisted(() => ({
 }));
 vi.mock('@/hooks/useTenant',()=>({useTenant:()=>({currentTenant:{id:mocks.tenant}})}));
 vi.mock('@/hooks/useDriverEventCatalog',()=>({useDriverEventCatalog:()=>({data:mocks.catalog,isError:false})}));
+vi.mock('@/hooks/useDriverLoadHistory',()=>({useDriverLoadHistory:()=>({data:{items:[]},isLoading:false,isError:false})}));
 vi.mock('@/hooks/useAuth',()=>({useAuth:()=>({user:{id:mocks.actor}})}));
 vi.mock('@/hooks/useOnlineStatus',()=>({useOnlineStatus:()=>mocks.online}));
 vi.mock('@/hooks/useDriverOperationalOffline',()=>({useDriverOperationalOffline:()=>({
