@@ -73,8 +73,11 @@ export function normalizeDriverTrip(row: DriverTripQueryRow): DriverTrip {
 export function selectDriverCurrentTrip(rows: DriverTripQueryRow[]): DriverTripQueryRow | null {
   rows = rows.filter(row => (TRIP_ACTIVE_STATUSES as readonly string[]).includes(row.status));
   const running=rows.filter(row=>row.status==='in_transit'||row.status==='in_progress');
-  running.sort((a,b) => (b.actual_start_at ?? b.created_at).localeCompare(a.actual_start_at ?? a.created_at) || b.id.localeCompare(a.id));
-  return running[0]??rows[0]??null;
+  // Starting an older pending trip later must not replace the current assignment.
+  const recentFirst = (a: DriverTripQueryRow, b: DriverTripQueryRow) => b.created_at.localeCompare(a.created_at)
+    || (b.actual_start_at ?? b.created_at).localeCompare(a.actual_start_at ?? a.created_at) || b.id.localeCompare(a.id);
+  running.sort(recentFirst);
+  return running[0]??rows.sort(recentFirst)[0]??null;
 }
 
 export function resolveCanonicalTripLink(

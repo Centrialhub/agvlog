@@ -9,12 +9,13 @@ type Props = {
   driverId?: string;
   tripId?: string;
   loadNumber?: string;
+  automatic?: boolean;
   disabled?: boolean;
   online: boolean;
   onSelect: (tripId: string) => void;
 };
 
-export function DriverDeliveryLoadSelector({ driverId, tripId, loadNumber, disabled, online, onSelect }: Props) {
+export function DriverDeliveryLoadSelector({ driverId, tripId, loadNumber, automatic, disabled, online, onSelect }: Props) {
   const [search, setSearch] = useState('');
   const debouncedSearch = useDebouncedValue(search, 300);
   const history = useDriverLoadHistory({ driverId, search: debouncedSearch, status: null });
@@ -29,9 +30,9 @@ export function DriverDeliveryLoadSelector({ driverId, tripId, loadNumber, disab
     <Input aria-label="Buscar carga para dar baixa" placeholder="Buscar por carga, destino ou placa" value={search}
       disabled={disabled || !online} onChange={event => setSearch(event.target.value)} />
     <select id="delivery-load-selector" className="min-h-11 w-full rounded-md border bg-background p-2 text-sm"
-      value={tripId ?? ''} disabled={disabled || !online || !driverId || history.isLoading}
-      onChange={event => { if (options.some(option => option.tripId === event.target.value)) onSelect(event.target.value); }}>
-      <option value="" disabled>Selecione uma carga</option>
+      value={automatic ? '' : tripId ?? ''} disabled={disabled || !online || !driverId || history.isLoading}
+      onChange={event => { if (!event.target.value || options.some(option => option.tripId === event.target.value)) onSelect(event.target.value); }}>
+      <option value="">Carga atual{automatic && loadNumber ? ` · ${loadNumber}` : ' (automático)'}</option>
       {tripId && !selectedVisible && <option value={tripId}>Carga {loadNumber || 'selecionada'}</option>}
       {options.map(option => <option key={option.key} value={option.tripId}>{option.label}</option>)}
     </select>

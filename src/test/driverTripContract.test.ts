@@ -89,11 +89,18 @@ describe('driver trip canonical load relation', () => {
     expect(isDriverTripStarted('planned', null)).toBe(false);
   });
 
-  it('prioritizes the most recently started running trip',()=>{
+  it('prioritizes the latest running assignment and uses start time only for ties',()=>{
     const planned={...baseTrip,id:'planned',status:'planned',dispatch_trip_loads:[]};
     const running={...baseTrip,id:'running',status:'in_transit',dispatch_trip_loads:[]};
     expect(selectDriverCurrentTrip([planned,running])?.id).toBe('running');
     expect(selectDriverCurrentTrip([running,{...running,id:'other',status:'in_progress',actual_start_at:'2099-01-01T00:00:00Z'}])?.id).toBe('other');
+  });
+
+  it('does not let an older trip started later take over the current load',()=>{
+    const current={...baseTrip,id:'current',created_at:'2026-12-08T19:32:50Z',actual_start_at:'2026-12-09T15:28:00Z',dispatch_trip_loads:[]};
+    const old={...baseTrip,id:'old',created_at:'2026-12-08T19:32:01Z',actual_start_at:'2026-12-09T17:01:52Z',dispatch_trip_loads:[]};
+    expect(selectDriverCurrentTrip([old,current])?.id).toBe('current');
+    expect(selectDriverCurrentTrip([current,old])?.id).toBe('current');
   });
 
   it('flags an in-transit load whose trip was not started', () => {
