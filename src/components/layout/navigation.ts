@@ -46,16 +46,18 @@ export const navigationSections: NavigationSection[] = [
     { label: 'Custódia de cargas', href: '/trip-cargo-custody', icon: PackageCheck, keywords: 'viagem conferencia lacre avaria canhoto fisico' },
     { label: 'Ordens de transporte', href: '/ort-management', icon: FileInput, keywords: 'ORT' },
   ] },
-  { id: 'tracking', label: 'Rastreamento e ocorrências', icon: MapPinned, items: [
+  { id: 'tracking', label: 'Rastreamento', icon: MapPinned, items: [
     { label: 'Mapa da frota', href: '/fleet-map', icon: Map },
     { label: 'Monitoramento de motoristas', href: '/driver-monitoring', icon: Navigation },
     { label: 'Rastreabilidade de notas', href: '/traceability', icon: ScanLine, keywords: 'NF POD canhoto' },
     { label: 'Canhotos', href: '/delivery-receipts', icon: FileCheck2, keywords: 'POD comprovante entrega fornecedor papel' },
     { label: 'Rastreabilidade de produtos', href: '/product-traceability', icon: Barcode },
     { label: 'Histórico de produtos', href: '/product-history', icon: History },
-    { label: 'Eventos operacionais', href: '/events', icon: Activity },
     { label: 'Chat com motoristas', href: '/driver-chat', icon: MessageSquare, roles: ['owner', 'admin', 'operator'], keywords: 'mensagem conversa operacional motorista' },
     { label: 'Alertas', href: '/alerts', icon: Bell },
+  ] },
+  { id: 'occurrences', label: 'Ocorrências', icon: ShieldAlert, items: [
+    { label: 'Ocorrências e reentregas', href: '/events', icon: Activity, keywords: 'eventos operacionais devolucao avaria solicitar reentrega' },
     { label: 'Falta de mercadoria', href: '/merchandise-shortages', icon: PackageMinus },
     { label: 'Devolução de paletes', href: '/pallet-returns', icon: Boxes },
   ] },
