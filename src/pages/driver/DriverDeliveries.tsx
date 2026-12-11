@@ -342,11 +342,11 @@ export default function DriverDeliveries() {
 
   const hasCachedOperation = snapshotMatches;
   const loadSelector = <DriverDeliveryLoadSelector key={`${currentTenant?.id}:${user?.id}:${driver?.id}`}
-    driverId={driver?.id} tripId={selectedTripId ?? trip?.id} loadNumber={trip?.loads?.load_number}
+    driverId={driver?.id} tripId={selectedTripId ?? trip?.id} loadNumber={trip?.loads?.load_number} automatic={!selectedTripId}
     online={isOnline} disabled={submitEvent.isPending || !!eventForm || !!correctionStop}
     onSelect={id => {
       if (submitEvent.isPending || eventForm || correctionStop) return;
-      const next = new URLSearchParams(searchParams); next.set('trip',id);
+      const next = new URLSearchParams(searchParams); if (id) next.set('trip',id); else next.delete('trip');
       setSearch(''); setTab('em_rota'); setSearchParams(next);
     }} />;
   const pageError = outboxReplayQuery.error ?? (!hasCachedOperation ? driverQuery.error ?? tripQuery.error ?? stopsQuery.error : null);

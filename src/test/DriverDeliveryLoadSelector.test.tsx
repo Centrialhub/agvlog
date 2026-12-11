@@ -36,6 +36,15 @@ it('searches all statuses, exposes pagination and preserves a selected load outs
   fireEvent.click(screen.getByRole('button',{name:'Carregar mais cargas'}));
   expect(state.next).toHaveBeenCalledOnce();
 });
+it('shows the current load automatically and allows returning to it after a manual selection',()=>{
+  const select=vi.fn();
+  const view=render(<DriverDeliveryLoadSelector driverId="driver" tripId="trip-new" loadNumber="20260985" automatic online onSelect={select}/>);
+  expect(screen.getByRole('combobox')).toHaveValue('');
+  expect(screen.getByRole('option',{name:'Carga atual · 20260985'})).toBeInTheDocument();
+  view.rerender(<DriverDeliveryLoadSelector driverId="driver" tripId="trip-old" online onSelect={select}/>);
+  fireEvent.change(screen.getByRole('combobox'),{target:{value:''}});
+  expect(select).toHaveBeenCalledWith('');
+});
 it('hides stale history on failure and blocks switching during a form or offline',()=>{
   const select=vi.fn();state.error=true;
   const view=render(<DriverDeliveryLoadSelector driverId="driver" tripId="trip-new" online disabled onSelect={select}/>);
