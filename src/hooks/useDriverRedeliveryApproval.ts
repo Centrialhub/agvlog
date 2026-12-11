@@ -21,7 +21,7 @@ export function useDriverRedeliveryApproval(eventId:string){
     if(command.tenant_id!==tenant||command.event_id!==eventId)throw new Error('Pedido salvo fora desta solicitação.');return command;};
   let pending:ApprovalCommand|null=null;let recoveryError:string|null=null;
   if(allowed)try{pending=read();}catch(error){recoveryError=approvalMessage(error);}
-  const rpc=supabase.rpc as unknown as Rpc;
+  const rpc=(supabase.rpc as unknown as Rpc).bind(supabase);
   const context=useQuery({queryKey:['driver_redelivery_approval',tenant,actor,eventId],enabled:allowed,retry:false,
     queryFn:async({signal})=>{const {data,error}=await rpc('get_driver_redelivery_approval_context_v1',{_tenant_id:tenant,_event_id:eventId}).abortSignal(signal);
       if(error)throw new Error(approvalMessage(error));return parseApprovalContext(data,tenant!,actor!,eventId);}});
