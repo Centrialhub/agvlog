@@ -34,6 +34,7 @@ import { mapDeliveryReads } from '@/lib/driver/mapDeliveryReads';
 import {DriverDeliveryCorrectionSheet} from '@/components/driver/deliveries/DriverDeliveryCorrectionSheet';
 import {requestWithDeadline} from '@/lib/requestWithDeadline';
 import {useDriverDeliveryDocuments} from '@/hooks/useDriverDeliveryDocuments';
+import {DriverDeliveryLoadSelector} from '@/components/driver/deliveries/DriverDeliveryLoadSelector';
 export default function DriverDeliveries() {
   const { currentTenant } = useTenant();
   const { user } = useAuth();
@@ -340,19 +341,27 @@ export default function DriverDeliveries() {
   });
 
   const hasCachedOperation = snapshotMatches;
+  const loadSelector = <DriverDeliveryLoadSelector key={`${currentTenant?.id}:${user?.id}:${driver?.id}`}
+    driverId={driver?.id} tripId={selectedTripId ?? trip?.id} loadNumber={trip?.loads?.load_number}
+    online={isOnline} disabled={submitEvent.isPending || !!eventForm || !!correctionStop}
+    onSelect={id => {
+      if (submitEvent.isPending || eventForm || correctionStop) return;
+      const next = new URLSearchParams(searchParams); next.set('trip',id);
+      setSearch(''); setTab('em_rota'); setSearchParams(next);
+    }} />;
   const pageError = outboxReplayQuery.error ?? (!hasCachedOperation ? driverQuery.error ?? tripQuery.error ?? stopsQuery.error : null);
-  if (pageError) return <Card><CardContent className="py-8 space-y-3" role="alert">
+  if (pageError) return <div className="space-y-4">{loadSelector}<Card><CardContent className="py-8 space-y-3" role="alert">
     <p>{deliveryErrorMessage(pageError)}</p>
     <Button onClick={() => { void outboxReplayQuery.refetch(); void driverQuery.refetch(); void tripQuery.refetch(); if (trip?.id) void stopsQuery.refetch(); }}>Tentar novamente</Button>
-  </CardContent></Card>;
+  </CardContent></Card></div>;
   if (!snapshotResolved || outboxReplayQuery.isLoading || (!snapshotMatches && driverQuery.isLoading)
     || (!storedTrip && !!driver && tripQuery.isLoading) || (!hasCachedOperation && !!trip && stopsQuery.isLoading)) {
-    return <p role="status">Carregando entregas...</p>;
+    return <div className="space-y-4">{loadSelector}<p role="status">Carregando entregas...</p></div>;
   }
 
   if (!trip?.id) {
     return (
-      <Card>
+      <div className="space-y-4">{loadSelector}<Card>
         <CardContent className="py-12 text-center space-y-4">
           <Package className="h-12 w-12 text-muted-foreground mx-auto opacity-20" />
           <div className="space-y-1">
@@ -365,7 +374,7 @@ export default function DriverDeliveries() {
             Voltar ao Início
           </Button>
         </CardContent>
-      </Card>
+      </Card></div>
     );
   }
 
@@ -410,6 +419,7 @@ export default function DriverDeliveries() {
 
   return (
     <div className="space-y-4">
+      {loadSelector}
       <div>
         <h1 ref={pageHeading} tabIndex={-1} className="text-lg font-bold">Entregas e Coletas</h1>
         <p className="text-xs text-muted-foreground">
