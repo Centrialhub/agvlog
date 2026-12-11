@@ -1,6 +1,8 @@
 import { useState, useMemo, useCallback } from 'react';
 import {useSearchParams} from 'react-router-dom';
 import {useDriverOccurrenceDetail} from '@/hooks/useDriverOccurrenceAlerts';
+import {OccurrenceCategoryTabs} from '@/components/operations/OccurrenceCategoryTabs';
+import {matchesOccurrenceCategory,type OccurrenceCategory} from '@/lib/operationalEvents/occurrenceCategories';
 import {
   useOperationalEvents, useCreateOperationalEvent, useUpdateOperationalEvent,
   useOperationalEventsFiltered,
@@ -137,6 +139,7 @@ export default function OperationalEvents() {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<NonNullable<OperationalEventsFilters['status']>>('open');
   const [typeFilter, setTypeFilter] = useState<string>('all');
+  const [occurrenceCategory,setOccurrenceCategory]=useState<OccurrenceCategory>('occurrences');
   const [severityFilter, setSeverityFilter] = useState<string>('all');
   const [vehicleFilter, setVehicleFilter] = useState<string>('all');
   const [dateFrom, setDateFrom] = useState<Date | undefined>();
@@ -624,6 +627,7 @@ export default function OperationalEvents() {
 
   useEffect(() => {
     setSelectedEvent(null); setDialogOpen(false); setForm({ ...EMPTY_OPERATIONAL_EVENT_FORM }); setChatDriver(null);
+    setOccurrenceCategory('occurrences');
     setResolveTarget(null); setResolutionText('');
     setSearch(''); setStatusFilter('open'); setTypeFilter('all'); setSeverityFilter('all'); setVehicleFilter('all');
     setDateFrom(undefined); setDateTo(undefined); setDateBasis('created_at'); setDriverFilter('all'); setClientFilter('all'); setLoadFilter('all');
@@ -639,7 +643,7 @@ export default function OperationalEvents() {
 
   // O reader só libera `tableEvents` depois de percorrer o cursor até o fim.
   // Busca e responsabilidade também são vinculadas ao escopo do cursor no servidor.
-  const filtered = tableEvents;
+  const filtered = useMemo(()=>tableEvents.filter(event=>matchesOccurrenceCategory(event,occurrenceCategory)),[tableEvents,occurrenceCategory]);
 
   const sorted = useMemo(() => {
     const arr = [...filtered];
@@ -1920,6 +1924,9 @@ export default function OperationalEvents() {
         <CardHeader className="pb-2">
           <CardTitle className="text-base">Detalhamento das ocorrências</CardTitle>
           <CardDescription>Clique numa linha para abrir o detalhe e o chat com o motorista.</CardDescription>
+          <OccurrenceCategoryTabs value={occurrenceCategory} events={tableEvents}
+            unavailable={!!filterValidation||isTableLoading||isTableError||isTableFetching}
+            onChange={category=>{setOccurrenceCategory(category);setTypeFilter('all');setPage(1);}} />
         </CardHeader>
         <CardContent className="p-0">
           <Table>
