@@ -111,4 +111,18 @@ describe('event chat frontend connected to actual SQL',{timeout:15000},()=>{
   mock.actor=i.operator;render(<Story operation/>);await compose();await transport;await chatActor(db);await eventSend(db,await eventPayload(db,i.user,i.event,'Atualização da ocorrência'));mock.notify?.();await screen.findByText('Atualização da ocorrência');await transport;
   await db.query('update tenant_memberships set active=false where user_id=$1',[i.user]);fireEvent.click(screen.getByRole('button',{name:'Atualizar conversa'}));await screen.findByText('O motorista não possui um acesso ativo para receber mensagens.');expect(screen.getByRole('button',{name:'Enviar mensagem'})).toBeDisabled();
  });
+ it('reports an empty refresh, preserves the draft on failure and allows retrying the same occurrence',async()=>{
+  mock.actor=i.operator;render(<Story operation/>);await compose('Rascunho preservado');await transport;
+  fireEvent.click(screen.getByRole('button',{name:'Atualizar conversa'}));
+  await screen.findByText('Conversa atualizada. Ainda não há mensagens nesta ocorrência.');
+  expect(screen.getByLabelText('Mensagem')).toHaveValue('Rascunho preservado');
+  mock.readError=true;fireEvent.click(screen.getByRole('button',{name:'Atualizar conversa'}));
+  await screen.findByText(/Não foi possível atualizar a conversa/);
+  expect(screen.queryByText('Nenhuma mensagem disponível nesta conversa.')).not.toBeInTheDocument();
+  expect(screen.getByRole('button',{name:'Enviar mensagem'})).toBeDisabled();
+  expect(screen.getByLabelText('Mensagem')).toHaveValue('Rascunho preservado');
+  mock.readError=false;fireEvent.click(screen.getByRole('button',{name:'Atualizar conversa'}));
+  await screen.findByText('Conversa atualizada. Ainda não há mensagens nesta ocorrência.');
+  expect(screen.getByRole('button',{name:'Enviar mensagem'})).toBeEnabled();
+ });
 });

@@ -57,10 +57,10 @@ export function EventDetailDrawer({ event, timeZone, onClose, onResolve, isResol
   const isOpen = !!event;
   return (
     <Sheet open={isOpen} onOpenChange={(v) => { if (!v) onClose(); }}>
-      <SheetContent className="w-full sm:max-w-xl flex flex-col p-0">
+      <SheetContent className="w-full sm:max-w-xl flex min-h-0 flex-col overflow-hidden p-0">
         {event && (
           <>
-            <SheetHeader className="p-5 border-b">
+            <SheetHeader className="shrink-0 p-5 border-b">
               <div className="flex items-start justify-between gap-3">
                 <div>
                   <SheetTitle className="flex items-center gap-2">
@@ -75,13 +75,13 @@ export function EventDetailDrawer({ event, timeZone, onClose, onResolve, isResol
                 </div>
                 {!event.resolved_at && (
                   <Button size="sm" variant="outline" onClick={() => onResolve(event)} disabled={isResolving}>
-                    <CheckCircle className="h-4 w-4 mr-1 text-success" /> {isResolving ? 'Resolvendo…' : reportDetail(event,'event_subtype')==='solicitar_reentrega'?'Encerrar sem autorizar':'Resolver'}
+                    <CheckCircle className="h-4 w-4 mr-1 text-success" /> {isResolving ? 'Encerrando…' : reportDetail(event,'event_subtype')==='solicitar_reentrega'?'Encerrar sem autorizar':'Encerrar ocorrência'}
                   </Button>
                 )}
               </div>
             </SheetHeader>
 
-            <div className="max-h-[55dvh] shrink-0 overflow-y-auto p-5 space-y-3 border-b bg-muted/20">
+            <div className="max-h-[40dvh] shrink-0 overflow-y-auto p-5 space-y-3 border-b bg-muted/20">
               <div className="grid grid-cols-2 gap-3 text-sm">
                 <InfoRow icon={<Package className="h-3.5 w-3.5" />} label="Carga" value={event.loads?.load_number || '—'} />
                 <InfoRow icon={<Package className="h-3.5 w-3.5" />} label="Nota fiscal" value={event.fiscal_documents?.invoice_number||String(reportDetail(event,'invoice_number','nota')||'—')} />
@@ -156,7 +156,7 @@ export function OccurrenceClientText({ event }: { event: OperationalEvent }) {
 }
 
 function EventChat({ eventId }: { eventId: string }) {
-  return <EventConversation eventId={eventId}/>;
+  return <EventConversation eventId={eventId} compact/>;
 }
 
 export function DriverChatDrawer({ driver, onClose }: { driver: { id: string; name: string } | null; onClose: () => void }) {
