@@ -13,7 +13,7 @@ import { Package } from 'lucide-react';
 import { isStopTerminal } from '@/lib/status/stopStatus';
 import { isDocumentTerminal } from '@/lib/status/documentStatus';
 import { readDriverDeliveryItems, type DriverDeliveryItem } from '@/lib/driver/driverDeliveryItems';
-import { createDeliverySubmission, deliveryOutcome, deliveryErrorMessage, invalidateDeliveryQueries, replayPendingDeliverySubmissions } from '@/lib/driver/driverDeliverySubmission';
+import { createDeliverySubmission, enqueueDeliveryImmediately, deliveryOutcome, deliveryErrorMessage, invalidateDeliveryQueries, replayPendingDeliverySubmissions } from '@/lib/driver/driverDeliverySubmission';
 import { isValidDeliveryDate } from '@/lib/driver/deliveryDate';
 import { DRIVER_TRIP_SELECT, normalizeDriverTrip, isDriverTripStarted } from '@/lib/driverTrip';
 import { confirmReceiptScanQuality } from '@/lib/driver/receiptScan';
@@ -307,7 +307,12 @@ export default function DriverDeliveries() {
       setSubmissionLocked(true);
       setSearchParams({trip:trip.id},{replace:true});
       const attempt = submissionRef.current;
-      try { return await (draft.receiptScan || draft.photos.length || draft.signatureDataUrl ? attempt.enqueue() : attempt.submit()); }
+      try { return await (draft.receiptScan || draft.photos.length || draft.signatureDataUrl ? enqueueDeliveryImmediately(attempt,()=>{
+        if(context!==latestContext.current)return;
+        void stopsQuery.refetch({cancelRefetch:false});
+        void activeFiscalSnapshotQuery.refetch({cancelRefetch:false});
+        void outboxReplayQuery.refetch({cancelRefetch:false});
+      }) : attempt.submit()); }
       catch (error) {
         if (context === latestContext.current && submissionRef.current === attempt && attempt.canRevise) {
           submissionRef.current=null; setSubmissionLocked(false);
