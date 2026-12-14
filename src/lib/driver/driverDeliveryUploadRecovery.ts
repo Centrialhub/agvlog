@@ -42,6 +42,15 @@ export function deliveryTimeoutRetryAt(draft:DriverDeliveryOfflineDraft,now=Date
  const at=Math.max(retry.nextAttemptAt??0,recordedAt+delay);
  return canRecoverDeliveryUpload(draft,Math.max(now,at))?at:null;
 }
+/** Automatic replay is limited to classified transient upload failures and the exact legacy transport error. */
+export function deliveryAutomaticUploadRetryAt(draft:DriverDeliveryOfflineDraft,now=Date.now()):number|null{
+ const attention=draft.attention,retry=draft.synchronization?.retry;
+ if(!attention||!retry)return null;
+ const recordedAt=Date.parse(attention.recordedAt);if(!Number.isFinite(recordedAt))return null;
+ const delay=Math.min(120000,5000*2**Math.min(Math.max(0,retry.failures-1),5));
+ const at=Math.max(retry.nextAttemptAt??0,recordedAt+delay,deliveryUploadQuotaRetryAt(draft)??0);
+ return canRecoverDeliveryUpload(draft,Math.max(now,at))?at:null;
+}
 export function canAutomaticallyRecoverDeliveryTimeout(draft:DriverDeliveryOfflineDraft):boolean{
- const at=deliveryTimeoutRetryAt(draft);return at!==null&&at<=Date.now();
+ const at=deliveryAutomaticUploadRetryAt(draft);return at!==null&&at<=Date.now();
 }

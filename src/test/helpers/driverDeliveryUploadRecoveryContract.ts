@@ -1,6 +1,6 @@
 import {describe,it,expect,vi,type Mock} from 'vitest';
 import {createDeliverySubmission,replayPendingDeliverySubmissions,type DeliverySubmissionInput} from '@/lib/driver/driverDeliverySubmission';
-import {canRecoverDeliveryUpload,deliveryTimeoutRetryAt} from '@/lib/driver/driverDeliveryUploadRecovery';
+import {canRecoverDeliveryUpload,deliveryTimeoutRetryAt,deliveryAutomaticUploadRetryAt} from '@/lib/driver/driverDeliveryUploadRecovery';
 import type {DriverDeliveryOfflineDraft} from '@/lib/driver/driverDeliveryOfflineStore';
 
 type Context={mocks:{rpc:Mock;upload:Mock;offline:Map<string,DriverDeliveryOfflineDraft>;offlineRemove:Mock};input:()=>DeliverySubmissionInput;result:unknown};
@@ -28,6 +28,20 @@ export function registerUploadRecoveryContractTests({mocks,input,result}:Context
    draft.synchronization!.retry!.lastCode='storage_unavailable';draft.attention!.code='storage_unavailable';expect(canRecoverDeliveryUpload(draft)).toBe(true);
    draft.synchronization!.retry!.lastStatus=403;expect(canRecoverDeliveryUpload(draft)).toBe(false);
    draft.synchronization!.retry!.lastStatus=503;draft.attention!.actualSha256='f'.repeat(64);expect(canRecoverDeliveryUpload(draft)).toBe(false);
+  });
+  it('automatically recovers the legacy generic upload after backoff with the original evidence and UUID',async()=>{
+   const draft=await exhausted();draft.attention!.message='O upload seguro falhou. Tente novamente ou acione o suporte.';
+   const at=deliveryAutomaticUploadRetryAt(draft)!;expect(at).toBeGreaterThan(Date.now());
+   expect(await replayPendingDeliverySubmissions('tenant','driver-user',undefined,{retryTimedOut:true})).toMatchObject({confirmed:0,pending:1,nextRetryAt:at,automaticRetryCount:1});expect(mocks.upload).not.toHaveBeenCalled();
+   vi.spyOn(Date,'now').mockReturnValue(at);
+   expect(await replayPendingDeliverySubmissions('tenant','driver-user',undefined,{retryTimedOut:true})).toMatchObject({confirmed:1,pending:0});
+   expect(mocks.rpc.mock.calls[0][1]._client_event_id).toBe(draft.requestId);
+  });
+  it('automatically recovers a classified storage outage but excludes permanent and integrity failures',async()=>{
+   const draft=await exhausted();Object.assign(draft.synchronization!.retry!,{lastStatus:503,lastCode:'storage_unavailable'});draft.attention!.code='storage_unavailable';
+   const at=deliveryAutomaticUploadRetryAt(draft)!;vi.spyOn(Date,'now').mockReturnValue(at);
+   expect(await replayPendingDeliverySubmissions('tenant','driver-user',undefined,{retryTimedOut:true})).toMatchObject({confirmed:1,pending:0});
+   for(const patch of [{lastStatus:403},{lastStatus:422},{attempts:24}]){const blocked=structuredClone(draft);Object.assign(blocked.synchronization!.retry!,patch);expect(deliveryAutomaticUploadRetryAt(blocked)).toBeNull();}
   });
   it('automatically retries a saved timeout after a durable backoff, using the original request and counters',async()=>{
    const draft=await exhausted(),at=deliveryTimeoutRetryAt(draft)!;
@@ -57,7 +71,7 @@ export function registerUploadRecoveryContractTests({mocks,input,result}:Context
    const quota=structuredClone(draft);quota.requestId='30000000-0000-4000-8000-000000000009';quota.attention!.code='upload_rate_limited';
    quota.synchronization!.retry!.lastStatus=429;quota.synchronization!.retry!.lastCode='upload_rate_limited';quota.synchronization!.retry!.nextAttemptAt=Date.now()+180000;
    mocks.offline.set(quota.requestId,quota);
-   expect(await replayPendingDeliverySubmissions('tenant','driver-user',undefined,{retryTimedOut:true})).toMatchObject({confirmed:0,pending:2,automaticRetryCount:1,nextRetryAt:quota.synchronization!.retry!.nextAttemptAt});
+   expect(await replayPendingDeliverySubmissions('tenant','driver-user',undefined,{retryTimedOut:true})).toMatchObject({confirmed:0,pending:2,automaticRetryCount:2,nextRetryAt:quota.synchronization!.retry!.nextAttemptAt});
    expect(mocks.upload).not.toHaveBeenCalled();expect(mocks.rpc).not.toHaveBeenCalled();
   });
   it('recovers the same files and command only on explicit synchronization, without resetting counters',async()=>{
