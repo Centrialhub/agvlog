@@ -10,7 +10,7 @@ import {deliveryToday,isValidDeliveryDate} from '@/lib/driver/deliveryDate';
 import {confirmReceiptScanQuality,type ReceiptScanResult} from '@/lib/driver/receiptScan';
 import type {ReceiptScanQualityPolicy} from '@/lib/driver/receiptQualityPolicy';
 import {fiscalSnapshotAsJson,type DriverDeliveryFiscalSnapshot} from '@/lib/driver/driverDeliveryFiscalSnapshot';
-import {createDeliverySubmission,deliveryErrorMessage,invalidateDeliveryQueries,replayPendingDeliverySubmissions} from '@/lib/driver/driverDeliverySubmission';
+import {createDeliverySubmission,enqueueDeliveryImmediately,deliveryErrorMessage,invalidateDeliveryQueries,replayPendingDeliverySubmissions} from '@/lib/driver/driverDeliverySubmission';
 import {driverDeliveryOfflineStore} from '@/lib/driver/driverDeliveryOfflineStore';
 import {documentStatusLabel,isDocumentTerminal} from '@/lib/status/documentStatus';
 import type {DriverStop,StopProduct} from './driverDeliveryEvents';
@@ -58,7 +58,11 @@ export function DriverDeliveryBatchSheet({tenantId,actorId,tripId,stop,snapshot,
         attempt_id:item.attemptId??null,document_status:item.documentStatus,allocated_quantity:item.qty}))}});
      attempts.current.set(id,attempt);
     }
-    const result=await attempt.enqueue();
+    const result=await enqueueDeliveryImmediately(attempt,()=>{
+     void client.invalidateQueries({queryKey:['driver_delivery_fiscal_snapshot',tenantId,actorId,tripId,stop.id]});
+     void client.invalidateQueries({queryKey:['driver_delivery_stops',tenantId]});
+     if(alive.current)void queue.refetch();
+    });
     if(result.queued&&alive.current)setSaved(previous=>({...previous,[id]:result.request_id}));
    }
    if(alive.current)await queue.refetch();

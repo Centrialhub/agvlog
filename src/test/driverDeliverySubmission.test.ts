@@ -3,7 +3,7 @@ import {registerUploadRecoveryContractTests} from './helpers/driverDeliveryUploa
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DELIVERY_MAX_ATTEMPTS, DELIVERY_MAX_FAILURES } from '@/lib/driver/driverDeliveryRetryPolicy';
 import { QueryClient } from '@tanstack/react-query';
-import { createDeliverySubmission, deliveryOutcome, invalidateDeliveryQueries, replayPendingDeliverySubmissions, type DeliverySubmissionInput } from '@/lib/driver/driverDeliverySubmission';
+import { createDeliverySubmission, enqueueDeliveryImmediately, deliveryOutcome, invalidateDeliveryQueries, replayPendingDeliverySubmissions, type DeliverySubmissionInput } from '@/lib/driver/driverDeliverySubmission';
 import { deliverySubmissionEventKey, getDriverDeliveryEvent } from '@/components/driver/deliveries/driverDeliveryEvents';
 import { createMemoryDriverDeliveryOfflineStore, type DriverDeliveryOfflineDraft } from '@/lib/driver/driverDeliveryOfflineStore';
 const mocks = vi.hoisted(() => ({
@@ -92,6 +92,15 @@ it('keeps the next invoice queued when its earlier batch request has no server c
  await later.enqueue();expect(await later.submit()).toMatchObject({queued:true});
  expect(mocks.rpc).not.toHaveBeenCalled();expect(mocks.upload).not.toHaveBeenCalled();
  expect(await store.list('tenant','driver-user')).toHaveLength(2);
+});
+it('immediate online transport and a concurrent replay share the same durable request without double dispatch',async()=>{
+ const store=createMemoryDriverDeliveryOfflineStore(),confirmed=vi.fn();
+ const attempt=createDeliverySubmission(input(),{offlineStore:store});
+ expect(await enqueueDeliveryImmediately(attempt,confirmed)).toMatchObject({queued:true});
+ await replayPendingDeliverySubmissions('tenant','driver-user',store);
+ await vi.waitFor(()=>expect(confirmed).toHaveBeenCalledOnce());
+ expect(mocks.rpc).toHaveBeenCalledTimes(1);expect(confirmed).toHaveBeenCalledWith(expect.objectContaining({queued:false,operational_event_id:result.operational_event_id}));
+ expect(await store.list('tenant','driver-user')).toHaveLength(0);
 });
 afterEach(()=>vi.restoreAllMocks());
 function advanceRetryClock(){

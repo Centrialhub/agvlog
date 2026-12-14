@@ -8,7 +8,7 @@ import type {ReceiptScanQualityPolicy} from '@/lib/driver/receiptQualityPolicy';
 const mocks=vi.hoisted(()=>({create:vi.fn(),list:vi.fn(),photo:0,fail:false}));
 vi.mock('@/integrations/supabase/client',()=>({supabase:{rpc:vi.fn()}}));
 vi.mock('@/lib/driver/driverDeliveryOfflineStore',()=>({driverDeliveryOfflineStore:{list:mocks.list}}));
-vi.mock('@/lib/driver/driverDeliverySubmission',()=>({createDeliverySubmission:mocks.create,deliveryErrorMessage:(e:Error)=>e.message,
+vi.mock('@/lib/driver/driverDeliverySubmission',()=>({createDeliverySubmission:mocks.create,enqueueDeliveryImmediately:async(attempt:{enqueue:()=>Promise<unknown>})=>attempt.enqueue(),deliveryErrorMessage:(e:Error)=>e.message,
  invalidateDeliveryQueries:vi.fn(),replayPendingDeliverySubmissions:vi.fn()}));
 vi.mock('@/lib/driver/receiptScan',()=>({confirmReceiptScanQuality:(value:unknown)=>value}));
 vi.mock('@/components/driver/DeliveryReceiptScanner',()=>({default:({onChange}:{onChange:(value:unknown)=>void})=><button onClick={()=>{

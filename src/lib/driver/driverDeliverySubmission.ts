@@ -503,6 +503,21 @@ export function createDeliverySubmission(input: DeliverySubmissionInput, options
   };
 }
 
+/** Start online transport immediately after the existing durable save.
+ * The shared request single-flight and retry policy still govern all workers.
+ * A queued result is not an ACK, and failure never removes the saved draft.
+ */
+export async function enqueueDeliveryImmediately(
+  attempt:Pick<ReturnType<typeof createDeliverySubmission>,'enqueue'|'submit'>,
+  onConfirmed?:(result:DeliverySubmissionResult)=>void|Promise<void>,
+){
+  const saved=await attempt.enqueue();
+  if(saved.queued&&!saved.needs_attention&&!isKnownOffline()){
+    void attempt.submit().then(async result=>{if(!result.queued)await onConfirmed?.(result);}).catch(()=>undefined);
+  }
+  return saved;
+}
+
 export async function invalidateDeliveryQueries(client: QueryClient) {
   // A failed refresh cannot turn an already committed delivery into an error.
   // Use the shared graph keys so the operation and portal receive the same result.
