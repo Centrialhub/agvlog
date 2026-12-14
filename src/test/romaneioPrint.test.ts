@@ -20,6 +20,25 @@ const dangerousDoc: RomaneioDoc = {
 };
 
 describe('romaneio print renderer', () => {
+  it('starts each load on a separate page, keeps its cities together in the flow and skips empty loads',()=>{
+    const doc={...dangerousDoc,city:'Mirabela',state:'MG',destinatario:'Cliente QA'};
+    const html=renderRomaneioRoutes([
+      {routeName:'Vazia',docs:[]},
+      {routeName:'Carga A',docs:[doc,{...doc,city:'Brasília de Minas',nfNumber:'QA2'}]},
+      {routeName:'Carga B',docs:[{...doc,nfNumber:'QA3'}]},
+    ]);
+    document.documentElement.innerHTML=html;
+    const loads=document.querySelectorAll('.romaneio-route');
+    expect(loads).toHaveLength(2);
+    expect(loads[0].querySelectorAll('.city-section')).toHaveLength(2);
+    expect(getComputedStyle(loads[0]).breakBefore).not.toBe('page');
+    expect(getComputedStyle(loads[1]).breakBefore).toBe('page');
+    expect(getComputedStyle(loads[1]).pageBreakBefore).toBe('always');
+    expect(getComputedStyle(loads[0].querySelector('.city-section')!).breakInside).toBe('auto');
+    expect(loads[0].textContent).toContain('Carga 1 de 2');expect(loads[1].textContent).toContain('Carga 2 de 2');
+    expect(loads[0].querySelectorAll('.grand-totals')).toHaveLength(1);expect(loads[1].querySelectorAll('.grand-totals')).toHaveLength(1);
+    document.documentElement.innerHTML='<head></head><body></body>';
+  });
   it('escapes every imported text field before writing printable HTML', () => {
     const rendered = renderRomaneioOverview([dangerousDoc], {
       title: '<title injection>',
