@@ -44,7 +44,7 @@ const printStyles = `
   .grand-totals { margin-top: 14px; padding: 8px 10px; background: #000; color: #fff; font-size: 12px; font-weight: 900; border: 3px solid #000; display: flex; gap: 20px; flex-wrap: wrap; }
   .grand-totals span { white-space: nowrap; }
   .footer { margin-top: 10px; text-align: center; font-size: 8px; color: #666; border-top: 1px solid #999; padding-top: 4px; }
-  .route-break { break-before: auto; margin-top: 12px; padding-top: 8px; border-top: 2px solid #000; }
+  .route-break { break-before: page; page-break-before: always; margin-top: 12px; padding-top: 8px; border-top: 2px solid #000; }
   .assign-info { font-size: 11px; color: #000; background: #e8f5e9; padding: 4px 8px; border: 1px solid #000; margin-bottom: 8px; font-weight: 700; }
   thead { display: table-header-group; }
   tr { break-inside: avoid; page-break-inside: avoid; }
@@ -53,6 +53,7 @@ const printStyles = `
   .total-row, .grand-totals { break-before: avoid; }
   @media print {
     body { padding: 0; }
+    .route-break { margin-top: 0; padding-top: 0; border-top: 0; }
     .city-section { break-inside: auto; page-break-inside: auto; }
     .subtitle { margin-bottom: 5px; }
     th { padding: 3px 4px; }
@@ -207,16 +208,16 @@ export function printRomaneioOverview(docs: RomaneioDoc[], options: OverviewOpti
 
 export function renderRomaneioRoutes(routes: RomaneioRoute[], title = 'Romaneio') {
   const pages: string[] = [];
-  routes.forEach((route, index) => {
-    if (!route.docs.length) return;
+  const printableRoutes=routes.filter(route=>route.docs.length>0);
+  printableRoutes.forEach((route, index) => {
     const totals = buildRomaneioCityBlocks(route.docs);
     const assignment = [route.vehicleInfo, route.driverInfo].filter(Boolean).map(escapePrintHtml).join(' | ');
     const assignLine = assignment ? `<div class="assign-info">${assignment}</div>` : '';
 
     pages.push(`
-      <div class="${index > 0 ? 'route-break' : ''}">
+      <div class="romaneio-route${index > 0 ? ' route-break' : ''}">
         <h1>ROTA: ${escapePrintHtml((route.routeName || '—').toUpperCase())}</h1>
-        <div class="subtitle">${new Date().toLocaleDateString('pt-BR')} | Carga ${index + 1} de ${routes.length}</div>
+        <div class="subtitle">${new Date().toLocaleDateString('pt-BR')} | Carga ${index + 1} de ${printableRoutes.length}</div>
         ${assignLine}
         ${totals.html}
         ${totalsHtml('TOTAL ROTA', totals)}
@@ -226,7 +227,7 @@ export function renderRomaneioRoutes(routes: RomaneioRoute[], title = 'Romaneio'
   return wrapDocument(title, pages.join(''));
 }
 
-/** Print routes continuously, keeping each route visibly identified. */
+/** Every nonempty load starts a new page; its cities can flow across pages. */
 export function printRomaneioRoutes(routes: RomaneioRoute[], title = 'Romaneio') {
   openPrintDocument(renderRomaneioRoutes(routes, title));
 }
