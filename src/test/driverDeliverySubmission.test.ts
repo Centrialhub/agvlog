@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DELIVERY_MAX_ATTEMPTS, DELIVERY_MAX_FAILURES } from '@/lib/driver/driverDeliveryRetryPolicy';
 import { QueryClient } from '@tanstack/react-query';
 import { createDeliverySubmission, deliveryOutcome, invalidateDeliveryQueries, replayPendingDeliverySubmissions, type DeliverySubmissionInput } from '@/lib/driver/driverDeliverySubmission';
+import { deliverySubmissionEventKey, getDriverDeliveryEvent } from '@/components/driver/deliveries/driverDeliveryEvents';
 import { createMemoryDriverDeliveryOfflineStore, type DriverDeliveryOfflineDraft } from '@/lib/driver/driverDeliveryOfflineStore';
 const mocks = vi.hoisted(() => ({
   rpc:vi.fn(),upload:vi.fn(),remove:vi.fn(),refreshSession:vi.fn(),offline:new Map<string,DriverDeliveryOfflineDraft>(),
@@ -43,6 +44,22 @@ it('dispatches a redelivery request through the scoped catalog API using the sav
  expect(mocks.rpc).toHaveBeenCalledWith('driver_record_catalog_event_v1',expect.objectContaining({_catalog_event_id:null,_client_event_id:saved.requestId,
   _details:expect.objectContaining({event_subtype:'solicitar_reentrega',target_document_id:'doc'})}));
  expect(mocks.upload).not.toHaveBeenCalled();
+});
+it('sends canhoto pendente without photos as an informative note scoped to the selected invoice',async()=>{
+ const definition=getDriverDeliveryEvent('canhoto_pendente')!;
+ expect(definition).toMatchObject({category:'informativo',requiresDocument:true,needsOperatorReply:true});
+ expect(definition.requiresPhoto).toBeFalsy();expect(definition.requiresReceipt).toBeFalsy();
+ expect(deliveryOutcome(definition.key)).toBeUndefined();
+ const store=createMemoryDriverDeliveryOfflineStore();
+ const attempt=createDeliverySubmission({...input(),eventKey:deliverySubmissionEventKey(definition),photos:[],receiptScan:null,signatureDataUrl:null,
+  details:{event_subtype:definition.key,event_label:definition.label,target_document_id:'doc-2',notes:'Canhoto não recebido do cliente'}},{offlineStore:store});
+ await attempt.enqueue();const saved=(await store.list('tenant','driver-user'))[0];
+ expect(saved.outcome).toBeFalsy();
+ await replayPendingDeliverySubmissions('tenant','driver-user',store);
+ expect(mocks.rpc).toHaveBeenCalledWith('driver_record_delivery_note',expect.objectContaining({_stop_id:'stop',_event_type:'outros',_client_event_id:saved.requestId,
+  _details:expect.objectContaining({event_subtype:'canhoto_pendente',event_label:'CANHOTO PENDENTE',target_document_id:'doc-2',photo_paths:[]})}));
+ expect(mocks.rpc).toHaveBeenCalledTimes(1);expect(mocks.upload).not.toHaveBeenCalled();
+ expect(await store.list('tenant','driver-user')).toHaveLength(0);
 });
 afterEach(()=>vi.restoreAllMocks());
 function advanceRetryClock(){

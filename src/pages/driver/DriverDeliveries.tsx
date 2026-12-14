@@ -24,7 +24,7 @@ import { DriverDeliveryEventFormSheet } from '@/components/driver/deliveries/Dri
 import { DriverDeliveryDetailSheet } from '@/components/driver/deliveries/DriverDeliveryDetailSheet';
 import { DriverDeliveryStopList } from '@/components/driver/deliveries/DriverDeliveryStopList';
 import { useDriverDeliveryStopsView } from '@/hooks/useDriverDeliveryStopsView';
-import { getDriverDeliveryEvent, customDriverEvents, allowsClosedStopRequest, type DeliveryEventSelection, type DriverStop, type StopProduct } from '@/components/driver/deliveries/driverDeliveryEvents';
+import { getDriverDeliveryEvent, customDriverEvents, allowsClosedStopRequest, deliverySubmissionEventKey, type DeliveryEventSelection, type DriverStop, type StopProduct } from '@/components/driver/deliveries/driverDeliveryEvents';
 import {useDriverEventCatalog} from '@/hooks/useDriverEventCatalog';
 import { driverOperationalSnapshotStore, type DriverOperationalSnapshot } from '@/lib/driver/driverOperationalOffline';
 import { useDriverOperationalOffline } from '@/hooks/useDriverOperationalOffline';
@@ -284,7 +284,7 @@ export default function DriverDeliveries() {
         if(def.category==='finalizador'&&!fiscalSnapshot)throw new Error('O snapshot fiscal desta parada não está disponível. Conecte-se antes de confirmar.');
         const stopAtSubmission = assertCurrent();
         submissionRef.current = createDeliverySubmission({tenantId:currentTenant.id,actorId:user!.id,tripId:trip.id,stopId:eventForm.stop.id,
-          expectedStatus:stopAtSubmission!.status,eventKey:def.catalogEventId||def.key==='solicitar_reentrega'?'outros':def.key,photos:draft.photos,receiptScan:draft.receiptScan?confirmReceiptScanQuality(draft.receiptScan):null,signatureDataUrl:draft.signatureDataUrl,details:{
+          expectedStatus:stopAtSubmission!.status,eventKey:deliverySubmissionEventKey(def),photos:draft.photos,receiptScan:draft.receiptScan?confirmReceiptScanQuality(draft.receiptScan):null,signatureDataUrl:draft.signatureDataUrl,details:{
             event_subtype:def.key,event_label:def.label,notes:reason,return_reason:draft.returnReason.trim() || null,
             ...(def.catalogEventId?{catalog_event_id:def.catalogEventId}:{}),
             entry_mode:eventForm.entryMode ?? 'event',
