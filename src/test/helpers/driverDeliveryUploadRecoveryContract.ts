@@ -6,6 +6,17 @@ import type {DriverDeliveryOfflineDraft} from '@/lib/driver/driverDeliveryOfflin
 type Context={mocks:{rpc:Mock;upload:Mock;offline:Map<string,DriverDeliveryOfflineDraft>;offlineRemove:Mock};input:()=>DeliverySubmissionInput;result:unknown};
 export function registerUploadRecoveryContractTests({mocks,input,result}:Context){
  describe('explicit recovery after five upload timeouts',()=>{
+  it.each(['57014','55P03','40P01','53300','57P03','PGRST000','PGRST001','PGRST002','PGRST003'])('automatically resumes a saved %s RPC failure without uploading the canhoto again',async code=>{
+   mocks.rpc.mockResolvedValueOnce({data:null,error:{code,message:'Temporary database outage'}});
+   await createDeliverySubmission(input()).submit();
+   const saved=[...mocks.offline.values()][0],payload=mocks.rpc.mock.calls[0][1];
+   saved.state='needs_attention';saved.synchronization!.retry!.failures=5;saved.synchronization!.retry!.nextAttemptAt=null;
+   saved.attention={kind:'upload_failure',code,message:'Temporary database outage',slot:null,expectedSha256:null,actualSha256:null,path:null,recordedAt:new Date(Date.now()-600000).toISOString()};
+   mocks.upload.mockClear();mocks.rpc.mockClear();mocks.rpc.mockResolvedValue({data:result,error:null});
+   expect(await replayPendingDeliverySubmissions('tenant','driver-user',undefined,{retryTimedOut:true})).toMatchObject({confirmed:1,pending:0});
+   expect(mocks.upload).not.toHaveBeenCalled();expect(mocks.rpc).toHaveBeenCalledTimes(1);expect(mocks.rpc.mock.calls[0][1]).toEqual(payload);
+   expect(mocks.offlineRemove).toHaveBeenCalledWith(saved.requestId);
+  });
   async function exhausted(){
    const data=input();data.photos=[];data.signatureDataUrl=null;
    await createDeliverySubmission(data).enqueue();
