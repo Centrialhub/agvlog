@@ -6,6 +6,7 @@ import {DriverDeliverySyncBanner} from '@/components/driver/DriverDeliverySyncBa
 import {createDeliverySubmission} from '@/lib/driver/driverDeliverySubmission';
 import type {DriverDeliveryOfflineDraft} from '@/lib/driver/driverDeliveryOfflineStore';
 import {DRIVER_OFFLINE_OUTBOX_CHANGED} from '@/lib/driver/driverOfflineOutbox';
+import {notifyDeliveryConfirmed} from '@/lib/driver/driverDeliveryConfirmation';
 const mocks=vi.hoisted(()=>({tenant:'tenant',actor:'driver',online:false,records:new Map<string,DriverDeliveryOfflineDraft>(),
   upload:vi.fn(),rpc:vi.fn(),refresh:vi.fn(),replay:vi.fn(),authListeners:new Set<(event:string)=>void>()}));
 vi.mock('@/hooks/useTenant',()=>({useTenant:()=>({currentTenant:{id:mocks.tenant}})}));
@@ -35,6 +36,24 @@ afterEach(()=>{cleanup();for(const client of clients)client.clear();clients.leng
 beforeEach(()=>{mocks.records.clear();mocks.tenant='tenant';mocks.actor='driver';mocks.online=false;mocks.upload.mockReset();mocks.rpc.mockReset();mocks.replay.mockClear();
   Object.defineProperty(navigator,'onLine',{configurable:true,value:false});mocks.rpc.mockResolvedValue({data:{event_id:crypto.randomUUID(),operational_event_id:crypto.randomUUID(),replayed:false},error:null});});
 describe('delivery banner with a real QueryClient',()=>{
+  it('removes each confirmed delivery from the screen while the next request is still sending',async()=>{
+    const first={...fixture(),stopId:'first',photos:[]},second={...fixture(),stopId:'second',photos:[]};
+    await createDeliverySubmission(first).enqueue();await createDeliverySubmission(second).enqueue();
+    let finish!:()=>void;
+    mocks.rpc.mockResolvedValueOnce({data:{event_id:crypto.randomUUID(),operational_event_id:crypto.randomUUID(),replayed:false},error:null})
+      .mockImplementationOnce(()=>new Promise(resolve=>{finish=()=>resolve({data:{event_id:crypto.randomUUID(),operational_event_id:crypto.randomUUID(),replayed:false},error:null});}));
+    const view=mount();mocks.online=true;Object.defineProperty(navigator,'onLine',{configurable:true,value:true});view.rerender(view.redraw());
+    await waitFor(()=>expect(mocks.rpc).toHaveBeenCalledTimes(2));
+    await waitFor(()=>expect(view.client.getQueryData(['driver_delivery_outbox_replay','tenant','driver'])).toMatchObject({pending:1,pendingStopIds:['second']}));
+    expect(view.client.getQueryState(['driver_delivery_outbox_replay','tenant','driver'])?.fetchStatus).toBe('fetching');
+    expect(mocks.records.size).toBe(1);expect(screen.getByRole('link')).toHaveTextContent('1 envio salvo');
+    act(()=>notifyDeliveryConfirmed({tenantId:'other-tenant',actorId:'driver',stopId:'second',requestId:'foreign'}));
+    expect(mocks.records.size).toBe(1);
+    await act(async()=>finish());
+    await waitFor(()=>expect(mocks.records.size).toBe(0));
+    await waitFor(()=>expect(screen.queryByRole('link')).not.toBeInTheDocument());
+    expect(mocks.rpc).toHaveBeenCalledTimes(2);
+  });
   it('automatically resumes an old timeout without asking for manual synchronization',async()=>{
     const note=fixture();note.photos=[];await createDeliverySubmission(note).enqueue();vi.useFakeTimers();const draft=[...mocks.records.values()][0];
     draft.state='needs_attention';draft.uploadFailures=5;draft.synchronization!.stage='needs_attention';

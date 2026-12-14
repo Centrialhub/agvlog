@@ -1,6 +1,7 @@
 import {canCompleteWithoutFailedThumbnail} from './driverDeliveryThumbnail';
 import {canRecoverDeliveryUpload,deliveryUploadQuotaRetryAt,canAutomaticallyRecoverDeliveryTimeout} from './driverDeliveryUploadRecovery';
 import {pendingDeliveryReplayState} from './driverDeliveryReplayState';
+import {notifyDeliveryConfirmed} from './driverDeliveryConfirmation';
 import {batchSequence,invoiceBatchSnapshot,invoiceBatchTurn} from './driverInvoiceBatch';
 export {canCompleteWithoutFailedThumbnail} from './driverDeliveryThumbnail';
 import { z } from 'zod';
@@ -477,6 +478,7 @@ export function createDeliverySubmission(input: DeliverySubmissionInput, options
       await offlineStore.remove(requestId).catch(() => undefined);
       durableSaved=false;
       durableDraft=null;
+      notifyDeliveryConfirmed({tenantId,actorId,stopId,requestId});
       return result;
     } catch (error) {
       if(durableSaved&&isAuthorizationFailure(error))await markAttention('authorization',error);

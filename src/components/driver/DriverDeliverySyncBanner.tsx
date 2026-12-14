@@ -8,6 +8,10 @@ import { useTenant } from '@/hooks/useTenant';
 import { invalidateDeliveryQueries, replayPendingDeliverySubmissions } from '@/lib/driver/driverDeliverySubmission';
 import { supabase } from '@/integrations/supabase/client';
 import { DRIVER_OFFLINE_OUTBOX_CHANGED } from '@/lib/driver/driverOfflineOutbox';
+import {DRIVER_DELIVERY_CONFIRMED,type DriverDeliveryConfirmation} from '@/lib/driver/driverDeliveryConfirmation';
+import {driverDeliveryOfflineStore} from '@/lib/driver/driverDeliveryOfflineStore';
+import {pendingDeliveryReplayState} from '@/lib/driver/driverDeliveryReplayState';
+import {deliveryUploadQuotaRetryAt} from '@/lib/driver/driverDeliveryUploadRecovery';
 
 export function DriverDeliverySyncBanner(){
   const client=useQueryClient();
@@ -16,8 +20,28 @@ export function DriverDeliverySyncBanner(){
   const query=useQuery({queryKey:['driver_delivery_outbox_replay',tenant,actor],enabled:!!tenant&&!!actor&&isOnline,retry:false,staleTime:Infinity,
     refetchInterval:q=>q.state.data?.pending&&q.state.data.pending>q.state.data.needsAttention&&!(q.state.data.nextRetryAt&&q.state.data.nextRetryAt>Date.now())?5000:false,
     refetchIntervalInBackground:true,
-    queryFn:async()=>{const result=await replayPendingDeliverySubmissions(tenant!,actor!,undefined,{retryTimedOut:true});if(result.confirmed)await invalidateDeliveryQueries(client);return result;}});
+    queryFn:async()=>{const result=await replayPendingDeliverySubmissions(tenant!,actor!,undefined,{retryTimedOut:true});if(result.confirmed)void invalidateDeliveryQueries(client);return result;}});
   const refetch=query.refetch;
+  useEffect(()=>{
+    let disposed=false,revision=0;
+    const confirmed=(event:Event)=>{
+      const detail=(event as CustomEvent<DriverDeliveryConfirmation>).detail;
+      if(!detail||detail.tenantId!==tenant||detail.actorId!==actor)return;
+      const current=++revision;
+      // Do not wait for the remaining uploads, or restart/cancel their replay.
+      void driverDeliveryOfflineStore.list(tenant!,actor!).then(remaining=>{
+        if(disposed||current!==revision)return;
+        const state=pendingDeliveryReplayState(remaining,true,Math.max(0,...remaining.map(draft=>deliveryUploadQuotaRetryAt(draft)??0)));
+        client.setQueryData(['driver_delivery_outbox_replay',tenant,actor],{confirmed:0,cleaned:0,rejected:0,superseded:0,...state});
+      }).catch(()=>undefined);
+      // Only the visible delivery graph: avoid restarting full-load prefetches.
+      for(const key of ['driver_delivery_stops','driver_stops','driver_delivery_fiscal_snapshot']){
+        void client.invalidateQueries({queryKey:[key,tenant],refetchType:'active'},{cancelRefetch:false});
+      }
+    };
+    window.addEventListener(DRIVER_DELIVERY_CONFIRMED,confirmed);
+    return()=>{disposed=true;window.removeEventListener(DRIVER_DELIVERY_CONFIRMED,confirmed);};
+  },[client,tenant,actor]);
   useEffect(()=>{if(isOnline&&!wasOnline.current)void refetch({cancelRefetch:false});wasOnline.current=isOnline;},[isOnline,refetch]);
   useEffect(()=>{
     let timer:ReturnType<typeof setTimeout>|undefined;
