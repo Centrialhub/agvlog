@@ -1,6 +1,7 @@
 import {canCompleteWithoutFailedThumbnail} from './driverDeliveryThumbnail';
 import {canRecoverDeliveryUpload,deliveryUploadQuotaRetryAt,canAutomaticallyRecoverDeliveryTimeout} from './driverDeliveryUploadRecovery';
 import {pendingDeliveryReplayState} from './driverDeliveryReplayState';
+import {batchSequence,invoiceBatchSnapshot,invoiceBatchTurn} from './driverInvoiceBatch';
 export {canCompleteWithoutFailedThumbnail} from './driverDeliveryThumbnail';
 import { z } from 'zod';
 import {requestWithDeadline} from '@/lib/requestWithDeadline';
@@ -389,8 +390,18 @@ export function createDeliverySubmission(input: DeliverySubmissionInput, options
     const paths=photos.map((_,index)=>path(`photo:${index}`)).filter((value):value is string=>!!value);
     const receiptOriginal=path('receipt:original'),receiptProcessed=path('receipt:processed'),receiptThumbnail=path('receipt:thumbnail');
     const signature=path('signature');
+    let batchSnapshot:Json|undefined;
+    if(batchSequence(details)!==null){
+      try{batchSnapshot=await transport('preparing',async()=>await invoiceBatchSnapshot(details,{tenant:tenantId,actor:actorId,trip:tripId,stop:stopId}) as unknown as Json);}
+      catch(error){
+        if(errorCode(error)==='invoice_batch_context_changed')await markAttention('remote_conflict',error);
+        else if(isAuthorizationFailure(error))await markAttention('authorization',error);
+        else await retainFailure(error);
+        throw error;
+      }
+    }
       const evidencePaths=receiptProcessed?[receiptProcessed,...paths]:paths;
-      prepared = {...details,photo_paths:evidencePaths,photo_count:evidencePaths.length,signature_path:signature,
+      prepared = {...details,...(batchSnapshot?{fiscal_snapshot:batchSnapshot}:{}),photo_paths:evidencePaths,photo_count:evidencePaths.length,signature_path:signature,
         receipt_original_path:receiptOriginal,receipt_processed_path:receiptProcessed,
         receipt_thumbnail_path:receiptThumbnail,receipt_original_hash:uploads.find(entry=>entry.slot==='receipt:original')?.sha256??null,
         receipt_processed_hash:uploads.find(entry=>entry.slot==='receipt:processed')?.sha256??null,
@@ -421,6 +432,10 @@ export function createDeliverySubmission(input: DeliverySubmissionInput, options
     if(recoveringUpload)await persist(prepared?'dispatch_pending':'preparing',prepared,'queued',recoveryAttention);
     if (isKnownOffline()) return queuedResult();
     if(durableDraft&&await offlineStore.hasPendingPredecessor?.(durableDraft))return queuedResult();
+    const sequence=batchSequence(details);
+    if(sequence!==null&&(await offlineStore.list(tenantId,actorId)).some(other=>other.requestId!==requestId&&other.stopId===stopId
+      &&(other.details.invoice_batch_id===details.invoice_batch_id?(batchSequence(other.details)??Infinity)<sequence:
+        other.createdAt<(durableDraft?.createdAt??'')||other.createdAt===durableDraft?.createdAt&&String(other.details.invoice_batch_id??other.requestId)<String(details.invoice_batch_id))))return queuedResult();
     if(deliveryRetryExhausted(retry)&&!finalProofDispatch&&!recoveringUpload){await markAttention('upload_failure',Object.assign(new Error('Limite de tentativas atingido; revise o envio salvo.'),{code:'delivery_retry_exhausted'}));return queuedResult();}
     let payload: Record<string, Json>;
     try {
@@ -482,7 +497,7 @@ export function createDeliverySubmission(input: DeliverySubmissionInput, options
       return inFlight;
     },
     submit() {
-      if (!inFlight) inFlight = submitOnce(tenantId,actorId,requestId,run).finally(() => { inFlight=null; });
+      if (!inFlight) inFlight = submitOnce(tenantId,actorId,requestId,()=>batchSequence(details)===null?run():invoiceBatchTurn(`${tenantId}:${actorId}:${stopId}`,run)).finally(() => { inFlight=null; });
       return inFlight;
     },
   };

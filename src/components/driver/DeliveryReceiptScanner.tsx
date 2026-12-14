@@ -15,6 +15,7 @@ interface Props{
 export default function DeliveryReceiptScanner({value,qualityPolicy,onChange,onError,required=false}:Props){
  const camera=useRef<HTMLInputElement>(null),gallery=useRef<HTMLInputElement>(null),active=useRef(false),mounted=useRef(true);
  const cameraId=useId(),galleryId=useId(),generation=useRef(0),cancelCurrent=useRef<(()=>void)|null>(null);
+ const titleId=useId();
  const [issue,setIssue]=useState<string|null>(null);
  const [busy,setBusy]=useState(false),[preview,setPreview]=useState<string|null>(null);
  useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;generation.current++;cancelCurrent.current?.();};},[]);
@@ -42,8 +43,8 @@ export default function DeliveryReceiptScanner({value,qualityPolicy,onChange,onE
  }
  function cancel(){generation.current++;cancelCurrent.current?.();cancelCurrent.current=null;active.current=false;setBusy(false);setIssue('Preparação cancelada. Tente outra foto ou use a galeria.');}
  function keyboard(event:React.KeyboardEvent,ref:React.RefObject<HTMLInputElement>){if(!busy&&(event.key==='Enter'||event.key===' ')){event.preventDefault();ref.current?.click();}}
- return <section className="space-y-3 rounded-md border p-3" aria-labelledby="receipt-scan-title" aria-busy={busy}>
-  <p id="receipt-scan-title" className="text-sm font-semibold">Foto do canhoto {required?'(obrigatória)':'(opcional)'}</p>
+ return <section className="space-y-3 rounded-md border p-3" aria-labelledby={titleId} aria-busy={busy}>
+  <p id={titleId} className="text-sm font-semibold">Foto do canhoto {required?'(obrigatória)':'(opcional)'}</p>
   <p className="text-xs text-muted-foreground">Fotografe o papel inteiro, com boa luz. A digitalização é automática.</p>
   {preview?<img src={preview} alt="Prévia do canhoto digitalizado" className="max-h-64 w-full rounded border object-contain"/>:null}
   {value?.quality.accepted?<p role="status" className="flex items-center gap-2 text-xs text-primary"><FileCheck2 className="h-4 w-4"/>Foto preparada. Confira a prévia e confirme a entrega.</p>:null}

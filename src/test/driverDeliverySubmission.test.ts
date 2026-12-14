@@ -61,6 +61,38 @@ it('sends canhoto pendente without photos as an informative note scoped to the s
  expect(mocks.rpc).toHaveBeenCalledTimes(1);expect(mocks.upload).not.toHaveBeenCalled();
  expect(await store.list('tenant','driver-user')).toHaveLength(0);
 });
+it('replays invoice batches sequentially with a fresh pre-dispatch snapshot and one proof per invoice',async()=>{
+ const store=createMemoryDriverDeliveryOfflineStore();
+ const baseline={version:1,tenant_id:'tenant',actor_id:'driver-user',trip_id:'trip',stop_id:'stop',captured_at:'2026-12-14T10:00:00Z',revision:'a'.repeat(32),
+  documents:['one','two'].map(id=>({kind:'nfe',document_id:id,allocation_id:`allocation-${id}`,load_id:'load',attempt_id:`attempt-${id}`,status:'in_transit'}))};
+ const live=structuredClone(baseline);const payloads:Record<string,unknown>[]=[];
+ mocks.rpc.mockImplementation(async(name:string,args:Record<string,unknown>)=>{
+  if(name==='get_driver_delivery_fiscal_snapshot_v1')return{data:structuredClone(live),error:null};
+  const payload=args._details as Record<string,unknown>;payloads.push(structuredClone(payload));
+  live.documents.find(doc=>doc.document_id===payload.target_document_id)!.status='delivered';live.revision='b'.repeat(32);
+  return{data:result,error:null};
+ });
+ for(const [sequence,id] of ['one','two'].entries()){
+  const scan=receiptScan();scan.processed=new File([new Uint8Array(16).fill(sequence+1)],`${id}.png`,{type:'image/png'});
+  await createDeliverySubmission({...input(),photos:[],signatureDataUrl:null,receiptScan:scan,details:{receiver_name:'Maria',delivery_date:'2026-12-14',target_document_id:id,
+   fiscal_snapshot:structuredClone(baseline),invoice_batch_version:1,invoice_batch_id:'batch',invoice_batch_sequence:sequence}},{offlineStore:store}).enqueue();
+ }
+ const replay=await replayPendingDeliverySubmissions('tenant','driver-user',store);
+ expect(replay.confirmed).toBe(2);expect(replay.pending).toBe(0);
+ expect(payloads.map(payload=>payload.target_document_id)).toEqual(['one','two']);
+ expect((payloads[1].fiscal_snapshot as typeof baseline).documents[0].status).toBe('delivered');
+ expect(payloads[0].receipt_processed_path).not.toBe(payloads[1].receipt_processed_path);
+ expect((payloads[0].photo_paths as string[])).toEqual([payloads[0].receipt_processed_path]);
+ expect((payloads[1].photo_paths as string[])).toEqual([payloads[1].receipt_processed_path]);
+});
+it('keeps the next invoice queued when its earlier batch request has no server confirmation',async()=>{
+ const store=createMemoryDriverDeliveryOfflineStore();
+ await createDeliverySubmission({...input(),details:{...input().details,invoice_batch_version:1,invoice_batch_id:'batch',invoice_batch_sequence:0}},{offlineStore:store}).enqueue();
+ const later=createDeliverySubmission({...input(),details:{...input().details,invoice_batch_version:1,invoice_batch_id:'batch',invoice_batch_sequence:1}},{offlineStore:store});
+ await later.enqueue();expect(await later.submit()).toMatchObject({queued:true});
+ expect(mocks.rpc).not.toHaveBeenCalled();expect(mocks.upload).not.toHaveBeenCalled();
+ expect(await store.list('tenant','driver-user')).toHaveLength(2);
+});
 afterEach(()=>vi.restoreAllMocks());
 function advanceRetryClock(){
   const at=Math.max(...[...mocks.offline.values()].map(draft=>draft.synchronization?.retry?.nextAttemptAt??Date.now()));
