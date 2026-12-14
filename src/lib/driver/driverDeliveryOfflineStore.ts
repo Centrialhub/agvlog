@@ -349,7 +349,16 @@ export const driverDeliveryOfflineStore:DriverDeliveryOfflineStore={
   },
   async hasPendingPredecessor(draft){
     const records=await driverOfflineOutbox.list(draft.tenantId,draft.actorId);
-    return records.some(record=>record.kind!=='delivery'&&record.aggregateId===draft.tripId
-      && record.createdAt<=draft.createdAt&&record.state!=='needs_attention');
+    return records.some(record=>{
+      if(record.kind==='delivery'||record.kind==='expense'||record.aggregateId!==draft.tripId
+        ||record.createdAt>draft.createdAt||record.state==='needs_attention')return false;
+      if(['arrival','departure','occurrence'].includes(record.kind)){
+        const payload=record.payload;
+        // A different customer's stop is not a predecessor of this delivery.
+        // Keep legacy/unscoped commands conservative, and retain trip-wide ordering.
+        if(payload&&typeof payload==='object'&&!Array.isArray(payload)&&typeof payload.stop_id==='string')return payload.stop_id===draft.stopId;
+      }
+      return true;
+    });
   },
 };
