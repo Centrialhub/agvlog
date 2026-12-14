@@ -17,9 +17,11 @@ type Props = {
   onOpenCatalog: (stop: DriverStop) => void;
   onSelectEvent: (selection: DeliveryEventSelection) => void;
   onCorrect?: (stop:DriverStop)=>void;
+  onBatch?: (stop:DriverStop)=>void;
 };
 
-export function DriverDeliveryDetailSheet({ stop, onClose, onOpenCatalog, onSelectEvent, onCorrect, loading = false, refreshError = false, onRefresh, actionsDisabled = false, onCloseAutoFocus }: Props) {
+export function DriverDeliveryDetailSheet({ stop, onClose, onOpenCatalog, onSelectEvent, onCorrect, onBatch, loading = false, refreshError = false, onRefresh, actionsDisabled = false, onCloseAutoFocus }: Props) {
+  const multiple=!!stop&&new Set(stop.dispatch_stop_documents.map(link=>link.fiscal_documents?.id).filter(Boolean)).size>1;
   return (
     <Sheet open={!!stop} onOpenChange={(open) => !open && onClose()}>
       <SheetContent onCloseAutoFocus={onCloseAutoFocus} side="bottom" className="rounded-t-2xl max-h-[92vh] overflow-y-auto">
@@ -98,10 +100,10 @@ export function DriverDeliveryDetailSheet({ stop, onClose, onOpenCatalog, onSele
               <Button
                 size="lg"
                 className="flex-1"
-                onClick={() => onSelectEvent({ stop, eventKey: 'entregue', entryMode: 'all_delivered' })}
-                disabled={actionsDisabled || loading || isStopTerminal(stop.status)}
+                onClick={() => multiple&&onBatch?onBatch(stop):onSelectEvent({ stop, eventKey: 'entregue', entryMode: 'all_delivered' })}
+                disabled={loading || refreshError || (multiple&&onBatch?false:actionsDisabled||isStopTerminal(stop.status))}
               >
-                <CheckCircle className="h-4 w-4 mr-1.5" /> TudoEntregue
+                <CheckCircle className="h-4 w-4 mr-1.5" /> {multiple&&onBatch?'Baixas por nota':'TudoEntregue'}
               </Button>
             </div>
           </div>
