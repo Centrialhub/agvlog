@@ -54,4 +54,8 @@ describe("navigation chunk recovery", () => {
     expect(main).toContain("navigator.serviceWorker.addEventListener('controllerchange', reloadForControllerChange)");
     expect(driverInstall).not.toContain("addEventListener('controllerchange'");
   });
+  it("keeps manual recovery when session storage cannot enforce the reload limit",()=>{
+    const {context,reload}=recoveryContext();context.storage.setItem=()=>{throw new Error('Storage unavailable');};
+    expect(recoverNavigationFromChunkLoad(new Error('ChunkLoadError'),context)).toBe(false);expect(reload).not.toHaveBeenCalled();
+  });
 });

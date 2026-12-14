@@ -15,6 +15,20 @@ export function registerUploadRecoveryContractTests({mocks,input,result}:Context
    draft.attention={kind:'upload_failure',code:null,message:'Tempo esgotado sem confirmação. Recupere o mesmo pedido.',slot:first.slot,
     expectedSha256:first.sha256,actualSha256:null,path:null,recordedAt:new Date().toISOString()};return draft;
   }
+  it('recovers an unclassified legacy upload only on explicit retry with its original UUID and evidence',async()=>{
+   const draft=await exhausted();draft.attention!.message='O upload seguro falhou. Tente novamente ou acione o suporte.';
+   const firstFile=draft.receiptScan!.original.blob;expect(canRecoverDeliveryUpload(draft)).toBe(true);
+   expect(await replayPendingDeliverySubmissions('tenant','driver-user',undefined,{retryTimedOut:true})).toMatchObject({confirmed:0,pending:1});
+   expect(mocks.upload).not.toHaveBeenCalled();
+   expect(await replayPendingDeliverySubmissions('tenant','driver-user',undefined,{retryUploadFailures:true})).toMatchObject({confirmed:1,pending:0});
+   expect(mocks.upload.mock.calls[0][0].file.size).toBe(firstFile.size);expect(mocks.rpc.mock.calls[0][1]._client_event_id).toBe(draft.requestId);
+  });
+  it('allows an explicit storage outage retry but never bypasses authorization or hash conflict',async()=>{
+   const draft=await exhausted();draft.synchronization!.retry!.lastStatus=503;
+   draft.synchronization!.retry!.lastCode='storage_unavailable';draft.attention!.code='storage_unavailable';expect(canRecoverDeliveryUpload(draft)).toBe(true);
+   draft.synchronization!.retry!.lastStatus=403;expect(canRecoverDeliveryUpload(draft)).toBe(false);
+   draft.synchronization!.retry!.lastStatus=503;draft.attention!.actualSha256='f'.repeat(64);expect(canRecoverDeliveryUpload(draft)).toBe(false);
+  });
   it('automatically retries a saved timeout after a durable backoff, using the original request and counters',async()=>{
    const draft=await exhausted(),at=deliveryTimeoutRetryAt(draft)!;
    expect(at).toBe(Date.parse(draft.attention!.recordedAt)+80000);
