@@ -7,7 +7,7 @@ export function useDriverDeliveryStopsView(stops: DriverStop[], _pendingStopIds:
   const [tab, setTab] = useState<DeliveryStopTab>('em_rota');
   const [search, setSearch] = useState('');
 
-  const { enRouteStops, completedStops } = useMemo(() => {
+  const { enRouteStops, completedStops, occurrenceStops } = useMemo(() => {
     const query = search.trim().toLowerCase();
     const matchesSearch = (stop: DriverStop) => {
       if (!query) return true;
@@ -22,12 +22,13 @@ export function useDriverDeliveryStopsView(stops: DriverStop[], _pendingStopIds:
       || stop.status === 'completed'
       || stop.status === 'delivered';
     return {
-      enRouteStops: stops.filter((stop) => !completed(stop) && matchesSearch(stop)),
+      enRouteStops: stops.filter((stop) => !completed(stop) && !stop.recordedOccurrence?.coversAllDocuments && matchesSearch(stop)),
+      occurrenceStops: stops.filter((stop) => !completed(stop) && stop.recordedOccurrence?.coversAllDocuments && matchesSearch(stop)),
       completedStops: stops.filter((stop) => completed(stop) && matchesSearch(stop)),
     };
   }, [search, stops]);
-  const filteredStops = tab === 'em_rota' ? enRouteStops : completedStops;
+  const filteredStops = tab === 'em_rota' ? enRouteStops : tab==='ocorrencias'?occurrenceStops:completedStops;
 
   const confirmedCount=stops.filter(stop=>isStopTerminal(stop.status)||stop.status==='completed').length;
-  return { tab, setTab, search, setSearch, filteredStops, completedStops, confirmedCount, enRouteCount: enRouteStops.length };
+  return { tab, setTab, search, setSearch, filteredStops, completedStops, confirmedCount, enRouteCount: enRouteStops.length,occurrenceCount:occurrenceStops.length };
 }

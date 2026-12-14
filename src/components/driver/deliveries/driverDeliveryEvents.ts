@@ -73,6 +73,7 @@ export type DriverStop = Pick<Tables<'dispatch_stops'>,
   | 'delivery_window_end' | 'delivery_window_start' | 'estimated_departure_at'
   | 'planned_arrival_at' | 'risk_level' | 'risk_reason' | 'service_time_minutes'
 > & {
+  recordedOccurrence?: {label:string;coversAllDocuments:boolean};
   clients: DriverStopClient | null;
   dispatch_stop_documents: DriverStopDocument[];
 };

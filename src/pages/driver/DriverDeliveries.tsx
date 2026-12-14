@@ -36,6 +36,7 @@ import {DriverDeliveryCorrectionSheet} from '@/components/driver/deliveries/Driv
 import {requestWithDeadline} from '@/lib/requestWithDeadline';
 import {useDriverDeliveryDocuments} from '@/hooks/useDriverDeliveryDocuments';
 import {DriverDeliveryLoadSelector} from '@/components/driver/deliveries/DriverDeliveryLoadSelector';
+import {useDriverDeliveryOccurrences} from '@/hooks/useDriverDeliveryOccurrences';
 export default function DriverDeliveries() {
   const { currentTenant } = useTenant();
   const { user } = useAuth();
@@ -251,7 +252,8 @@ export default function DriverDeliveries() {
     error: stopsQuery.isError, deliveryItems: deliveryItemsSnapshotQuery.data,
     fiscalSnapshots: deliveryFiscalSnapshotQuery.data, onSnapshot: setOperationalSnapshot,
   });
-  const { tab, setTab, search, setSearch, filteredStops, completedStops, confirmedCount, enRouteCount } = useDriverDeliveryStopsView(effectiveStops, pendingStopIds);
+  const stopsWithOccurrences=useDriverDeliveryOccurrences(effectiveStops,{tenantId:currentTenant?.id,driverId:driver?.id,tripId:trip?.id,online:isOnline});
+  const { tab, setTab, search, setSearch, filteredStops, completedStops, confirmedCount, enRouteCount,occurrenceCount } = useDriverDeliveryStopsView(stopsWithOccurrences, pendingStopIds);
   useEffect(() => {
     if (!isOnline || !trip?.id) return;
     const channel = supabase.channel(`driver_deliveries_${trip.id}`).on('postgres_changes',
@@ -470,6 +472,7 @@ export default function DriverDeliveries() {
         filteredStops={filteredStops}
         completedStops={completedStops}
         enRouteCount={enRouteCount}
+        occurrenceCount={occurrenceCount}
         pendingStopIds={pendingStopIds}
         onSearchChange={setSearch}
         onTabChange={setTab}
