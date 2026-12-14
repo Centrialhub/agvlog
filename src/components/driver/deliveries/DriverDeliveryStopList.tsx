@@ -8,7 +8,7 @@ import { cn } from '@/lib/utils';
 import { stopStatusLabel } from '@/lib/status/stopStatus';
 import { getStopOrderNumber, type DriverStop } from './driverDeliveryEvents';
 
-export type DeliveryStopTab = 'em_rota' | 'concluidas';
+export type DeliveryStopTab = 'em_rota' | 'concluidas' | 'ocorrencias';
 
 type Props = {
   search: string;
@@ -16,6 +16,7 @@ type Props = {
   filteredStops: DriverStop[];
   completedStops: DriverStop[];
   enRouteCount: number;
+  occurrenceCount?:number;
   pendingStopIds: Set<string>;
   onSearchChange: (value: string) => void;
   onTabChange: (value: DeliveryStopTab) => void;
@@ -28,6 +29,7 @@ export function DriverDeliveryStopList({
   filteredStops,
   completedStops,
   enRouteCount,
+  occurrenceCount=0,
   pendingStopIds,
   onSearchChange,
   onTabChange,
@@ -48,11 +50,12 @@ export function DriverDeliveryStopList({
       {search&&<Button variant="outline" size="sm" onClick={()=>onSearchChange('')}>Limpar busca e ver todas as entregas</Button>}
 
       <Tabs value={tab} onValueChange={(value) => {
-        if (value === 'em_rota' || value === 'concluidas') onTabChange(value);
+        if (value === 'em_rota' || value === 'concluidas' || value === 'ocorrencias') onTabChange(value);
       }}>
-        <TabsList className="grid grid-cols-2 w-full h-10">
+        <TabsList className="grid grid-cols-3 w-full h-10">
           <TabsTrigger value="em_rota" className="text-xs">Em Rota ({enRouteCount})</TabsTrigger>
           <TabsTrigger value="concluidas" className="text-xs">Concluídas ({completedStops.length})</TabsTrigger>
+          <TabsTrigger value="ocorrencias" className="text-xs">Com ocorrência ({occurrenceCount})</TabsTrigger>
         </TabsList>
 
         <TabsContent value={tab} className="mt-3 space-y-2">
@@ -90,6 +93,7 @@ export function DriverDeliveryStopList({
                       {orderNumber && <p className="text-[11px] text-muted-foreground">Pedido: {orderNumber}</p>}
                     </div>
                     {pendingStopIds.has(stop.id) && <Badge variant="outline" className="text-[10px] text-amber-700">Sincronização pendente</Badge>}
+                    {stop.recordedOccurrence&&!pendingStopIds.has(stop.id)&&<Badge variant="secondary" className="text-[10px] bg-blue-100 text-blue-800 whitespace-normal">{stop.recordedOccurrence.label} — registrado</Badge>}
                     {isArrived && !pendingStopIds.has(stop.id) && <Badge variant="secondary" className="bg-primary/10 text-primary text-[10px] mr-1">No local</Badge>}
                     <ChevronRight className="h-4 w-4 text-muted-foreground" />
                   </CardContent>

@@ -18,9 +18,11 @@ const mocks=vi.hoisted(() => ({
   selectedTrip:null as string|null,
   documents:[] as Record<string,unknown>[],items:[] as Record<string,unknown>[],
   catalog:[] as Array<{id:string;label:string;enabled:boolean}>,
+  occurrenceEvents:[] as Record<string,unknown>[],
 }));
 vi.mock('@/hooks/useTenant',()=>({useTenant:()=>({currentTenant:{id:mocks.tenant}})}));
 vi.mock('@/hooks/useDriverEventCatalog',()=>({useDriverEventCatalog:()=>({data:mocks.catalog,isError:false})}));
+vi.mock('@/hooks/useDriverOperationalEventHistory',()=>({useDriverOperationalEventHistory:()=>({data:{items:mocks.occurrenceEvents},hasNextPage:false,isFetching:false,isError:false,fetchNextPage:vi.fn()})}));
 vi.mock('@/hooks/useDriverLoadHistory',()=>({useDriverLoadHistory:()=>({data:{items:[]},isLoading:false,isError:false})}));
 vi.mock('@/hooks/useAuth',()=>({useAuth:()=>({user:{id:mocks.actor}})}));
 vi.mock('@/hooks/useOnlineStatus',()=>({useOnlineStatus:()=>mocks.online}));
@@ -82,6 +84,7 @@ vi.mock('@/integrations/supabase/client',()=>({supabase:{
 let client:QueryClient;
 beforeEach(()=>{
   mocks.catalog=[];
+  mocks.occurrenceEvents=[];
   vi.clearAllMocks();mocks.realSheets=false;mocks.tenant='tenant';mocks.actor='driver-user'; mocks.status='in_transit';mocks.started=true;mocks.pending=false;mocks.readError=false;mocks.selectedTrip=null;
   mocks.online=true;mocks.liveDriver=true;mocks.liveTrip=true;mocks.snapshot=null;
   mocks.documents=[{fiscal_document_id:'invoice',fiscal_documents:{status:'in_transit'}}];mocks.items=[];mocks.offlineCommands=[];
@@ -129,6 +132,20 @@ async function openEvent(label:string){
 
 
 describe('driver deliveries rendered frontend',()=>{
+  it('shows acknowledged pending-receipt notes under Com ocorrência instead of asking for the same delivery again',async()=>{
+    mocks.stops[0].status='pending';
+    mocks.stops[0].dispatch_stop_documents=['one','two'].map(id=>({fiscal_documents:{id,invoice_number:id,reference_number:null}}));
+    mocks.occurrenceEvents=['one','two'].map(id=>({id,tenant_id:'tenant',driver_id:'driver',dispatch_trip_id:'trip',dispatch_stop_id:'stop',
+      event_type:'outros',report_details:{event_subtype:'canhoto_pendente',target_document_id:id}}));
+    renderPage();
+    await waitFor(()=>expect(screen.getByRole('tab',{name:'Com ocorrência (1)'})).toBeInTheDocument());
+    expect(screen.getByRole('tab',{name:'Em Rota (0)'})).toBeInTheDocument();
+    expect(screen.queryByRole('button',{name:/Cliente QA/})).not.toBeInTheDocument();
+    fireEvent.mouseDown(screen.getByRole('tab',{name:'Com ocorrência (1)'}),{button:0,ctrlKey:false});
+    expect(await screen.findByRole('button',{name:/Cliente QA/})).toHaveTextContent('Canhoto pendente — registrado');
+    expect(screen.getByRole('tab',{name:'Concluídas (0)'})).toBeInTheDocument();
+    expect(mocks.create).not.toHaveBeenCalled();
+  });
   it('pauses whole-trip refresh while filling a delivery but keeps its exact fiscal read available',async()=>{
     await openDelivery();
     const activeKey=['driver_delivery_fiscal_snapshot','tenant','driver-user','trip','stop'];

@@ -35,7 +35,7 @@ export function DriverDeliverySyncBanner(){
         client.setQueryData(['driver_delivery_outbox_replay',tenant,actor],{confirmed:0,cleaned:0,rejected:0,superseded:0,...state});
       }).catch(()=>undefined);
       // Only the visible delivery graph: avoid restarting full-load prefetches.
-      for(const key of ['driver_delivery_stops','driver_stops','driver_delivery_fiscal_snapshot']){
+      for(const key of ['driver_delivery_stops','driver_stops','driver_delivery_fiscal_snapshot','driver_operational_event_history']){
         void client.invalidateQueries({queryKey:[key,tenant],refetchType:'active'},{cancelRefetch:false});
       }
     };
