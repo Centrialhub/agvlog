@@ -1,9 +1,9 @@
 import type {DriverDeliveryOfflineDraft} from './driverDeliveryOfflineStore';
-import {deliveryTimeoutRetryAt} from './driverDeliveryUploadRecovery';
+import {deliveryAutomaticUploadRetryAt} from './driverDeliveryUploadRecovery';
 
 export function pendingDeliveryReplayState(remaining:DriverDeliveryOfflineDraft[],automatic:boolean,quotaRetryAt=0){
  const deadline=(draft:DriverDeliveryOfflineDraft)=>{
-  const at=automatic?deliveryTimeoutRetryAt(draft):null;return at===null?null:Math.max(at,quotaRetryAt);
+  const at=automatic?deliveryAutomaticUploadRetryAt(draft):null;return at===null?null:Math.max(at,quotaRetryAt);
  };
  return {
   pending:remaining.length,
