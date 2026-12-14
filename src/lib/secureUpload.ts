@@ -36,8 +36,10 @@ export async function uploadSecureFile(request: SecureUploadRequest): Promise<st
     signal,
   }),request.evidence?60000:30000);
   if (error) {
-    const source=error as {code?:unknown;status?:unknown;context?:Response|{status?:unknown}};
+    const source=error as {name?:unknown;message?:unknown;code?:unknown;status?:unknown;context?:Response|{status?:unknown}};
     let gatewayCode:unknown=source.code;
+    if(!gatewayCode&&source.name==='FunctionsFetchError')gatewayCode='fetch_failed';
+    if(!gatewayCode&&source.name==='FunctionsRelayError')gatewayCode='edge_relay_error';
     let retryAfterMs:number|undefined;
     if(source.context instanceof Response){
       const header=source.context.headers.get('retry-after');
@@ -48,7 +50,7 @@ export async function uploadSecureFile(request: SecureUploadRequest): Promise<st
       }
       try{const body=await source.context.clone().json() as {error?:unknown};gatewayCode=body.error??gatewayCode;}catch{/* status remains available */}
     }
-    const status=typeof source.status==='number'?source.status:source.context?.status;
+    const status=typeof source.status==='number'?source.status:source.context?.status??(source.name==='FunctionsRelayError'?503:undefined);
     const message=status===429?'O limite temporário de uploads foi atingido. Aguarde pelo menos um minuto e tente novamente.':'O upload seguro falhou. Tente novamente ou acione o suporte.';
     const wrapped=Object.assign(new Error(message),{
       code:typeof gatewayCode==='string'?gatewayCode:undefined,

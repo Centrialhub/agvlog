@@ -21,4 +21,10 @@ describe('mobile evidence upload deadline',()=>{
   await vi.advanceTimersByTimeAsync(60000);await pending;
   expect(mocks.invoke.mock.calls[0][1].signal.aborted).toBe(true);
  });
+ it('preserves network and relay error identities for safe retry instead of losing them in the generic message',async()=>{
+  mocks.invoke.mockResolvedValueOnce({data:null,error:Object.assign(new Error('Failed to send a request to the Edge Function'),{name:'FunctionsFetchError'})});
+  await expect(uploadSecureFile(request())).rejects.toMatchObject({code:'fetch_failed'});
+  mocks.invoke.mockResolvedValueOnce({data:null,error:Object.assign(new Error('Relay unavailable'),{name:'FunctionsRelayError'})});
+  await expect(uploadSecureFile(request())).rejects.toMatchObject({code:'edge_relay_error',status:503});
+ });
 });

@@ -39,12 +39,12 @@ export function isNavigationChunkLoadError(error: unknown): boolean {
 
 function browserRecoveryContext(): NavigationRecoveryContext | null {
   if (typeof window === "undefined") return null;
-  return {
-    release: import.meta.env.VITE_APP_RELEASE || "unknown",
+  try { return {
+    release: import.meta.env.VITE_APP_RELEASE || document.querySelector<HTMLScriptElement>('script[type="module"][src]')?.src || "unknown",
     href: `${window.location.pathname}${window.location.search}${window.location.hash}`,
     storage: window.sessionStorage,
     reload: () => window.location.reload(),
-  };
+  }; } catch { return null; }
 }
 
 export function recoverNavigationFromChunkLoad(
@@ -58,19 +58,11 @@ export function recoverNavigationFromChunkLoad(
     if (context.storage.getItem(RECOVERY_MARKER_KEY) === marker) return false;
     context.storage.setItem(RECOVERY_MARKER_KEY, marker);
   } catch {
-    // Session storage is optional; a reload is still the safest recovery.
+    // Without a durable marker an automatic reload could loop. Keep manual recovery.
+    return false;
   }
   context.reload();
   return true;
-}
-
-function clearNavigationRecoveryMarker() {
-  if (typeof window === "undefined") return;
-  try {
-    window.sessionStorage.removeItem(RECOVERY_MARKER_KEY);
-  } catch {
-    // Storage may be unavailable in hardened browser contexts.
-  }
 }
 
 async function loadNavigationModule<T extends ComponentType>(
@@ -98,7 +90,7 @@ export function lazyWithNavigationRecovery<T extends ComponentType>(
   return reactLazy(async () => {
     try {
       const module = await loadNavigationModule(importer);
-      clearNavigationRecoveryMarker();
+      // Preserve the recovery marker: another successful import must not enable a reload loop.
       return module;
     } catch (error) {
       if (recoverNavigationFromChunkLoad(error)) {

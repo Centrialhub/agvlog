@@ -1,3 +1,4 @@
+import { recoverNavigationFromChunkLoad } from "@/lib/navigation/lazyWithNavigationRecovery";
 import { Component, type ErrorInfo, type ReactNode } from "react";
 import { reportFrontendError } from "@/lib/observability/frontendTelemetry";
 
@@ -12,6 +13,7 @@ export class AppErrorBoundary extends Component<Props, State> {
   }
 
   override componentDidCatch(error: Error, info: ErrorInfo) {
+    recoverNavigationFromChunkLoad(error);
     void reportFrontendError(error, {
       phase: "boundary",
       componentStack: info.componentStack,

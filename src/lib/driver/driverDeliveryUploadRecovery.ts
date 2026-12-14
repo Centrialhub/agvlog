@@ -23,9 +23,12 @@ export function canRecoverDeliveryUpload(draft:DriverDeliveryOfflineDraft,now=Da
   const at=deliveryUploadQuotaRetryAt(draft);
   return at!==null&&at<=now&&codes.every(code=>code==='429'||code==='upload_rate_limited');
  }
- const transient=new Set(['request_timeout','408','425','500','502','503','504','fetch_failed','network_error']);
+ const transient=new Set(['request_timeout','408','425','500','502','503','504','fetch_failed','network_error','storage_unavailable','upload_gateway_not_configured','edge_relay_error']);
  if(codes.some(code=>!transient.has(code)))return false;
- return codes.length>0||/Tempo esgotado sem confirmação|Failed to fetch|NetworkError|network request failed/i.test(attention.message);
+ const legacyUnclassified=status===null&&codes.length===0&&Number.isFinite(Date.parse(attention.recordedAt))
+  &&attention.message==='O upload seguro falhou. Tente novamente ou acione o suporte.';
+ // Explicit recovery only: the server still rechecks identity, authorization and hashes.
+ return legacyUnclassified||codes.length>0||/Tempo esgotado sem confirmação|Failed to fetch|NetworkError|network request failed/i.test(attention.message);
 }
 
 /** A timeout is uncertain transport, not a document conflict. Never erase its history. */
