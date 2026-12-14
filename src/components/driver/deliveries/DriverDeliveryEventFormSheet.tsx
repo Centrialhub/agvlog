@@ -105,6 +105,7 @@ export function DriverDeliveryEventFormSheet({
             </div>
 
             <fieldset disabled={submitting || submissionLocked || stopsLoading} className="space-y-4 disabled:opacity-70">
+              {def.key==='canhoto_pendente'&&<p className="rounded-md bg-primary/10 p-3 text-sm">Selecione a nota e informe por que o canhoto está pendente. Não é necessário anexar foto. A operação receberá a ocorrência; este evento não confirma nem altera a baixa da entrega.</p>}
               {def.key==='solicitar_reentrega'&&<p className="rounded-md bg-primary/10 p-3 text-sm">Informe a nota e o motivo. A operação organizará a nova tentativa; esta solicitação não altera a baixa anterior.</p>}
               {(def.category==='finalizador'||def.requiresDocument) && <div className="space-y-2">
                 <Label htmlFor="delivery-document-target">{def.category==='finalizador'?'Nota fiscal desta baixa *':'Nota fiscal deste evento *'}</Label>

@@ -34,6 +34,7 @@ export type EventDef = {
 };
 
 export const DRIVER_DELIVERY_EVENTS: EventDef[] = [
+  { key: 'canhoto_pendente', label: 'CANHOTO PENDENTE', icon: FileText, category: 'informativo', requiresDocument: true, needsOperatorReply: true },
   { key: 'solicitar_reentrega', label: 'SOLICITAR REENTREGA', icon: RotateCcw, category: 'informativo', requiresDocument: true, needsOperatorReply: true },
   { key: 'entregue', label: 'ENTREGUE', icon: CheckCircle, category: 'finalizador', finalAction: 'delivered', requiresReceiver: true, requiresReceipt: true },
   { key: 'devolucao_parcial', label: 'DEVOLUÇÃO PARCIAL', icon: PackageX, category: 'finalizador', finalAction: 'partial', requiresReceiver: true, requiresReceipt: true, showsItems: true, needsOperatorReply: true },
@@ -53,6 +54,8 @@ export function getDriverDeliveryEvent(key: string, additional: EventDef[] = [])
 }
 
 export const allowsClosedStopRequest = (key: string) => key === 'solicitar_reentrega';
+export const deliverySubmissionEventKey = (event: EventDef) =>
+  event.catalogEventId || event.key === 'solicitar_reentrega' || event.key === 'canhoto_pendente' ? 'outros' : event.key;
 export function customDriverEvents(rows: Array<{id:string;label:string;enabled:boolean}>):EventDef[]{
  return rows.filter(row=>row.enabled).map(row=>({key:`custom:${row.id}`,label:row.label,icon:AlertCircle,category:'informativo',requiresDocument:true,catalogEventId:row.id}));
 }
