@@ -63,6 +63,27 @@ it('lets the original driver correct a completed note with an immutable version 
  await db.query("select set_config('request.jwt.claim.sub',$1,false)",[i.operator]);
  await db.exec('savepoint other_actor');await expect(correct()).rejects.toMatchObject({code:'42501'});await db.exec('rollback to savepoint other_actor');
 });
+it('saves a new canhoto in an audited correction and keeps the other invoice and prior proof unchanged',async()=>{
+ await run(i.doc);await run(i.doc2,i.request2);
+ const trip=(await db.query<{dispatch_trip_id:string}>('select dispatch_trip_id from dispatch_stops where id=$1',[stop])).rows[0].dispatch_trip_id;
+ const original=`${i.tenant}/deliveries/${trip}/${stop}/receipt/original/qa-original.jpg`;
+ const processed=`${i.tenant}/deliveries/${trip}/${stop}/receipt/processed/qa-processed.jpg`;
+ await db.query("insert into storage.objects(bucket_id,name) values('receipts',$1),('receipts',$2)",[original,processed]);
+ const context=(await db.query<{r:{documents:Array<Record<string,unknown>>}}>('select get_driver_delivery_correction_context_v1($1) r',[stop])).rows[0].r;
+ const note=context.documents.find(row=>row.document_id===i.doc)!;
+ const payload={tenant_id:i.tenant,load_id:i.load,document_id:i.doc,stop_id:stop,request_id:'a1000000-0000-4000-8000-000000000077',
+  correction_of:note.correction_of,revision:note.revision,outcome:'delivered',reason:'Atualização do canhoto da nota fiscal',receiver_name:'Recebedor QA',receiver_document:'',
+  occurred_at:'2026-01-02T03:00:00.000Z',delivery_date:'2026-01-02',entry_mode:'event',photo_paths:[processed],returned_items:{},
+  receipt_evidence:{receipt_original_path:original,receipt_processed_path:processed,receipt_original_hash:'a'.repeat(64),receipt_processed_hash:'b'.repeat(64)}};
+ const correct=()=>db.query<{r:Record<string,unknown>}>('select driver_correct_delivery_outcome_v1($1::jsonb) r',[JSON.stringify(payload)]);
+ expect((await correct()).rows[0].r).toMatchObject({document_id:i.doc,replayed:false});
+ expect((await db.query("select storage_path,status,metadata->>'receipt_original_path' original from proof_of_delivery where fiscal_document_id=$1 and is_active",[i.doc])).rows)
+  .toEqual([{storage_path:processed,status:'uploaded',original}]);
+ expect((await db.query('select storage_path from proof_of_delivery where fiscal_document_id=$1 and is_active',[i.doc2])).rows).toEqual([{storage_path:null}]);
+ expect((await db.query<{n:number}>('select count(*)::int n from proof_of_delivery where fiscal_document_id=$1',[i.doc])).rows[0].n).toBe(2);
+ expect((await correct()).rows[0].r.replayed).toBe(true);
+ expect((await db.query<{n:number}>('select count(*)::int n from proof_of_delivery where fiscal_document_id=$1',[i.doc])).rows[0].n).toBe(2);
+});
 it('does not attach one proof to another invoice and rejects foreign scope',async()=>{
  const photo=i.tenant+'/deliveries/'+(await db.query<{dispatch_trip_id:string}>('select dispatch_trip_id from dispatch_stops where id=$1',[stop])).rows[0].dispatch_trip_id+'/'+stop+'/photos/test.jpg';
  await db.query("insert into storage.objects(bucket_id,name) values('receipts',$1)",[photo]);
