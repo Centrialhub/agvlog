@@ -129,6 +129,20 @@ async function openEvent(label:string){
 
 
 describe('driver deliveries rendered frontend',()=>{
+  it('pauses whole-trip refresh while filling a delivery but keeps its exact fiscal read available',async()=>{
+    await openDelivery();
+    const activeKey=['driver_delivery_fiscal_snapshot','tenant','driver-user','trip','stop'];
+    await waitFor(()=>expect(client.getQueryData(activeKey)).toBeDefined());
+    mocks.rpc.mockClear();
+    await act(async()=>{await Promise.all([
+      client.invalidateQueries({queryKey:['driver_delivery_items_snapshot']}),
+      client.invalidateQueries({queryKey:['driver_delivery_fiscal_snapshots']}),
+    ]);});
+    expect(mocks.rpc).not.toHaveBeenCalled();
+    await act(async()=>{await client.refetchQueries({queryKey:activeKey,exact:true});});
+    expect(mocks.rpc).toHaveBeenCalledWith('get_driver_delivery_fiscal_snapshot_v1',expect.objectContaining({_stop_id:'stop'}));
+    await waitFor(()=>expect(client.getQueryData(['driver_delivery_fiscal_snapshots','tenant','driver-user','trip','stop'])).toMatchObject({stop:{stop_id:'stop',tenant_id:'tenant'}}));
+  });
   it('requests redelivery from a completed trip and a returned invoice without a new delivery outcome',async()=>{
     mocks.status='completed';mocks.stops=[{...mocks.stops[0],status:'returned'}];
     mocks.documents=mocks.documents.map(doc=>({...doc,fiscal_documents:{...(doc.fiscal_documents as object),status:'returned'}}));

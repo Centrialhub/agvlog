@@ -25,7 +25,7 @@ import { DriverDeliveryDetailSheet } from '@/components/driver/deliveries/Driver
 import {DriverDeliveryBatchSheet} from '@/components/driver/deliveries/DriverDeliveryBatchSheet';
 import { DriverDeliveryStopList } from '@/components/driver/deliveries/DriverDeliveryStopList';
 import { useDriverDeliveryStopsView } from '@/hooks/useDriverDeliveryStopsView';
-import { getDriverDeliveryEvent, customDriverEvents, allowsClosedStopRequest, deliverySubmissionEventKey, type DeliveryEventSelection, type DriverStop, type StopProduct } from '@/components/driver/deliveries/driverDeliveryEvents';
+import { getDriverDeliveryEvent, customDriverEvents, allowsClosedStopRequest, deliverySubmissionEventKey, type DeliveryEventSelection, type DriverStop } from '@/components/driver/deliveries/driverDeliveryEvents';
 import {useDriverEventCatalog} from '@/hooks/useDriverEventCatalog';
 import { driverOperationalSnapshotStore, type DriverOperationalSnapshot } from '@/lib/driver/driverOperationalOffline';
 import { useDriverOperationalOffline } from '@/hooks/useDriverOperationalOffline';
@@ -159,9 +159,17 @@ export default function DriverDeliveries() {
   const additionalEvents=customDriverEvents(eventCatalog.data??[]);
   const eventDefinition = getDriverDeliveryEvent(eventForm?.eventKey ?? '',additionalEvents);
   const activeStop=eventForm?.stop??batchStop;
+  // Camera/form and durable uploads have priority over whole-trip offline prefetch.
+  const backgroundReadsAllowed=isOnline&&!activeStop&&pendingStopIds.size===0&&!outboxReplayQuery.isFetching;
+  useEffect(()=>{
+    if(backgroundReadsAllowed||!currentTenant?.id||!user?.id||!trip?.id)return;
+    for(const prefix of ['driver_delivery_items_snapshot','driver_delivery_fiscal_snapshots']){
+      void qc.cancelQueries({queryKey:[prefix,currentTenant.id,user.id,trip.id]});
+    }
+  },[backgroundReadsAllowed,currentTenant?.id,user?.id,trip?.id,qc]);
 
   // Read the exact allocation/attempt: one invoice may have items on several trips.
-  const productsQuery = useQuery<StopProduct[]>({
+  const productsQuery = useQuery<DriverDeliveryItem[]>({
     queryKey: ['driver_stop_products', currentTenant?.id, driver?.id, user?.id, trip?.id, activeStop?.id, 'attempt-v1'],
     queryFn: async ({ signal }) => {
       if (!activeStop || !currentTenant || !user || !trip?.id || activeStop.dispatch_trip_id !== trip.id) {
@@ -194,7 +202,8 @@ export default function DriverDeliveries() {
   const deliveryItemsSnapshotQuery = useQuery<Record<string, DriverDeliveryItem[]>>({
     queryKey: ['driver_delivery_items_snapshot', currentTenant?.id, user?.id, trip?.id,
       (stopsQuery.data ?? []).map(stop => stop.id).join(',')],
-    enabled: isOnline && !!currentTenant?.id && !!user?.id && !!trip?.id && !!stopsQuery.data?.length,
+    enabled: backgroundReadsAllowed && !!currentTenant?.id && !!user?.id && !!trip?.id && !!stopsQuery.data?.length,
+    refetchOnWindowFocus:false,
     retry: false,
     queryFn: async ({signal}) => {
       const entries = await mapDeliveryReads(stopsQuery.data!, async stop => {
@@ -209,7 +218,8 @@ export default function DriverDeliveries() {
   const deliveryFiscalSnapshotQuery = useQuery<Record<string, DriverDeliveryFiscalSnapshot>>({
     queryKey: ['driver_delivery_fiscal_snapshots', currentTenant?.id, user?.id, trip?.id,
       (stopsQuery.data ?? []).map(stop => stop.id).join(',')],
-    enabled: isOnline && !!currentTenant?.id && !!user?.id && !!trip?.id && !!stopsQuery.data?.length,
+    enabled: backgroundReadsAllowed && !!currentTenant?.id && !!user?.id && !!trip?.id && !!stopsQuery.data?.length,
+    refetchOnWindowFocus:false,
     retry: false,
     queryFn: async ({signal}) => Object.fromEntries(await mapDeliveryReads(stopsQuery.data!, async stop => {
       const snapshot = await getDriverDeliveryFiscalSnapshot({ tenant: currentTenant!.id, actor: user!.id,
@@ -226,6 +236,14 @@ export default function DriverDeliveries() {
   const currentFiscalSnapshot = activeFiscalSnapshotQuery.data
     ?? (activeStop?.id ? deliveryFiscalSnapshotQuery.data?.[activeStop.id]
       ?? snapshotForTrip?.deliveryFiscalSnapshotsByStop?.[activeStop.id] : undefined);
+  useEffect(()=>{
+    if(!activeStop||!currentTenant?.id||!user?.id||!trip?.id||activeStop.dispatch_trip_id!==trip.id)return;
+    const stopIds=(stopsQuery.data??[]).map(stop=>stop.id).join(',');
+    if(productsQuery.data&&!productsQuery.isError)qc.setQueryData<Record<string,DriverDeliveryItem[]>>(
+      ['driver_delivery_items_snapshot',currentTenant.id,user.id,trip.id,stopIds],previous=>({...previous,[activeStop.id]:productsQuery.data!}));
+    if(activeFiscalSnapshotQuery.data&&!activeFiscalSnapshotQuery.isError)qc.setQueryData<Record<string,DriverDeliveryFiscalSnapshot>>(
+      ['driver_delivery_fiscal_snapshots',currentTenant.id,user.id,trip.id,stopIds],previous=>({...previous,[activeStop.id]:activeFiscalSnapshotQuery.data!}));
+  },[activeStop,currentTenant?.id,user?.id,trip?.id,stopsQuery.data,productsQuery.data,productsQuery.isError,activeFiscalSnapshotQuery.data,activeFiscalSnapshotQuery.isError,qc]);
   const documentOptions=useDriverDeliveryDocuments(currentFiscalSnapshot,allStopProducts,eventDefinition?.category==='finalizador'||!!eventDefinition?.requiresDocument,draft.documentId,draft.setDocumentId,eventForm?.stop.dispatch_stop_documents,!!eventDefinition?.requiresDocument);
 
   useDriverDeliverySnapshotPersistence({
