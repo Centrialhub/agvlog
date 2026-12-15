@@ -5,6 +5,8 @@ import {beforeAll,beforeEach,afterEach,afterAll,expect,it} from 'vitest';
 import type {PGlite} from '@electric-sql/pglite';
 import {createRedeliveryDatabase} from './helpers/redeliveryDatabase';
 import {operationIds as i,operationRpc} from './helpers/operationOutcomeDatabase';
+import {sameAddressDocumentStops} from '@/lib/loads/sameAddressDocumentStop';
+import {dispatchPlanning,planningPayload} from './helpers/planningDatabase';
 const source=JSON.parse(readFileSync('docs/qa/running-trip-note-source-2026-12-15.json','utf8')) as {proname:string;definition:string}[];
 const migration=readFileSync('supabase/migrations/20261215133259_allow_running_trip_note_inclusion.sql','utf8');
 const doc='95000000-0000-4000-8000-000000000031';let db:PGlite,stop:string,trip:string;
@@ -29,6 +31,10 @@ beforeAll(async()=>{
  add column if not exists location_confidence double precision,add column if not exists location_resolved_at timestamptz,
  add column if not exists location_resolved_by uuid,add column if not exists location_audit jsonb,add column if not exists geofence_radius_m double precision`);
  await db.exec(migration);
+ const guard=JSON.parse(readFileSync('docs/qa/supplier-stop-inclusion-source-2026-12-15.json','utf8'));
+ await db.exec('create schema if not exists finance_private;alter table fiscal_documents add column if not exists supplier_id uuid');
+ for(const fn of guard.functions.filter((fn:{schema:string})=>fn.schema==='finance_private'))await db.exec(fn.definition+';');
+ for(const ddl of guard.triggers)await db.exec(ddl+';');
 },40000);
 beforeEach(async()=>{
  await db.exec('begin');
@@ -37,7 +43,12 @@ beforeEach(async()=>{
 afterEach(async()=>{await db.exec('rollback');});afterAll(async()=>{await db?.close();});
 async function context(tenant=i.tenant){return (await operationRpc<{r:{revision:string}}>(db,'select get_load_document_change_context($1,$2,$3) r',[tenant,i.load,[doc]])).rows[0].r;}
 async function payload(){return {tenant_id:i.tenant,load_id:i.load,document_ids:[doc],request_id:randomUUID(),action:'attach',revision:(await context()).revision,reason:'Complemento operacional conferido',target_stop:{mode:'new',destination:'Cliente QA adicional',latitude:-16,longitude:-44,client_id:null,location_source:'map_selected'}};}
-async function send(p:unknown){return (await operationRpc<{r:Record<string,unknown>}>(db,'select change_load_documents_v2($1::jsonb) r',[JSON.stringify(p)])).rows[0].r;}
+async function send(p:unknown){
+ await db.exec('savepoint submission');
+ try{const ack=(await operationRpc<{r:Record<string,unknown>}>(db,'select change_load_documents_v2($1::jsonb) r',[JSON.stringify(p)])).rows[0].r;
+ await db.exec('set constraints all immediate;set constraints all deferred;release savepoint submission');return ack;
+ }catch(error){await db.exec('rollback to savepoint submission;release savepoint submission');throw error;}
+}
 it('reproduces the published context lock and allows the same running-trip context after the migration',async()=>{
  const p=await payload();await db.exec(source.find(x=>x.proname==='get_load_document_change_context')!.definition+';');
  await expect(context()).rejects.toThrow('load_locked');await db.exec(migration.replace(/do \$guard\$[\s\S]*?end \$guard\$;/,''));
@@ -101,4 +112,33 @@ it('preserves included data and exact ACK replay after the guarded API rollback'
  const p=await payload(),ack=await send(p);await db.exec(readFileSync('docs/qa/running-trip-note-rollback-2026-12-15.sql','utf8'));
  expect(await send(p)).toEqual(ack);expect((await db.query('select count(*)::int n from current_load_items where fiscal_document_id=$1',[doc])).rows[0]).toEqual({n:2});
  await expect(context()).rejects.toThrow('load_locked');
+});
+it('includes a multi-product invoice at a pending stop of a loading planned trip',async()=>{
+ const placeholder='95000000-0000-4000-8000-000000000032';
+ await db.query("insert into fiscal_documents(id,tenant_id,document_type,status,invoice_number,client_id,pallet_count,weight_kg) select $1,$2,'inbound','confirmed','QA-PLAN',client_id,1,10 from fiscal_documents where id=$3",[placeholder,i.tenant,i.doc]);
+ const get=async(d:string)=>(await operationRpc<{r:{revision:string}}>(db,'select get_load_document_change_context($1,$2,$3) r',[i.tenant,i.load2,[d]])).rows[0].r;
+ await send({tenant_id:i.tenant,load_id:i.load2,document_ids:[placeholder],request_id:randomUUID(),action:'attach',revision:(await get(placeholder)).revision,reason:'Base sintética de planejamento',target_stop:{mode:'unassigned'}});
+ const plan=planningPayload();plan.idempotency_key=randomUUID();plan.load_ids=[i.load2];plan.stops[0].load_ids=[i.load2];plan.stops[0].fiscal_document_ids=[placeholder];
+ const plannedTrip=await dispatchPlanning(db,plan);const plannedStop=(await db.query<{id:string}>('select id from dispatch_stops where dispatch_trip_id=$1',[plannedTrip])).rows[0].id;
+ await db.query("update loads set status='loading' where id=$1",[i.load2]);
+ await db.query('update fiscal_documents set delivery_meta=$1::jsonb where id=$2',[JSON.stringify({invoice_products:{version:1,items:Array.from({length:11},(_,index)=>({line:index+1,code:String(index),description:'Produto QA '+index,quantity:index+1,unit:'CX',total:20}))}}),doc]);
+ const p={tenant_id:i.tenant,load_id:i.load2,document_ids:[doc],request_id:randomUUID(),action:'attach',revision:(await get(doc)).revision,reason:'Complemento de 11 produtos',target_stop:{mode:'existing',stop_id:plannedStop}};
+ expect(await send(p)).toMatchObject({updated:1,document_count:1,target_stop_id:plannedStop});
+ expect((await db.query('select count(*)::int n from current_load_items where fiscal_document_id=$1 and load_id=$2',[doc,i.load2])).rows[0]).toEqual({n:11});
+});
+
+it('preserves the real supplier constraint and includes another supplier at a separate stop at the selected address',async()=>{
+ await db.query("update dispatch_stops set status='pending',actual_arrival_at=null where id=$1",[stop]);
+ await db.query("update fiscal_documents set supplier_id='95000000-0000-4000-8000-000000000041' where id<>$1",[doc]);
+ await db.query("update fiscal_documents set supplier_id='95000000-0000-4000-8000-000000000042' where id=$1",[doc]);
+ const p=await payload();
+ await expect(send({...p,target_stop:{mode:'existing',stop_id:stop}})).rejects.toThrow('finance_delivery_mixed_suppliers');
+ expect((await db.query('select load_id from fiscal_documents where id=$1',[doc])).rows[0]).toEqual({load_id:null});
+ const raw=(await operationRpc<{r:unknown}>(db,'select get_load_document_change_context($1,$2,$3) r',[i.tenant,i.load,[doc]])).rows[0].r;
+ const choice=sameAddressDocumentStops(raw,i.load).find(row=>row.id===stop)!;expect(choice).toBeDefined();
+ const next={...p,request_id:randomUUID(),revision:(await context()).revision,target_stop:choice.target};
+ const ack=await send(next);expect(ack.target_stop_id).not.toBe(stop);expect(await send(next)).toEqual(ack);
+ expect((await db.query('select status,actual_arrival_at,actual_departure_at,latitude::float,longitude::float from dispatch_stops where id=$1',[ack.target_stop_id])).rows[0]).toMatchObject({status:'pending',actual_arrival_at:null,actual_departure_at:null,latitude:choice.target.latitude,longitude:choice.target.longitude});
+ expect((await db.query('select count(*)::int n from dispatch_stop_documents where dispatch_stop_id=$1 and fiscal_document_id=$2',[ack.target_stop_id,doc])).rows[0]).toEqual({n:1});
+ expect((await db.query('select count(*)::int n from proof_of_delivery where fiscal_document_id=$1',[doc])).rows[0]).toEqual({n:0});
 });
