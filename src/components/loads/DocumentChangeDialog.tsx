@@ -5,7 +5,7 @@ import {supabase} from '@/integrations/supabase/client';
 import {useTenant} from '@/hooks/useTenant';
 import {useAuth} from '@/hooks/useAuth';
 import type {useLoadDocumentChanges} from '@/hooks/useLoadDocumentChanges';
-import {isRecord,parseDocumentChangeContext,type DocumentChangeResult} from '@/lib/loads/documentChanges';
+import {hasDocumentChangeConflict,isRecord,parseDocumentChangeContext,type DocumentChangeResult} from '@/lib/loads/documentChanges';
 import type {ReplanningTarget} from '@/lib/loads/replanning';
 import {getErrorMessage} from '@/lib/errors';
 import {Dialog,DialogContent,DialogDescription,DialogHeader,DialogTitle} from '@/components/ui/dialog';
@@ -38,7 +38,7 @@ export function DocumentChangeDialog({api,loadId,selection,onClose,onConfirmed,o
   }});
  const trip=query.data?.loads.find(load=>load.id===loadId)?.trip_id;
  const stops=query.data?.stops.filter(stop=>stop.dispatch_trip_id===trip&&stop.status==='pending')??[];
- const unresolved=api.pending.length>0||!!api.recoveryError;
+ const unresolved=hasDocumentChangeConflict(api.pending,[loadId],selection?.documentIds)||!!api.recoveryError;
  const locked=!!query.error&&getErrorMessage(query.error).includes('load_locked');
  async function confirmDocumentChange(){
   setError(null);let sent=false;

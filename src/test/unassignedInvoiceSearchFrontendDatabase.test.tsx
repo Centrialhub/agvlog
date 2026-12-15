@@ -3,6 +3,7 @@ import {QueryClient,QueryClientProvider} from '@tanstack/react-query';
 import type {PGlite} from '@electric-sql/pglite';
 import {beforeAll,beforeEach,afterEach,afterAll,expect,it,vi} from 'vitest';
 import {UnassignedInvoiceSearch} from '@/components/loads/UnassignedInvoiceSearch';
+import {DocumentChangeRecoveryPanel} from '@/components/loads/DocumentChangeRecoveryPanel';
 import {createDocumentChangeDatabase,documentChangeIds as i,seedDocumentChanges} from './helpers/documentChangesDatabase';
 import {twoPlannedTrips} from './helpers/replanningDatabase';
 import {compositionRpc} from './helpers/compositionDatabase';
@@ -49,7 +50,7 @@ beforeEach(async()=>{
  }}));
 });
 afterEach(()=>{cleanup();client.clear();});
-const show=(target=i.load2)=>render(<QueryClientProvider client={client}><UnassignedInvoiceSearch targetLoadId={target} targetLoadNumber={target?'1002':undefined} disabled={false} onBusyChange={mock.busy}/></QueryClientProvider>);
+const show=(target=i.load2)=>render(<QueryClientProvider client={client}><DocumentChangeRecoveryPanel/><UnassignedInvoiceSearch targetLoadId={target} targetLoadNumber={target?'1002':undefined} disabled={false} onBusyChange={mock.busy}/></QueryClientProvider>);
 async function search(number='333'){
  fireEvent.change(screen.getByLabelText('Buscar nota fiscal sem carga pelo número da NF'),{target:{value:number}});fireEvent.click(screen.getByRole('button',{name:'Pesquisar NF'}));
  await screen.findByText(new RegExp(`nota\\(s\\) sem carga para a NF ${number}`));

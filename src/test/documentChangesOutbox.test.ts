@@ -45,11 +45,25 @@ describe('durable document change requests',()=>{
  });
  it('deduplicates immediate repeated submission',async()=>{
   let resolve!:(v:unknown)=>void;send.mockImplementation(()=>new Promise(done=>{resolve=done;}));const outbox=create();
-  const first=outbox.submit(tenant,'actor',payload),second=outbox.submit(tenant,'actor',payload);expect(first).toBe(second);resolve({data:result,error:null});await first;expect(send).toHaveBeenCalledTimes(1);
+  const first=outbox.submit(tenant,'actor',payload),second=outbox.submit(tenant,'actor',payload);expect(first).toBe(second);await vi.waitFor(()=>expect(send).toHaveBeenCalledTimes(1));resolve({data:result,error:null});await first;expect(send).toHaveBeenCalledTimes(1);
  });
  it('accepts multi-item invoice removal but never an empty or ambiguous removal response',()=>{
   const removal:DocumentChangePayload={...payload,action:'detach',target_stop:null};const response={...result,action:'detach',updated:0,added:0,removed:3,load_removed:true};
   expect(isDocumentChangePayload(removal)).toBe(true);expect(isConfirmedDocumentChange(response,removal,request)).toBe(true);
   expect(isConfirmedDocumentChange({...response,removed:0},removal,request)).toBe(false);expect(isDocumentChangePayload({...payload,target_stop:{}})).toBe(false);
+ });
+ it('accepts one invoice restoring several product rows, with exact NF/command correlation',async()=>{
+  send.mockResolvedValue({data:{...result,added:12},error:null});expect(await create().submit(tenant,'actor',payload)).toMatchObject({added:12,document_count:1});expect(localStorage.length).toBe(0);
+  for(const added of [0,-1,1.5,NaN,'12'])expect(isConfirmedDocumentChange({...result,added},payload,request)).toBe(false);
+ });
+ it('allows an independent load and note while retaining the original uncertain request',async()=>{
+  send.mockResolvedValueOnce({data:null,error:null});await expect(create().submit(tenant,'actor',payload)).rejects.toThrow('não confirmou');
+  const otherLoad='70000000-0000-4000-8000-000000000002',otherDoc='90000000-0000-4000-8000-000000000002';
+  send.mockResolvedValueOnce({data:{...result,load_id:otherLoad,document_ids:[otherDoc]},error:null});
+  await create().submit(tenant,'actor',{...payload,load_id:otherLoad,document_ids:[otherDoc]});expect(pendingDocumentChanges(localStorage,tenant,'actor')).toHaveLength(1);
+ });
+ it('does not let the same uncertain note be included in a different load',async()=>{
+  send.mockResolvedValueOnce({data:null,error:null});await expect(create().submit(tenant,'actor',payload)).rejects.toThrow('não confirmou');
+  await expect(create().submit(tenant,'actor',{...payload,load_id:'70000000-0000-4000-8000-000000000002'})).rejects.toThrow('Esta nota');expect(send).toHaveBeenCalledTimes(1);
  });
 });

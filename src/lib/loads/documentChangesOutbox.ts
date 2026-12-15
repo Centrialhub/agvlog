@@ -1,4 +1,4 @@
-import { isConfirmedDocumentChange, isRecord, isDocumentChangePayload, type DocumentChangePayload, type DocumentChangeResult } from './documentChanges';
+import { hasDocumentChangeConflict, isConfirmedDocumentChange, isRecord, isDocumentChangePayload, type DocumentChangePayload, type DocumentChangeResult } from './documentChanges';
 
 export interface PendingDocumentChange {
   version: 1; tenantId: string; actorId: string; scope: string; requestId: string; createdAt: string; payload: DocumentChangePayload;
@@ -41,16 +41,17 @@ export function createDocumentChangeOutbox(deps: Dependencies) {
     const key = accountPrefix(tenant, actor) + scope;
     if (inflight.has(key)) return inflight.get(key)!;
     const promise = deps.lock(key, async () => {
-      deps.assertContext(); let item = read(deps.storage, key); const uncertainBefore = !!item;
-      if (item && payload) throw new Error('Há alteração de documentos sem confirmação. Use “Recuperar alteração” antes de editar ou enviar novamente.');
-      if (!item) {
-        if (!payload || !isDocumentChangePayload(payload) || payload.tenant_id !== tenant || scope !== scopeOf(payload))
-          throw new Error('Não há solicitação válida de alteração de documentos para enviar.');
-        item = { version: 1, tenantId: tenant, actorId: actor, scope, requestId: deps.uuid(), createdAt: new Date().toISOString(),
-          payload: JSON.parse(JSON.stringify(payload)) as DocumentChangePayload };
-        try { deps.storage.setItem(key, JSON.stringify(item)); } catch { throw storageError(); }
-        deps.changed();
-      }
+      const {item,uncertainBefore}=await deps.lock(accountPrefix(tenant,actor)+'write-guard',async()=>{
+        deps.assertContext();let item=read(deps.storage,key);const uncertainBefore=!!item;
+        if(item&&payload)throw new Error('Há alteração de documentos sem confirmação nesta carga. Use “Recuperar alteração” antes de editar ou enviar novamente.');
+        if(!item){
+          if(!payload||!isDocumentChangePayload(payload)||payload.tenant_id!==tenant||scope!==scopeOf(payload))throw new Error('Não há solicitação válida de alteração de documentos para enviar.');
+          if(hasDocumentChangeConflict(pendingDocumentChanges(deps.storage,tenant,actor),[scope],payload.document_ids))throw new Error('Esta nota já pertence a uma solicitação sem confirmação. Recupere a alteração original antes de movê-la novamente.');
+          item={version:1,tenantId:tenant,actorId:actor,scope,requestId:deps.uuid(),createdAt:new Date().toISOString(),payload:JSON.parse(JSON.stringify(payload)) as DocumentChangePayload};
+          try{deps.storage.setItem(key,JSON.stringify(item));}catch{throw storageError();}deps.changed();
+        }
+        return {item,uncertainBefore};
+      });
       const forget = () => { try { deps.storage.removeItem(key); } catch { /* Keep the exact replay if local cleanup fails. */ } deps.changed(); };
       deps.assertContext();
       const { data, error } = await deps.send({ ...item.payload, request_id: item.requestId });
@@ -61,7 +62,7 @@ export function createDocumentChangeOutbox(deps: Dependencies) {
         throw error;
       }
       if (!isConfirmedDocumentChange(data, item.payload, item.requestId))
-        throw new Error('O servidor não confirmou a alteração de documentos. Use “Recuperar alteração”; não envie outra movimentação.');
+        throw new Error('O servidor não confirmou a alteração de documentos desta carga. Use “Recuperar alteração” antes de alterar novamente a mesma carga ou nota.');
       forget(); return data;
     });
     inflight.set(key, promise);

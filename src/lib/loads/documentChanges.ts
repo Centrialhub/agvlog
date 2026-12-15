@@ -7,6 +7,10 @@ export interface DocumentChangeResult {
  request_id:string;load_id:string;action:'attach'|'detach';document_ids:string[];document_count:number;updated:number;removed:number;added:number;
  load_removed:boolean;target_stop_id:string|null;retired_stop_ids:string[];cancelled_trip_ids:string[];totals_recalculated:true;
 }
+export function hasDocumentChangeConflict(pending:readonly {payload:Pick<DocumentChangePayload,'load_id'|'document_ids'>}[],loadIds:readonly string[],documentIds:readonly string[]=[]):boolean{
+ const loads=new Set(loadIds.filter(Boolean)),documents=new Set(documentIds);
+ return pending.some(item=>loads.has(item.payload.load_id)||item.payload.document_ids.some(id=>documents.has(id)));
+}
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export function isDocumentChangePayload(value:unknown):value is DocumentChangePayload {
  if(!isRecord(value)||typeof value.tenant_id!=='string'||!uuid.test(value.tenant_id)||typeof value.load_id!=='string'||!uuid.test(value.load_id)
@@ -36,7 +40,9 @@ export function isConfirmedDocumentChange(value:unknown,payload:DocumentChangePa
   ||!isUuidList(value.retired_stop_ids)||!isUuidList(value.cancelled_trip_ids))return false;
  if(payload.action==='detach')return value.added===0&&value.updated===0&&typeof value.removed==='number'
   &&Number.isInteger(value.removed)&&value.removed>=payload.document_ids.length&&value.target_stop_id===null;
- if(value.added!==payload.document_ids.length||value.updated!==payload.document_ids.length||value.removed!==0||value.load_removed)return false;
+ // added counts physical rows: one redelivery NF can restore several reserved products.
+ if(typeof value.added!=='number'||!Number.isSafeInteger(value.added)||value.added<payload.document_ids.length
+  ||value.updated!==payload.document_ids.length||value.removed!==0||value.load_removed)return false;
  return payload.target_stop?.mode==='unassigned'?value.target_stop_id===null
   :payload.target_stop?.mode==='existing'?value.target_stop_id===payload.target_stop.stop_id
    :typeof value.target_stop_id==='string'&&uuid.test(value.target_stop_id);
