@@ -92,11 +92,12 @@ export default function DriverLoadNotes({ loadId, loadNumber, vehiclePlate, driv
       emissao: formatDate(document.issued_at),
       valor: document.amount || 0,
       peso: document.weight_kg || 0,
-      volumes: document.volume_count || 0,
+      volumes: document.volume_count ?? null,
     }));
     printRomaneioRoutes(
       [{
         routeName: ('Carga ' + (loadNumber || '')).trim(),
+        loadNumber: loadNumber || undefined,
         vehicleInfo: vehiclePlate ? 'Veículo: ' + vehiclePlate : undefined,
         driverInfo: driverName ? 'Motorista: ' + driverName : undefined,
         docs: romaneioDocs,

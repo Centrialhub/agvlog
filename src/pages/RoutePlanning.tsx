@@ -580,6 +580,7 @@ export default function RoutePlanning() {
     const docs = sortLoadsByRecipient(route.loads).flatMap(load=>buildLoadRomaneioDocuments(sortItemsByRecipient(load.items)));
     return {
       routeName: route.name,
+      loadNumber: route.loads.map(load=>load.load_number).join(', '),
       vehicleInfo: vehicle ? `Veículo: ${vehicle.plate}${vehicle.nickname ? ` (${vehicle.nickname})` : ''}${vehicle.max_pallets ? ` - ${vehicle.max_pallets}p` : ''}` : undefined,
       driverInfo: driver ? `Motorista: ${driver.name}` : undefined,
       docs,
@@ -995,7 +996,7 @@ export default function RoutePlanning() {
                                 <TableCell className="text-xs">{document.destinatario}</TableCell>
                                 <TableCell className="text-xs">{document.city}</TableCell>
                                 <TableCell className="text-xs text-right">{document.peso.toFixed(1)}</TableCell>
-                                <TableCell className="text-xs text-right">{document.volumes}</TableCell>
+                                <TableCell className="text-xs text-right">{document.volumes??'Não informado'}</TableCell>
                                 <TableCell className="text-xs text-right">R$ {document.valor.toLocaleString('pt-BR',{minimumFractionDigits:2})}</TableCell>
                               </TableRow>
                             ))}

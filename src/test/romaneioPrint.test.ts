@@ -4,6 +4,7 @@ import {
   renderRomaneioOverview,
   renderRomaneioRoutes,
   type RomaneioDoc,
+  romaneioCityName,
 } from '@/lib/romaneioPrint';
 
 const dangerousDoc: RomaneioDoc = {
@@ -20,6 +21,16 @@ const dangerousDoc: RomaneioDoc = {
 };
 
 describe('romaneio print renderer', () => {
+  it('includes the real load number in the printed body, separately from the batch index',()=>{
+    const html=renderRomaneioRoutes([{routeName:'JANAÚBA',loadNumber:'20261002',docs:[dangerousDoc]}]);
+    expect(html).toContain('Nº da carga: 20261002');expect(html).toContain('Carga 1 de 1');
+    expect(renderRomaneioRoutes([{routeName:'QA',loadNumber:'<script>',docs:[dangerousDoc]}])).toContain('Nº da carga: &lt;script&gt;');
+  });
+  it('does not truncate legitimate city names or infer a city when only a bairro exists',()=>{
+    expect(romaneioCityName('São João del-Rei','MG','Centro')).toBe('São João del-Rei');
+    expect(romaneioCityName('ESPLANADA','MG','ESPLANADA')).toBe('ESPLANADA');
+    expect(romaneioCityName(null,'MG','ESPLANADA')).toBe('SEM CIDADE');
+  });
   it('starts each load on a separate page, keeps its cities together in the flow and skips empty loads',()=>{
     const doc={...dangerousDoc,city:'Mirabela',state:'MG',destinatario:'Cliente QA'};
     const html=renderRomaneioRoutes([

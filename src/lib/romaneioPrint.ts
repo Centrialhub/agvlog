@@ -15,11 +15,12 @@ export type RomaneioDoc = {
   emissao: string;
   valor: number;
   peso: number;
-  volumes: number;
+  volumes: number | null;
 };
 
 export type RomaneioRoute = {
   routeName: string;
+  loadNumber?: string;
   vehicleInfo?: string;
   driverInfo?: string;
   docs: RomaneioDoc[];
@@ -69,6 +70,17 @@ const fmt = (v: number) => `R$ ${v.toLocaleString('pt-BR', { minimumFractionDigi
 const fmtN = (v: number) => v.toLocaleString('pt-BR', { minimumFractionDigits: 2 });
 const collator = new Intl.Collator('pt-BR', { sensitivity: 'base', numeric: true });
 
+/** Remove an explicitly repeated neighbourhood and UF, never infer a municipality from a bairro. */
+export function romaneioCityName(city:string|null|undefined,state:string|null|undefined,neighborhood:string|null|undefined):string{
+ let result=(city||'').trim();const uf=(state||'').trim().toUpperCase();
+ if(/^[A-Z]{2}$/.test(uf))result=result.replace(new RegExp('\\s+[-–—/]\\s*'+uf+'$','i'),'').trim();
+ const parts=result.split(/\s+[-–—]\s+/);
+ if(parts.length===2&&normalizeCityKey(parts[0])===normalizeCityKey(neighborhood)&&neighborhood?.trim())result=parts[1].trim();
+ return result||'SEM CIDADE';
+}
+const knownVolumes=(value:number|null)=>typeof value==='number'&&Number.isFinite(value)&&value>=0;
+const volumeText=(value:number|null)=>knownVolumes(value)?String(value):'Não inf.';
+
 export function escapePrintHtml(value: unknown): string {
   return String(value ?? '').replace(/[&<>"']/g, (character) => ({
     '&': '&amp;',
@@ -90,7 +102,8 @@ export function buildRomaneioCityBlocks(docs: RomaneioDoc[]) {
   // merge; preserve the first-seen display spelling for the header.
   const cityMap = new Map<string, RomaneioDoc[]>();
   const cityDisplay = new Map<string, string>();
-  sortByRecipient(docs).forEach(d => {
+  sortByRecipient(docs).forEach(original => {
+    const d={...original,city:romaneioCityName(original.city,original.state,original.bairro)};
     const key = normalizeCityKey(d.city);
     if (!cityMap.has(key)) {
       cityMap.set(key, []);
@@ -99,7 +112,7 @@ export function buildRomaneioCityBlocks(docs: RomaneioDoc[]) {
     cityMap.get(key)!.push(d);
   });
 
-  let totalNotas = 0, totalEntregas = 0, totalValor = 0, totalPeso = 0, totalVolumes = 0;
+  let totalNotas = 0, totalEntregas = 0, totalValor = 0, totalPeso = 0, totalVolumes = 0, missingVolumeNotes=0;
   let html = '';
 
   Array.from(cityMap.entries()).sort(([a], [b]) => collator.compare(a, b)).forEach(([key, cityDocs]) => {
@@ -108,7 +121,8 @@ export function buildRomaneioCityBlocks(docs: RomaneioDoc[]) {
     const notas = cityDocs.length;
     const valor = cityDocs.reduce((s, d) => s + d.valor, 0);
     const peso = cityDocs.reduce((s, d) => s + d.peso, 0);
-    const volumes = cityDocs.reduce((s, d) => s + d.volumes, 0);
+    const volumes = cityDocs.reduce((s, d) => s + (knownVolumes(d.volumes)?d.volumes!:0), 0);
+    const missing=cityDocs.filter(d=>!knownVolumes(d.volumes)).length;missingVolumeNotes+=missing;
     totalNotas += notas; totalEntregas += entregas; totalValor += valor; totalPeso += peso; totalVolumes += volumes;
 
     const state = cityDocs[0]?.state || '';
@@ -122,7 +136,7 @@ export function buildRomaneioCityBlocks(docs: RomaneioDoc[]) {
         <td class="center">${escapePrintHtml(d.emissao)}</td>
         <td class="right">${fmt(d.valor)}</td>
         <td class="right">${fmtN(d.peso)}</td>
-        <td class="center">${d.volumes}</td>
+        <td class="center">${volumeText(d.volumes)}</td>
       </tr>`).join('');
 
     html += `
@@ -147,14 +161,14 @@ export function buildRomaneioCityBlocks(docs: RomaneioDoc[]) {
               <td></td>
               <td class="right">${fmt(valor)}</td>
               <td class="right">${fmtN(peso)}</td>
-              <td class="center">${volumes}</td>
+              <td class="center">${missing===notas?'Não inf.':missing?`${volumes} informados` : volumes}</td>
             </tr>
           </tbody>
         </table>
       </div>`;
   });
 
-  return { html, totalNotas, totalEntregas, totalValor, totalPeso, totalVolumes };
+  return { html, totalNotas, totalEntregas, totalValor, totalPeso, totalVolumes, missingVolumeNotes };
 }
 
 type OverviewOptions = {
@@ -171,8 +185,8 @@ function totalsHtml(label: string, totals: ReturnType<typeof buildRomaneioCityBl
     <span>Qtd Total Notas: ${totals.totalNotas}</span>
     <span>Valor: ${fmt(totals.totalValor)}</span>
     <span>Peso: ${fmtN(totals.totalPeso)}</span>
-    <span>Volumes: ${totals.totalVolumes}</span>
-  </div>`;
+    <span>Volumes${totals.missingVolumeNotes?' informados':''}: ${totals.missingVolumeNotes&&totals.missingVolumeNotes===totals.totalNotas?'Não informado':totals.totalVolumes}</span>
+  </div>${totals.missingVolumeNotes?`<p class="volume-warning">${totals.missingVolumeNotes} nota(s)/item(ns) sem quantidade de volumes informada. Paletes não são volumes; o total acima considera apenas valores informados.</p>`:''}`;
 }
 
 function wrapDocument(title: string, body: string) {
@@ -217,7 +231,7 @@ export function renderRomaneioRoutes(routes: RomaneioRoute[], title = 'Romaneio'
     pages.push(`
       <div class="romaneio-route${index > 0 ? ' route-break' : ''}">
         <h1>ROTA: ${escapePrintHtml((route.routeName || '—').toUpperCase())}</h1>
-        <div class="subtitle">${new Date().toLocaleDateString('pt-BR')} | Carga ${index + 1} de ${printableRoutes.length}</div>
+        <div class="subtitle">${new Date().toLocaleDateString('pt-BR')}${route.loadNumber?` | Nº da carga: ${escapePrintHtml(route.loadNumber)}`:''} | Carga ${index + 1} de ${printableRoutes.length}</div>
         ${assignLine}
         ${totals.html}
         ${totalsHtml('TOTAL ROTA', totals)}

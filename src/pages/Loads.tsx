@@ -320,6 +320,7 @@ export default function Loads() {
 
         return [{
           routeName: load.destination || load.load_number,
+          loadNumber: load.load_number,
           vehicleInfo: veh ? `Veículo: ${veh.plate}${veh.nickname ? ` (${veh.nickname})` : ''}${veh.max_pallets ? ` - ${veh.max_pallets}p` : ''}` : undefined,
           driverInfo: drv ? `Motorista: ${drv.name}` : undefined,
           docs,
@@ -365,6 +366,7 @@ export default function Loads() {
 
           return {
             routeName: load.destination || load.load_number,
+            loadNumber: load.load_number,
             vehicleInfo: veh ? `Veículo: ${veh.plate}${veh.nickname ? ` (${veh.nickname})` : ''}${veh.max_pallets ? ` - ${veh.max_pallets}p` : ''}` : undefined,
             driverInfo: drv ? `Motorista: ${drv.name}` : undefined,
             docs,
