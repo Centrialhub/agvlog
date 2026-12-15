@@ -570,9 +570,17 @@ export default function LoadRomaneioTabs({ load, documents, onSaved }: Props) {
             </div>
           </div>
 
-          {/* Tabela de paradas (rodapé) */}
-          <div className="border rounded-md">
-            <div className="px-3 py-1.5 bg-muted/40 text-[10px] font-bold uppercase">Paradas / Roteiro</div>
+          {/* Painel de Notas Fiscais (POPUP_LG_ROMEXP_CLI) */}
+          <LoadNotesPanel load={load} documents={documents} onSaved={onSaved} onLoadRemoved={() => navigate('/loads')} />
+
+          <div className="flex justify-end">
+            <Button onClick={handleSave} disabled={updateLoad.isPending}>
+              <Save className="h-3.5 w-3.5 mr-1" />
+              {updateLoad.isPending ? 'Salvando...' : 'Salvar Cabeçalho'}
+            </Button>
+          </div>
+          <details className="border rounded-md">
+            <summary className="cursor-pointer px-3 py-2 bg-muted/40 text-xs font-semibold">Paradas / Roteiro — consulta opcional</summary>
             <Table>
               <TableHeader>
                 <TableRow>
@@ -599,17 +607,7 @@ export default function LoadRomaneioTabs({ load, documents, onSaved }: Props) {
                 ))}
               </TableBody>
             </Table>
-          </div>
-
-          {/* Painel de Notas Fiscais (POPUP_LG_ROMEXP_CLI) */}
-          <LoadNotesPanel load={load} documents={documents} onSaved={onSaved} onLoadRemoved={() => navigate('/loads')} />
-
-          <div className="flex justify-end">
-            <Button onClick={handleSave} disabled={updateLoad.isPending}>
-              <Save className="h-3.5 w-3.5 mr-1" />
-              {updateLoad.isPending ? 'Salvando...' : 'Salvar Cabeçalho'}
-            </Button>
-          </div>
+          </details>
         </TabsContent>
 
         {/* ===================== DESPESAS ===================== */}
