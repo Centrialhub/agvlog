@@ -87,7 +87,7 @@ export function DocumentChangeDialog({api,loadId,selection,onClose,onConfirmed,o
      <SelectContent>{trip?<>{stops.map(stop=><SelectItem key={stop.id} value={stop.id}>Parada {stop.stop_order}: {stop.destination}</SelectItem>)}
       {selection.documentIds.length===1?query.data?.sameAddressStops.map(stop=><SelectItem key={'copy:'+stop.id} value={'copy:'+stop.id}>Nova parada no mesmo endereço da Parada {stop.order}: {stop.target.destination}</SelectItem>):null}
       <SelectItem value="new">Nova parada com localização</SelectItem></>:<SelectItem value="unassigned">Carga sem viagem: planejar depois</SelectItem>}</SelectContent>
-    </Select></div>:<p className="text-sm">Paradas esvaziadas ficarão canceladas no histórico. A nota ficará sem carga, sem apagar seus registros fiscais.</p>}
+    </Select></div>:<p className="text-sm">Para corrigir uma nota colocada na carga errada, informe o motivo e confirme a retirada. Em carga despachada, a nota e a parada devem estar sem chegada, ocorrência ou baixa. A nota ficará sem carga para inclusão no romaneio correto, sem registrar reentrega.</p>}
    {choice.startsWith('copy:')?<p className="text-sm">Será criada uma parada separada no endereço escolhido. A nota terá seus próprios registros; as entregas anteriores permanecem intactas.</p>:null}
    {choice==='new'&&selection?.action==='attach'?<>
     <div><Label htmlFor="document-change-address">Destino da nova parada</Label><Input id="document-change-address" value={destination} onChange={e=>setDestination(e.target.value)} disabled={api.isPending}/></div>
