@@ -76,7 +76,7 @@ export function DocumentChangeDialog({api,loadId,selection,onClose,onConfirmed,o
    </div>:<p role="alert">{locked?'A carga já iniciou a viagem ou foi encerrada. Revise sua situação antes de alterar a composição.':getErrorMessage(query.error,'Falha ao consultar a composição.')}</p>}
    <Button variant="outline" onClick={()=>void query.refetch()}>Atualizar composição</Button>
   </div>:<div className="space-y-3">
-   {selection?.action==='attach'?<div><Label htmlFor="document-change-target">Destino dos documentos</Label>
+   {selection?.action==='attach'?<div><p className="mb-2 text-xs text-muted-foreground">Em carga em andamento, inclua uma nota por vez. Escolha uma parada pendente do mesmo cliente ou crie uma nova parada com localização. As entregas anteriores permanecem no histórico.</p><Label htmlFor="document-change-target">Destino dos documentos</Label>
     <Select value={choice} onValueChange={setChoice} disabled={api.isPending}>
      <SelectTrigger id="document-change-target"><SelectValue placeholder="Selecione explicitamente"/></SelectTrigger>
      <SelectContent>{trip?<>{stops.map(stop=><SelectItem key={stop.id} value={stop.id}>Parada {stop.stop_order}: {stop.destination}</SelectItem>)}
