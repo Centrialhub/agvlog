@@ -8,7 +8,7 @@
 
 ## Contrato e retorno
 
-- Migração incremental `20261215132647_allow_running_trip_note_inclusion.sql`. Snapshot sanitizado das seis funções publicadas em `running-trip-note-source-2026-12-15.json`; hashes guardam o preflight.
+- Migração incremental `20261215133259_allow_running_trip_note_inclusion.sql`. Snapshot sanitizado das seis funções publicadas em `running-trip-note-source-2026-12-15.json`; hashes guardam o preflight.
 - O writer público existente conserva autenticação, membresia ativa, CAS, locks e o mesmo namespace/formato de idempotência. Para attach em carga ativa, delega a helpers privados sem EXECUTE para anon/authenticated/service_role. O caminho de planejamento original e a retirada direta permanecem protegidos.
 - Permite uma NF sem carga por pedido, com todos os seus itens/produtos, em parada pendente do mesmo cliente ou nova parada com localização explícita. Exige viagem iniciada não encerrada, motorista e veículo consistentes, capacidade disponível e carga sem bloqueio operacional. Não modifica chegadas, saídas, baixas, comprovantes ou registros fiscais anteriores.
 - Graph checks mantêm propriedade, cobertura documental e vínculos. O helper ativo aceita os estados legítimos das paradas já visitadas, sem fingir que toda a viagem está planejada. Não permite incluir em parada já visitada.
@@ -34,3 +34,11 @@ Ordem: SQL específico com guarda de fontes, inspeção de contrato/ACL e consul
 1. Retirar: Cargas → abrir carga → pesquisar NF → Retirar da carga → Solicitar liberação para nova carga → registrar motivo; administrador autoriza e libera.
 2. Incluir: Mover cargas → pesquisar NF sem carga → escolher carga de destino em andamento → Incluir na carga → escolher parada pendente do mesmo cliente ou nova parada com localização → informar motivo → Confirmar alteração.
 3. Reimprimir o romaneio atualizado. A nota só aparece na nova carga depois da confirmação do servidor; recuperar o mesmo pedido se a resposta se perder.
+
+## SQL aplicado — 2026-12-15 13:33 UTC
+
+- `apply_migration` específico confirmou success; ledger `20261215133259`, nome `allow_running_trip_note_inclusion`. Arquivo gerado pela CLI às 13:26 foi renomeado, com SQL preservado, para alinhar a versão efetivamente registrada pelo serviço. Os 13 casos nativos passaram novamente após o alinhamento.
+- Hashes MD5 pós-aplicação: context `86e6f33c79c851b787d3d2932d1ee317`; writer público `94832b412474b03fe793a7c67a36b711`; wrapper v2 preservado `3c0a0383e8d60401e0b448a72e544822`; helpers attach `bd32193a9e8594cdb4cceab8645e15ac`, graph `ed102d7f82c8f729813a2b0f6d2b111e`, lock `c27e8f6e8925f48a736f0914a7eddb66`.
+- API pública continua authenticated-only nos dois contratos alterados. Helpers privados sem EXECUTE nos três papéis de API. Wrapper v2 mantém seus grants anteriores, sem mudança.
+- Consulta somente leitura do graph ativo da carga relatada passou. Nenhuma NF foi retirada, incluída, baixada ou emitida para testar produção. Saúde crítica após DDL: nenhum achado, cobertura completa.
+- Retorno guardado preparado em `running-trip-note-rollback-2026-12-15.sql`; não executado em produção.

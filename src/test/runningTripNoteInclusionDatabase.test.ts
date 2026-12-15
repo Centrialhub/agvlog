@@ -6,7 +6,7 @@ import type {PGlite} from '@electric-sql/pglite';
 import {createRedeliveryDatabase} from './helpers/redeliveryDatabase';
 import {operationIds as i,operationRpc} from './helpers/operationOutcomeDatabase';
 const source=JSON.parse(readFileSync('docs/qa/running-trip-note-source-2026-12-15.json','utf8')) as {proname:string;definition:string}[];
-const migration=readFileSync('supabase/migrations/20261215132647_allow_running_trip_note_inclusion.sql','utf8');
+const migration=readFileSync('supabase/migrations/20261215133259_allow_running_trip_note_inclusion.sql','utf8');
 const doc='95000000-0000-4000-8000-000000000031';let db:PGlite,stop:string,trip:string;
 beforeAll(async()=>{
  ({db,stop,trip}=await createRedeliveryDatabase());
