@@ -32,6 +32,7 @@ export const COMPOSITION_QUERY_KEYS = [
   'driver_delivery_stops', 'driver_stop_products',
   'load_replanning_context',
   'load_document_change_context', 'load_item_pull_fiscal_docs',
+  'unassigned_invoice_search',
   'operation_document_context', 'driver_settlements', 'driver_settlement', 'portal_shipments', 'portal_pods',
   'redelivery_context',
   'portal_documents', 'portal_reports_summary', 'portal_tracking', 'portal_upcoming', 'portal_shipment_detail_v2',
