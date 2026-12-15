@@ -1,3 +1,4 @@
+import {formatLoadNumber} from '@/lib/loads/loadNumberLabel';
 import { useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Card, CardContent } from '@/components/ui/card';
@@ -95,7 +96,7 @@ export default function LoadsKanban({ loads }: Props) {
                     >
                       <CardContent className="p-2.5 space-y-1.5">
                         <div className="flex items-center justify-between gap-2">
-                          <span className="font-semibold text-sm truncate">{l.load_number}</span>
+                          <span className="font-semibold text-sm truncate">{formatLoadNumber(l.load_number)}</span>
                           <DropdownMenu>
                             <DropdownMenuTrigger asChild>
                               <Button

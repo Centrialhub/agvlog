@@ -16,6 +16,11 @@ beforeEach(()=>{
 });
 afterEach(()=>{cleanup();client.clear();});
 describe('operational load transition frontend',()=>{
+  it('explains which saved dates are required for administrative completion',async()=>{
+    mocks.rpc.mockResolvedValue({data:null,error:{code:'23514',message:'load_completion_requires_departure_and_arrival'}});
+    const {result}=renderHook(useTransitionLoadStatus,{wrapper});act(()=>result.current.mutate({id:'load',status:'delivered'}));
+    await waitFor(()=>expect(result.current.isError).toBe(true));expect(result.current.error?.message).toContain('Data Saída (Portaria) e Data de Chegada');expect(result.current.isSuccess).toBe(false);
+  });
   it('refreshes the load detail, operation board and driver trip after confirmation',async()=>{
     const invalidate=vi.spyOn(client,'invalidateQueries');const {result}=renderHook(useTransitionLoadStatus,{wrapper});
     act(()=>result.current.mutate({id:'load',status:'loading',reason:'Carregamento QA'}));

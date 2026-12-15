@@ -1,3 +1,4 @@
+import {formatLoadNumber} from '@/lib/loads/loadNumberLabel';
 import { useState, useMemo, useCallback, useEffect, useRef } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useLoadsPage, useDeleteLoad, useDeleteLoads, LOAD_STATUS_LABELS, Load } from '@/hooks/useLoads';
@@ -653,7 +654,7 @@ export default function Loads() {
                           className="h-auto p-0 text-sm font-semibold"
                           onClick={() => navigate(`/loads/${l.id}`)}
                         >
-                          {l.load_number}
+                          {formatLoadNumber(l.load_number)}
                         </Button>
                         <Badge variant="outline" className={`text-[10px] ${STATUS_COLORS[l.status] || ''}`}>
                           {LOAD_STATUS_LABELS[l.status] || l.status}
@@ -694,7 +695,7 @@ export default function Loads() {
                       {!selectionMode && (
                         <DropdownMenu>
                           <DropdownMenuTrigger asChild>
-                            <Button variant="ghost" size="icon" className="h-8 w-8" aria-label={`Ações da carga ${l.load_number}`}>
+                            <Button variant="ghost" size="icon" className="h-8 w-8" aria-label={`Ações da carga ${formatLoadNumber(l.load_number)}`}>
                               <MoreVertical className="h-4 w-4" aria-hidden="true" />
                             </Button>
                           </DropdownMenuTrigger>
@@ -733,7 +734,7 @@ export default function Loads() {
                           variant="ghost"
                           size="icon"
                           className="h-8 w-8"
-                          aria-label={`Abrir detalhes da carga ${l.load_number}`}
+                          aria-label={`Abrir detalhes da carga ${formatLoadNumber(l.load_number)}`}
                           onClick={() => navigate(`/loads/${l.id}`)}
                         >
                           <ArrowRight className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
