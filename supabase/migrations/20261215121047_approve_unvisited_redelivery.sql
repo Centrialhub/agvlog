@@ -171,4 +171,3 @@ exception when lock_not_available then raise exception 'redelivery_concurrent_ch
 end;$function$
 ;
 notify pgrst,'reload schema';
-
