@@ -22,6 +22,7 @@ import { usePagination } from '@/hooks/usePagination';
 import { DataPagination } from '@/components/ui/data-pagination';
 import { useAuth } from '@/hooks/useAuth';
 import { useLoadDocumentChanges } from '@/hooks/useLoadDocumentChanges';
+import { hasDocumentChangeConflict } from '@/lib/loads/documentChanges';
 import { DocumentChangeDialog, type DocumentChangeSelection } from './DocumentChangeDialog';
 import { invalidateCompositionQueries } from '@/lib/loads/compositionMutation';
 import { PREPARATION_STATUSES } from '@/lib/loads/itemPreparation';
@@ -74,7 +75,7 @@ export default function LoadItemsPanel({ loadId, vehicleMaxPallets, vehicleMaxWe
   const createItem = useCreateLoadItem();
   const deleteItem = useDeleteLoadItem();
   const updateItem = useUpdateLoadItem();
-  const documentBlocked = isItemsError || documentChanges.isPending || documentChanges.pending.length > 0 || !!documentChanges.recoveryError
+  const documentBlocked = isItemsError || documentChanges.isPending || hasDocumentChangeConflict(documentChanges.pending,[loadId],items.flatMap(item=>item.fiscal_document_id?[item.fiscal_document_id]:[])) || !!documentChanges.recoveryError
     || createItem.isPending || updateItem.isPending || !!createItem.pending?.length || !!createItem.recoveryError;
   const { toast } = useToast();
   const { preference: docPreference, isLoaded: isDocPreferenceLoaded, savePreference: saveDocPreference } = useUserUiPreference('load_items_doc_filters', defaultDocPreference);

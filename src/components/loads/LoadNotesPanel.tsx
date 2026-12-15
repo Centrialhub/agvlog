@@ -35,6 +35,7 @@ import { documentStatusLabel } from '@/lib/status/documentStatus';
 import { useOperationDocumentOutcomes } from '@/hooks/useOperationDocumentOutcomes';
 import { operationResultMessage, type OperationOutcome } from '@/lib/loads/operationDocumentOutcome';
 import { useLoadDocumentChanges } from '@/hooks/useLoadDocumentChanges';
+import { hasDocumentChangeConflict } from '@/lib/loads/documentChanges';
 import { DocumentChangeDialog, type DocumentChangeSelection } from './DocumentChangeDialog';
 import { DocumentChangeRecoveryPanel } from './DocumentChangeRecoveryPanel';
 
@@ -127,7 +128,7 @@ export default function LoadNotesPanel({ load, documents, onSaved, onLoadRemoved
   const redeliveryWrites=useRedelivery();
   const metadataWrites=useDocumentMetadataWrites();
   const {user}=useAuth();const {currentTenant}=useTenant();
-  const outcomeBlocked=documentChanges.isPending||documentChanges.pending.length>0||!!documentChanges.recoveryError
+  const outcomeBlocked=documentChanges.isPending||hasDocumentChangeConflict(documentChanges.pending,[load.id],documents.filter(document=>!document.is_historical).map(document=>document.id))||!!documentChanges.recoveryError
     ||outcomeWrites.isPending||outcomeWrites.pending.length>0||!!outcomeWrites.recoveryError
     ||redeliveryWrites.isPending||redeliveryWrites.pending.length>0||!!redeliveryWrites.recoveryError
     ||metadataWrites.isPending||metadataWrites.pending.length>0||!!metadataWrites.recoveryError;
@@ -580,7 +581,7 @@ export default function LoadNotesPanel({ load, documents, onSaved, onLoadRemoved
                   <TableCell className="p-1">
                     <div className="flex items-center gap-1 justify-center">
                       <Button size="sm" variant="outline" className="h-7 text-[10px]" aria-label={`Retirar nota ${d.invoice_number} da carga`}
-                        disabled={outcomeBlocked || dirty.has(d.id) || documentChanges.isPending || documentChanges.pending.length > 0 || !!documentChanges.recoveryError}
+                        disabled={outcomeBlocked || dirty.has(d.id)}
                         onClick={() => setRemoval({ action: 'detach', documentIds: [d.id] })}>Retirar da carga</Button>
                       <Button
                         size="sm"

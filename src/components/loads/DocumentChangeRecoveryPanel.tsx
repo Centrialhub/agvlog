@@ -12,8 +12,9 @@ export function DocumentChangeRecoveryPanel(){
  return <section aria-label="Recuperação de alterações de documentos" className="mb-4 space-y-2 rounded border p-3">
   {api.recoveryError?<p role="alert">{api.recoveryError}</p>:null}
   {api.pending.map(item=><div key={item.requestId} className="space-y-1">
-   <p role="status">Há uma alteração de documentos sem confirmação. Recupere a solicitação original antes de repetir a edição.</p>
+   <p role="status">Há uma alteração de documentos sem confirmação nesta carga. Recupere o pedido original antes de editar a mesma carga ou nota.</p>
    <p className="text-xs text-muted-foreground">{item.payload.document_ids.length} nota(s) · {item.payload.action==='attach'?'Inclusão':'Remoção'} · {item.payload.reason}</p>
+   <p className="text-xs text-muted-foreground">A pesquisa e as demais cargas continuam disponíveis. <a className="underline" href={`/loads/${item.payload.load_id}`}>Ver carga da pendência</a></p>
    <Button variant="outline" disabled={api.isPending} onClick={async()=>{
     setError(null);setMessage(null);
     try{const result=await api.recover(item.scope);setMessage(`${result.document_count} nota(s): alteração confirmada${result.load_removed?'; carga vazia removida':''}.`);}
