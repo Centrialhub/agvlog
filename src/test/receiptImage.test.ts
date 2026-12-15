@@ -28,3 +28,18 @@ it('bounds canvas encoding without fabricating a prepared photo',async()=>{
  const pending=receiptCanvasBlob({toBlob:()=>{}} as unknown as HTMLCanvasElement);const assertion=expect(pending).rejects.toThrow('a tempo');
  await vi.advanceTimersByTimeAsync(8000);await assertion;
 });
+it('encodes the same canvas as JPEG if Android never returns its toBlob callback',async()=>{
+ let late!:BlobCallback;const fallback=vi.fn(()=> 'data:image/jpeg;base64,/9j/');
+ const pending=receiptCanvasBlob({toBlob:(callback:BlobCallback)=>{late=callback;},toDataURL:fallback} as unknown as HTMLCanvasElement);
+ await vi.advanceTimersByTimeAsync(2000);const blob=await pending;expect(blob.type).toBe('image/jpeg');expect(blob.size).toBe(3);expect(fallback).toHaveBeenCalledWith('image/jpeg',.9);
+ late(new Blob(['late']));expect(await pending).toBe(blob);expect(fallback).toHaveBeenCalledOnce();
+});
+it.each(['null','throw'])('uses the JPEG fallback when toBlob returns %s',async(kind)=>{
+ const canvas={toBlob:(callback:BlobCallback)=>{if(kind==='throw')throw Error('Encoder unavailable');callback(null);},toDataURL:()=> 'data:image/jpeg;base64,/9j/'} as unknown as HTMLCanvasElement;
+ const blob=await receiptCanvasBlob(canvas,.78);expect(blob.type).toBe('image/jpeg');expect(blob.size).toBe(3);
+});
+it('does not substitute an empty or wrong-format data URL as receipt evidence',async()=>{
+ for(const data of ['data:,','data:image/png;base64,/9j/','data:image/jpeg;base64,']){
+  await expect(receiptCanvasBlob({toBlob:(callback:BlobCallback)=>callback(null),toDataURL:()=>data} as unknown as HTMLCanvasElement)).rejects.toThrow('preparar a foto');
+ }
+});

@@ -24,8 +24,21 @@ export async function decodeReceiptImage(file:File):Promise<ImageBitmap|HTMLImag
 
 export function receiptCanvasBlob(canvas:HTMLCanvasElement,quality=.9):Promise<Blob>{
  return new Promise((resolve,reject)=>{
-  const timer=setTimeout(()=>reject(new Error('Não foi possível preparar a foto a tempo. Tente novamente ou use a galeria.')),IMAGE_TIMEOUT_MS);
-  try{canvas.toBlob(blob=>{clearTimeout(timer);if(blob)resolve(blob);else reject(imageError());},'image/jpeg',quality);}
-  catch(error){clearTimeout(timer);reject(error);}
+  let settled=false;
+  const finish=(blob:Blob)=>{if(settled)return;settled=true;clearTimeout(timer);resolve(blob);};
+  // Some Android camera returns suspend toBlob callbacks. Encode the same
+  // already assessed canvas through the native data URL path instead.
+  const fallback=()=>{
+   if(settled)return;
+   try{
+    const data=canvas.toDataURL('image/jpeg',quality),match=/^data:image\/jpeg;base64,([A-Za-z0-9+/=]+)$/.exec(data);
+    if(!match)throw imageError();const decoded=atob(match[1]);if(!decoded.length)throw imageError();
+    const bytes=new Uint8Array(decoded.length);for(let i=0;i<decoded.length;i++)bytes[i]=decoded.charCodeAt(i);
+    finish(new Blob([bytes],{type:'image/jpeg'}));
+   }catch{settled=true;clearTimeout(timer);reject(new Error('Não foi possível preparar a foto a tempo. Tente novamente ou use a galeria.'));}
+  };
+  const timer=setTimeout(fallback,2000);
+  try{canvas.toBlob(blob=>{if(settled)return;if(blob)finish(blob);else fallback();},'image/jpeg',quality);}
+  catch{fallback();}
  });
 }

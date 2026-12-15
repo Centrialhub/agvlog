@@ -324,8 +324,8 @@ export async function processReceiptScan(file:File,options:ReceiptCrop|{corners?
     quality=!preserveFullFrame&&!requested&&documentDetection&&!documentDetection.present?{...evaluatedQuality,accepted:false,requiresConfirmation:false,
       warnings:['Não foi possível confirmar as quatro bordas do papel. Ajuste os cantos manualmente.',...evaluatedQuality.warnings],
       rejectionReasons:['Não foi possível confirmar as quatro bordas do papel. Ajuste os cantos manualmente.',...evaluatedQuality.rejectionReasons]}:evaluatedQuality,
-    processed=new File([await canvasBlob(output)],'canhoto-digitalizado.jpg',{type:'image/jpeg',lastModified:Date.now()}),thumbnail=await createThumbnail(output),
-    [originalHash,processedHash,thumbnailHash]=await Promise.all([sha256File(file),sha256File(processed),sha256File(thumbnail)]);
+    processed=new File([await canvasBlob(output)],'canhoto-digitalizado.jpg',{type:'image/jpeg',lastModified:Date.now()}),thumbnail=await createThumbnail(output).catch(()=>undefined),
+    [originalHash,processedHash,thumbnailHash]=await Promise.all([sha256File(file),sha256File(processed),thumbnail?sha256File(thumbnail):undefined]);
   const completedQuality={...quality,processingMs:Math.round(performance.now()-started)};
   return {original:file,processed,thumbnail,originalHash,processedHash,thumbnailHash,capturedAt:new Date().toISOString(),scanMode:requested?'manual_crop':'document_scan',
     crop:receiptCornersToCrop(corners),corners,rotation,quality:completedQuality,qualityPolicy,qualityConfirmed:!completedQuality.requiresConfirmation};
