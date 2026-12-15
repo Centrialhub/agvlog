@@ -43,6 +43,7 @@ type TraceDocument = {
   recipient_state: string | null;
   product_summary: string | null;
   pallet_count: number | null;
+  volume_count: number | null;
   weight_kg: number | null;
   value: number | null;
   freight_value: number | null;
@@ -248,7 +249,7 @@ export default function Traceability() {
       if (!currentTenant) return { docs: [], events: [], trips: [], stops: [], proofs: [], total: 0 };
       let documentsQuery = supabase
           .from('fiscal_documents')
-          .select('id, invoice_number, access_key, document_type, issue_date, created_at, created_by, import_batch_id, recipient, remitter, recipient_city, recipient_state, product_summary, pallet_count, weight_kg, value, freight_value, status, load_id, client_id, order_id, client_load_number, client_load_source, clients!fiscal_documents_client_id_fkey(company_name), orders(order_number, payment_plan), loads!fiscal_documents_load_id_fkey(id, load_number, status, origin, destination, trip_id, vehicles(plate, nickname), drivers(name))',{count:'exact'})
+          .select('id, invoice_number, access_key, document_type, issue_date, created_at, created_by, import_batch_id, recipient, remitter, recipient_city, recipient_state, product_summary, pallet_count, volume_count, weight_kg, value, freight_value, status, load_id, client_id, order_id, client_load_number, client_load_source, clients!fiscal_documents_client_id_fkey(company_name), orders(order_number, payment_plan), loads!fiscal_documents_load_id_fkey(id, load_number, status, origin, destination, trip_id, vehicles(plate, nickname), drivers(name))',{count:'exact'})
           .eq('tenant_id', currentTenant.id)
           .order('created_at', { ascending: false })
           .order('id', { ascending: false });
@@ -565,7 +566,7 @@ export default function Traceability() {
       'Cidade Destino', 'UF Destino',
       'Placa', 'Veículo', 'Motorista',
       'Situação SIAT', 'POD', 'Canhoto',
-      'Valor Nota (R$)', 'Valor Frete (R$)', 'Paletes', 'Peso (kg)',
+      'Valor Nota (R$)', 'Valor Frete (R$)', 'Paletes', 'Volumes', 'Peso (kg)',
       'Itens / Mercadoria',
       'Início Planejado', 'Início Real', 'Fim Planejado', 'Fim Real',
       'Total Paradas', 'Paradas Concluídas',
@@ -636,6 +637,7 @@ export default function Traceability() {
         doc.value ?? 0,
         doc.freight_value ?? 0,
         doc.pallet_count ?? 0,
+        doc.volume_count ?? '',
         doc.weight_kg ?? 0,
         doc.product_summary || '',
         `${fmtDate(trip?.planned_start_at)} ${fmtTime(trip?.planned_start_at)}`.trim(),
@@ -826,24 +828,6 @@ export default function Traceability() {
         </div>
         <div className="flex flex-wrap gap-2">
           <Button variant="outline" onClick={exportCsv} disabled={!filteredRows.length}><Download className="mr-2 h-4 w-4" /> Exportar página CSV</Button>
-          <Button
-            variant="outline"
-            onClick={exportMissingLoadCsv}
-            disabled={!counts.missingLoad}
-            className="border-destructive/30 text-destructive hover:bg-destructive/10 hover:text-destructive"
-            title="Exporta apenas as NFs cujo número da carga do cliente não foi extraído (xPed nem observação) — use o CSV para ajustar as regras."
-          >
-            <AlertCircle className="mr-2 h-4 w-4" /> Exportar NFs sem carga ({counts.missingLoad})
-          </Button>
-          <Button
-            variant="outline"
-            onClick={runAnalyzer}
-            disabled={!counts.missingLoad}
-            className="border-info/30 text-info hover:bg-info/10 hover:text-info"
-            title="Agrupa observações similares das NFs sem extração e sugere novas regras de regex."
-          >
-            <Lightbulb className="mr-2 h-4 w-4" /> Analisar padrões
-          </Button>
         </div>
       </div>
 
@@ -854,112 +838,7 @@ export default function Traceability() {
         <Card><CardContent className="p-4"><p className="text-xs text-muted-foreground">Entregue</p><p className="text-xl font-semibold text-success">{counts.delivered}</p></CardContent></Card>
       </div>
 
-      <div className="grid gap-3 md:grid-cols-3">
-        <Card><CardContent className="p-4"><p className="text-xs text-muted-foreground">Extraído de xPed (NF)</p><p className="text-xl font-semibold text-success">{counts.fromXPed}</p></CardContent></Card>
-        <Card><CardContent className="p-4"><p className="text-xs text-muted-foreground">Extraído da observação</p><p className="text-xl font-semibold text-warning">{counts.fromObservation}</p></CardContent></Card>
-        <Card><CardContent className="p-4"><p className="text-xs text-muted-foreground">Carga cliente NÃO encontrada</p><p className="text-xl font-semibold text-destructive">{counts.missingLoad}</p></CardContent></Card>
-      </div>
 
-      <Collapsible defaultOpen={counts.missingLoad > 0 || ruleStats.unusedRules > 0}>
-        <Card>
-          <CollapsibleTrigger asChild>
-            <button type="button" className="flex w-full items-center justify-between p-4 text-left hover:bg-muted/30 transition-colors">
-              <div className="flex items-center gap-2">
-                <Lightbulb className="h-4 w-4 text-info" />
-                <span className="text-sm font-semibold">Métricas das regras de extração (CLIENT_LOAD_OBSERVATION_RULES)</span>
-                <Badge variant="outline" className="text-[10px]">{ruleStats.usedRules} ativas</Badge>
-                {ruleStats.unusedRules > 0 && (
-                  <Badge variant="outline" className="bg-muted/40 text-[10px]">{ruleStats.unusedRules} sem hits</Badge>
-                )}
-                {counts.missingLoad > 0 && (
-                  <Badge variant="outline" className="bg-destructive/10 text-destructive border-destructive/20 text-[10px]">{counts.missingLoad} falhas</Badge>
-                )}
-                {ruleStats.hasUnknown && (
-                  <Badge variant="outline" className="bg-warning/10 text-warning border-warning/20 text-[10px]">regras legadas</Badge>
-                )}
-              </div>
-              <ChevronDown className="h-4 w-4 text-muted-foreground transition-transform [&[data-state=open]]:rotate-180" />
-            </button>
-          </CollapsibleTrigger>
-          <CollapsibleContent>
-            <CardContent className="space-y-3 p-4 pt-0">
-              <p className="text-xs text-muted-foreground">
-                <strong className="text-foreground">Hits</strong> = quantas NFs foram resolvidas por cada regra (a regex que casou primeiro).
-                <strong className="text-foreground"> Cobertura</strong> = hits / (hits + falhas) — indica o quanto a regra ajudou frente ao que ainda falta extrair.
-                Regras sem hits podem estar com regex incorreta, ordem ruim no array, ou simplesmente não aparecerem nas amostras filtradas.
-              </p>
-              <div className="overflow-x-auto">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Regra</TableHead>
-                      <TableHead className="text-right">Hits</TableHead>
-                      <TableHead className="w-44">% das obs.</TableHead>
-                      <TableHead className="w-44">Cobertura</TableHead>
-                      <TableHead>Valores capturados</TableHead>
-                      <TableHead>NFs (amostra)</TableHead>
-                      <TableHead>Status</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {ruleStats.rules.length === 0 ? (
-                      <TableRow><TableCell colSpan={7} className="py-6 text-center text-muted-foreground">Nenhuma regra registrada.</TableCell></TableRow>
-                    ) : ruleStats.rules.map(s => {
-                      const isUnknown = s.id === '__unknown__';
-                      const isUnused = !isUnknown && s.hits === 0;
-                      return (
-                        <TableRow key={s.id} className={isUnused ? 'opacity-70' : ''}>
-                          <TableCell>
-                            <div className="flex flex-col">
-                              <span className="text-sm font-medium">{s.label}</span>
-                              <code className="text-[10px] text-muted-foreground">{s.id}</code>
-                            </div>
-                          </TableCell>
-                          <TableCell className="text-right font-mono text-sm">{s.hits}</TableCell>
-                          <TableCell>
-                            <div className="flex items-center gap-2">
-                              <Progress aria-label="Participação no conjunto rastreado" aria-valuetext={`${s.sharePct}%`} value={s.sharePct} className="h-1.5" />
-                              <span className="w-10 text-right text-xs text-muted-foreground">{s.sharePct.toFixed(0)}%</span>
-                            </div>
-                          </TableCell>
-                          <TableCell>
-                            <div className="flex items-center gap-2">
-                              <Progress aria-label="Cobertura rastreada" aria-valuetext={`${s.coveragePct}%`} value={s.coveragePct} className="h-1.5" />
-                              <span className="w-10 text-right text-xs text-muted-foreground">{s.coveragePct.toFixed(0)}%</span>
-                            </div>
-                          </TableCell>
-                          <TableCell className="font-mono text-[11px] text-muted-foreground">
-                            {s.sampleValues.length > 0 ? s.sampleValues.map(v => `"${v}"`).join(', ') : '—'}
-                          </TableCell>
-                          <TableCell className="font-mono text-[11px] text-muted-foreground">
-                            {s.samples.length > 0 ? s.samples.join(', ') : '—'}
-                          </TableCell>
-                          <TableCell>
-                            {isUnknown && <Badge variant="outline" className="bg-warning/10 text-warning border-warning/20">Regra legada</Badge>}
-                            {!isUnknown && s.hits === 0 && <Badge variant="outline" className="bg-muted/40">Sem hits</Badge>}
-                            {!isUnknown && s.hits > 0 && s.coveragePct < 30 && counts.missingLoad > 0 && <Badge variant="outline" className="bg-warning/10 text-warning border-warning/20">Baixa cobertura</Badge>}
-                            {!isUnknown && s.hits > 0 && s.coveragePct >= 30 && <Badge variant="outline" className="bg-success/10 text-success border-success/20">OK</Badge>}
-                          </TableCell>
-                        </TableRow>
-                      );
-                    })}
-                  </TableBody>
-                </Table>
-              </div>
-              {ruleStats.hasUnknown && (
-                <p className="text-xs text-warning">
-                  ⚠ Existem NFs com <code>ruleId</code> que não corresponde a nenhuma regra atual. Isso geralmente significa que uma regra foi renomeada ou removida do código — reimportar essas NFs alinhará o histórico.
-                </p>
-              )}
-              {counts.missingLoad > 0 && (
-                <p className="text-xs text-muted-foreground">
-                  💡 Use <strong>"Analisar padrões"</strong> acima para gerar sugestões de novas regras a partir das {counts.missingLoad} observação(ões) sem extração.
-                </p>
-              )}
-            </CardContent>
-          </CollapsibleContent>
-        </Card>
-      </Collapsible>
 
       <Card>
         <CardContent className="space-y-3 p-4">
@@ -1045,6 +924,7 @@ export default function Traceability() {
                   <TableRow>
                     <TableHead className="w-10"></TableHead>
                     <TableHead sortKey="doc.pallet_count" sortConfig={sortConfig} onSort={requestSort}>Palete</TableHead>
+                    <TableHead sortKey="doc.volume_count" sortConfig={sortConfig} onSort={requestSort} title="Quantidade de volumes da nota fiscal">Volumes</TableHead>
                     <TableHead title="Comprovante de entrega (POD)">POD</TableHead>
                     <TableHead title="Canhoto recebido — clique para ver histórico">Canhoto</TableHead>
                     <TableHead sortKey="siatStatus" sortConfig={sortConfig} onSort={requestSort}>Situação</TableHead>
@@ -1067,8 +947,8 @@ export default function Traceability() {
                   </TableRow>
               </TableHeader>
               <TableBody>
-                {isLoading ? <TableRow><TableCell colSpan={22} className="py-10 text-center text-muted-foreground">Carregando rastreabilidade...</TableCell></TableRow>
-                : sortedFilteredRows.length === 0 ? <TableRow><TableCell colSpan={22} className="py-10 text-center text-muted-foreground">Nenhum registro encontrado</TableCell></TableRow>
+                {isLoading ? <TableRow><TableCell colSpan={23} className="py-10 text-center text-muted-foreground">Carregando rastreabilidade...</TableCell></TableRow>
+                : sortedFilteredRows.length === 0 ? <TableRow><TableCell colSpan={23} className="py-10 text-center text-muted-foreground">Nenhum registro encontrado</TableCell></TableRow>
                 : sortedFilteredRows.map(row => {
                   const lastStop = row.stops.at(-1);
                   const delivered = row.siatStatus === 'delivered';
@@ -1078,6 +958,7 @@ export default function Traceability() {
                     <TableRow key={row.doc.id} className="cursor-pointer hover:bg-muted/50" onClick={() => setSelectedRow(row)}>
                       <TableCell><Search className="h-4 w-4 text-muted-foreground" /></TableCell>
                       <TableCell><Checkbox checked={(row.doc.pallet_count || 0) > 0} aria-label="Palete" /></TableCell>
+                      <TableCell className="tabular-nums whitespace-nowrap">{row.doc.volume_count == null ? <span className="text-muted-foreground">Não inf.</span> : Number(row.doc.volume_count).toLocaleString('pt-BR')}</TableCell>
                       <TableCell><Checkbox checked={row.hasPod} aria-label="POD" /></TableCell>
                       <TableCell>
                         <Link
@@ -1189,6 +1070,138 @@ export default function Traceability() {
         <Button variant="outline" disabled={isLoading||page*TRACE_PAGE_SIZE>=(data?.total??0)} onClick={()=>setPage(current=>current+1)}>Próxima</Button>
       </nav>
 
+      <details className="rounded-md border">
+        <summary className="cursor-pointer bg-muted/30 px-4 py-3 text-sm font-semibold">Diagnóstico de importação — consulta opcional</summary>
+        <div className="space-y-3 p-4">
+          <div className="flex flex-wrap gap-2">
+          <Button
+            variant="outline"
+            onClick={exportMissingLoadCsv}
+            disabled={!counts.missingLoad}
+            className="border-destructive/30 text-destructive hover:bg-destructive/10 hover:text-destructive"
+            title="Exporta apenas as NFs cujo número da carga do cliente não foi extraído (xPed nem observação) — use o CSV para ajustar as regras."
+          >
+            <AlertCircle className="mr-2 h-4 w-4" /> Exportar NFs sem carga ({counts.missingLoad})
+          </Button>
+          <Button
+            variant="outline"
+            onClick={runAnalyzer}
+            disabled={!counts.missingLoad}
+            className="border-info/30 text-info hover:bg-info/10 hover:text-info"
+            title="Agrupa observações similares das NFs sem extração e sugere novas regras de regex."
+          >
+            <Lightbulb className="mr-2 h-4 w-4" /> Analisar padrões
+          </Button>
+          </div>
+      <div className="grid gap-3 md:grid-cols-3">
+        <Card><CardContent className="p-4"><p className="text-xs text-muted-foreground">Extraído de xPed (NF)</p><p className="text-xl font-semibold text-success">{counts.fromXPed}</p></CardContent></Card>
+        <Card><CardContent className="p-4"><p className="text-xs text-muted-foreground">Extraído da observação</p><p className="text-xl font-semibold text-warning">{counts.fromObservation}</p></CardContent></Card>
+        <Card><CardContent className="p-4"><p className="text-xs text-muted-foreground">Carga cliente NÃO encontrada</p><p className="text-xl font-semibold text-destructive">{counts.missingLoad}</p></CardContent></Card>
+      </div>
+
+      <Collapsible defaultOpen={false}>
+        <Card>
+          <CollapsibleTrigger asChild>
+            <button type="button" className="flex w-full items-center justify-between p-4 text-left hover:bg-muted/30 transition-colors">
+              <div className="flex items-center gap-2">
+                <Lightbulb className="h-4 w-4 text-info" />
+                <span className="text-sm font-semibold">Métricas das regras de extração (CLIENT_LOAD_OBSERVATION_RULES)</span>
+                <Badge variant="outline" className="text-[10px]">{ruleStats.usedRules} ativas</Badge>
+                {ruleStats.unusedRules > 0 && (
+                  <Badge variant="outline" className="bg-muted/40 text-[10px]">{ruleStats.unusedRules} sem hits</Badge>
+                )}
+                {counts.missingLoad > 0 && (
+                  <Badge variant="outline" className="bg-destructive/10 text-destructive border-destructive/20 text-[10px]">{counts.missingLoad} falhas</Badge>
+                )}
+                {ruleStats.hasUnknown && (
+                  <Badge variant="outline" className="bg-warning/10 text-warning border-warning/20 text-[10px]">regras legadas</Badge>
+                )}
+              </div>
+              <ChevronDown className="h-4 w-4 text-muted-foreground transition-transform [&[data-state=open]]:rotate-180" />
+            </button>
+          </CollapsibleTrigger>
+          <CollapsibleContent>
+            <CardContent className="space-y-3 p-4 pt-0">
+              <p className="text-xs text-muted-foreground">
+                <strong className="text-foreground">Hits</strong> = quantas NFs foram resolvidas por cada regra (a regex que casou primeiro).
+                <strong className="text-foreground"> Cobertura</strong> = hits / (hits + falhas) — indica o quanto a regra ajudou frente ao que ainda falta extrair.
+                Regras sem hits podem estar com regex incorreta, ordem ruim no array, ou simplesmente não aparecerem nas amostras filtradas.
+              </p>
+              <div className="overflow-x-auto">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Regra</TableHead>
+                      <TableHead className="text-right">Hits</TableHead>
+                      <TableHead className="w-44">% das obs.</TableHead>
+                      <TableHead className="w-44">Cobertura</TableHead>
+                      <TableHead>Valores capturados</TableHead>
+                      <TableHead>NFs (amostra)</TableHead>
+                      <TableHead>Status</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {ruleStats.rules.length === 0 ? (
+                      <TableRow><TableCell colSpan={7} className="py-6 text-center text-muted-foreground">Nenhuma regra registrada.</TableCell></TableRow>
+                    ) : ruleStats.rules.map(s => {
+                      const isUnknown = s.id === '__unknown__';
+                      const isUnused = !isUnknown && s.hits === 0;
+                      return (
+                        <TableRow key={s.id} className={isUnused ? 'opacity-70' : ''}>
+                          <TableCell>
+                            <div className="flex flex-col">
+                              <span className="text-sm font-medium">{s.label}</span>
+                              <code className="text-[10px] text-muted-foreground">{s.id}</code>
+                            </div>
+                          </TableCell>
+                          <TableCell className="text-right font-mono text-sm">{s.hits}</TableCell>
+                          <TableCell>
+                            <div className="flex items-center gap-2">
+                              <Progress aria-label="Participação no conjunto rastreado" aria-valuetext={`${s.sharePct}%`} value={s.sharePct} className="h-1.5" />
+                              <span className="w-10 text-right text-xs text-muted-foreground">{s.sharePct.toFixed(0)}%</span>
+                            </div>
+                          </TableCell>
+                          <TableCell>
+                            <div className="flex items-center gap-2">
+                              <Progress aria-label="Cobertura rastreada" aria-valuetext={`${s.coveragePct}%`} value={s.coveragePct} className="h-1.5" />
+                              <span className="w-10 text-right text-xs text-muted-foreground">{s.coveragePct.toFixed(0)}%</span>
+                            </div>
+                          </TableCell>
+                          <TableCell className="font-mono text-[11px] text-muted-foreground">
+                            {s.sampleValues.length > 0 ? s.sampleValues.map(v => `"${v}"`).join(', ') : '—'}
+                          </TableCell>
+                          <TableCell className="font-mono text-[11px] text-muted-foreground">
+                            {s.samples.length > 0 ? s.samples.join(', ') : '—'}
+                          </TableCell>
+                          <TableCell>
+                            {isUnknown && <Badge variant="outline" className="bg-warning/10 text-warning border-warning/20">Regra legada</Badge>}
+                            {!isUnknown && s.hits === 0 && <Badge variant="outline" className="bg-muted/40">Sem hits</Badge>}
+                            {!isUnknown && s.hits > 0 && s.coveragePct < 30 && counts.missingLoad > 0 && <Badge variant="outline" className="bg-warning/10 text-warning border-warning/20">Baixa cobertura</Badge>}
+                            {!isUnknown && s.hits > 0 && s.coveragePct >= 30 && <Badge variant="outline" className="bg-success/10 text-success border-success/20">OK</Badge>}
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })}
+                  </TableBody>
+                </Table>
+              </div>
+              {ruleStats.hasUnknown && (
+                <p className="text-xs text-warning">
+                  ⚠ Existem NFs com <code>ruleId</code> que não corresponde a nenhuma regra atual. Isso geralmente significa que uma regra foi renomeada ou removida do código — reimportar essas NFs alinhará o histórico.
+                </p>
+              )}
+              {counts.missingLoad > 0 && (
+                <p className="text-xs text-muted-foreground">
+                  💡 Use <strong>"Analisar padrões"</strong> acima para gerar sugestões de novas regras a partir das {counts.missingLoad} observação(ões) sem extração.
+                </p>
+              )}
+            </CardContent>
+          </CollapsibleContent>
+        </Card>
+      </Collapsible>
+        </div>
+      </details>
+
       <Dialog open={!!selectedRow} onOpenChange={open => !open && setSelectedRow(null)}>
         <DialogContent className="max-h-[90vh] max-w-4xl overflow-y-auto">
           <DialogHeader>
@@ -1232,7 +1245,7 @@ export default function Traceability() {
                   <p className="text-sm"><span className="text-muted-foreground">Valor Frete:</span> {selectedRow.doc.freight_value ? currency.format(Number(selectedRow.doc.freight_value)) : '—'}</p>
                   <p className="text-sm"><span className="text-muted-foreground">Destino:</span> {[selectedRow.doc.recipient_city, selectedRow.doc.recipient_state].filter(Boolean).join(' - ') || selectedRow.doc.loads?.destination || '—'}</p>
                   <p className="text-sm"><span className="text-muted-foreground">Itens:</span> {selectedRow.doc.product_summary || '—'}</p>
-                  <p className="text-sm"><span className="text-muted-foreground">Paletes/Peso:</span> {selectedRow.doc.pallet_count || 0} · {selectedRow.doc.weight_kg || 0} kg</p>
+                  <p className="text-sm"><span className="text-muted-foreground">Volumes:</span> {selectedRow.doc.volume_count == null ? 'Não informado' : Number(selectedRow.doc.volume_count).toLocaleString('pt-BR')} · <span className="text-muted-foreground">Paletes/Peso:</span> {selectedRow.doc.pallet_count || 0} · {selectedRow.doc.weight_kg || 0} kg</p>
                 </div>
                 <div className="space-y-2 rounded-md border border-border p-4">
                   <h3 className="flex items-center gap-2 font-semibold"><Truck className="h-4 w-4" /> Transporte</h3>
