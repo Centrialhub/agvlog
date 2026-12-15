@@ -57,6 +57,9 @@ export function compositionMutationError(error: unknown): Error & { code?: strin
     if (raw.includes('composition_requires_replanning')) message = 'Estas cargas pertencem a viagens diferentes. A realocação exige replanejamento explícito das paradas pela operação.';
     else if (raw.includes('explicit_document_stop_required')) message = 'Selecione explicitamente uma parada na confirmação da inclusão. A nota não foi adicionada.';
     else if (raw.includes('document_already_linked')) message = 'A nota já está em uma carga. Use a realocação/replanejamento para transferi-la com seus vínculos.';
+    else if (raw.includes('running_note_client_mismatch')) message = 'Escolha uma parada pendente do mesmo cliente da nota ou crie uma nova parada com localização.';
+    else if (raw.includes('running_note_active_trip_required')) message = 'A inclusão exige uma viagem ainda em andamento, com motorista e veículo vinculados. Atualize a carga.';
+    else if (raw.includes('running_note_one_inclusion_required')) message = 'Inclua uma nota por vez na carga em andamento, com seus produtos e parada.';
     else if (raw.includes('invalid_inbound_document')) message = 'A seleção contém documento excluído ou que não é uma nota de entrada. Atualize a seleção.';
     else if (raw.includes('document_selection_changed')) message = 'A nota não pertence mais à composição selecionada. Atualize a carga antes de confirmar.';
     else if (raw.includes('replanning_has_delivery_evidence')) message = 'Há comprovante ou registro de recebimento nesta nota. A operação precisa revisar a entrega antes de replanejar.';
