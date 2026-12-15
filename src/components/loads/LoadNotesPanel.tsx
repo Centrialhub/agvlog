@@ -650,6 +650,7 @@ export default function LoadNotesPanel({ load, documents, onSaved, onLoadRemoved
 
       <DocumentChangeRecoveryPanel />
       <DocumentChangeDialog api={documentChanges} loadId={load.id} selection={removal} onClose={() => setRemoval(null)}
+        onRequestRedelivery={documentId=>{setRemoval(null);setReModal({docId:documentId,reason:''});}}
         onFailure={message => toast.error(message)} onConfirmed={result => {
           drafts.drop(result.document_ids);
           toast.success('Nota retirada da carga e disponível para nova programação.');

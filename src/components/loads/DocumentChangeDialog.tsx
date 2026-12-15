@@ -20,8 +20,9 @@ export interface DocumentChangeSelection {action:'attach'|'detach';documentIds:s
 interface Props {
  api:ReturnType<typeof useLoadDocumentChanges>;loadId:string;selection:DocumentChangeSelection|null;
  onClose:()=>void;onConfirmed:(result:DocumentChangeResult)=>void;onFailure:(message:string)=>void;
+ onRequestRedelivery?:(documentId:string)=>void;
 }
-export function DocumentChangeDialog({api,loadId,selection,onClose,onConfirmed,onFailure}:Props){
+export function DocumentChangeDialog({api,loadId,selection,onClose,onConfirmed,onFailure,onRequestRedelivery}:Props){
  const {currentTenant}=useTenant();const {user}=useAuth();
  const [choice,setChoice]=useState('');const [reason,setReason]=useState('');const [destination,setDestination]=useState('');
  const [location,setLocation]=useState<ResolvedLocation|null>(null);const [error,setError]=useState<string|null>(null);
@@ -38,6 +39,7 @@ export function DocumentChangeDialog({api,loadId,selection,onClose,onConfirmed,o
  const trip=query.data?.loads.find(load=>load.id===loadId)?.trip_id;
  const stops=query.data?.stops.filter(stop=>stop.dispatch_trip_id===trip&&stop.status==='pending')??[];
  const unresolved=api.pending.length>0||!!api.recoveryError;
+ const locked=!!query.error&&getErrorMessage(query.error).includes('load_locked');
  async function confirmDocumentChange(){
   setError(null);let sent=false;
   try{
@@ -66,7 +68,13 @@ export function DocumentChangeDialog({api,loadId,selection,onClose,onConfirmed,o
    <DialogDescription>{selection?.documentIds.length??0} nota(s). A alteração inclui seus itens e vínculos de parada. Não haverá emissão fiscal nem confirmação de entrega.</DialogDescription>
   </DialogHeader>
   {query.isPending?<p role="status">Consultando composição e paradas…</p>:query.error?<div>
-   <p role="alert">{getErrorMessage(query.error,'Falha ao consultar a composição.')}</p><Button variant="outline" onClick={()=>void query.refetch()}>Atualizar composição</Button>
+   {locked&&selection?.action==='detach'?<div role="alert" className="space-y-2 rounded border p-3 text-sm">
+    <p className="font-semibold">A composição desta carga está bloqueada para retirada direta.</p>
+    <p>Se a nota não foi entregue e precisa voltar para outra carga, solicite a liberação para nova programação. A administração confere e autoriza; o histórico fica preservado.</p>
+    {selection.documentIds.length===1&&onRequestRedelivery?<Button variant="outline" onClick={()=>onRequestRedelivery(selection.documentIds[0])}>Solicitar liberação para nova carga</Button>:<p>Feche esta janela e use Reentrega na linha da nota para registrar a solicitação.</p>}
+    <p className="text-xs">Após a autorização, localize a NF na pesquisa de notas sem carga em Mover Carga e escolha a carga de destino.</p>
+   </div>:<p role="alert">{locked?'A carga já iniciou a viagem ou foi encerrada. Revise sua situação antes de alterar a composição.':getErrorMessage(query.error,'Falha ao consultar a composição.')}</p>}
+   <Button variant="outline" onClick={()=>void query.refetch()}>Atualizar composição</Button>
   </div>:<div className="space-y-3">
    {selection?.action==='attach'?<div><Label htmlFor="document-change-target">Destino dos documentos</Label>
     <Select value={choice} onValueChange={setChoice} disabled={api.isPending}>
