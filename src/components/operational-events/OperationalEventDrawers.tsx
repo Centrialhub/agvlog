@@ -1,4 +1,5 @@
 import {OccurrencePrintButton} from './OccurrencePrintButton';
+import {OperatorEventEdit} from './OperatorEventEdit';
 import type React from 'react';
 import {ReturnedProductRows} from '@/components/driver/ReturnedProductRows';
 import { Building2, CheckCircle, Copy, MapPinned, Package, Truck, User } from 'lucide-react';
@@ -80,7 +81,7 @@ export function EventDetailDrawer({ event, timeZone, onClose, onResolve, isResol
                   </Button>
                 )}
               </div>
-              <div className="pt-3"><OccurrencePrintButton event={event} timeZone={timeZone}/></div>
+              <div className="flex flex-wrap gap-2 pt-3"><OccurrencePrintButton event={event} timeZone={timeZone}/><OperatorEventEdit event={event} onConfirmed={onClose}/></div>
             </SheetHeader>
 
             <div className="max-h-[40dvh] shrink-0 overflow-y-auto p-5 space-y-3 border-b bg-muted/20">

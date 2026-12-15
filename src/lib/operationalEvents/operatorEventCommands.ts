@@ -119,6 +119,8 @@ export function parseOperatorPodCollections(value:unknown,tenant:string,document
 }
 
 type OperatorRpcArgs={
+ get_operator_event_edit_context_v1:{_tenant_id:string;_event_id:string};
+ amend_operator_event_v1:{_payload:import('./eventAmendment').EventAmendment};
  get_operational_event_create_context:{_tenant_id:string;_bindings:OperationalEventBindings};
  get_operational_event_context:{_tenant_id:string;_event_id:string};
  get_operator_pod_history_v1:{_tenant_id:string;_document_id:string};
