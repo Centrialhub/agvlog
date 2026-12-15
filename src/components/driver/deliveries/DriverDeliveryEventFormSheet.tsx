@@ -202,7 +202,7 @@ export function DriverDeliveryEventFormSheet({
                   value={draft.receiptScan}
                   qualityPolicy={receiptQualityPolicy}
                   onChange={draft.setReceiptScan}
-                  onError={(message) => notify({ title: 'Canhoto inválido', description: message, variant: 'destructive' })}
+                  onError={(message) => notify({ title: 'Não foi possível preparar a foto', description: message, variant: 'destructive' })}
                 />
               )}
               {def.requiresReceipt?<p className="text-xs text-muted-foreground">A foto fica vinculada somente à nota selecionada. A IA lê o canhoto após o envio, sem segurar sua confirmação.</p>:null}

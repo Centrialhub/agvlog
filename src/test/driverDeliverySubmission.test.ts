@@ -123,6 +123,13 @@ beforeEach(() => {
 });
 
 describe('delivery frontend submission contract', () => {
+  it('submits a legible native original with the same secure digest in distinct receipt slots',async()=>{
+    const data=input(),source=file();data.photos=[];data.signatureDataUrl=null;
+    data.receiptScan={...receiptScan(),original:source,processed:source,scanMode:'native_document_scan',qualityConfirmed:true};
+    await createDeliverySubmission(data).submit();const details=mocks.rpc.mock.calls[0][1]._details;
+    expect(details.receipt_scan_mode).toBe('native_document_scan');expect(details.receipt_original_hash).toBe(details.receipt_processed_hash);
+    expect(details.receipt_original_path).not.toBe(details.receipt_processed_path);expect(details.receipt_quality_confirmed).toBe(true);
+  });
   it('freezes the delivery day before offline storage and carries it through replay', async () => {
     Object.defineProperty(navigator,'onLine',{configurable:true,value:false});
     const data=input(); data.details.delivery_date='2026-01-02';
