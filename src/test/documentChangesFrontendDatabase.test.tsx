@@ -89,7 +89,7 @@ describe('real invoice panel and SQL candidate, not HTTP/Auth E2E',()=>{
  it('requires an explicit stop and adds the selected note to that exact stop',async()=>{
   show();const dialog=await attachDialog();fireEvent.change(within(dialog).getByLabelText('Motivo da alteração'),{target:{value:'Adicionar nota'}});
   fireEvent.click(within(dialog).getByRole('button',{name:'Confirmar alteração'}));expect(await within(dialog).findByRole('alert')).toHaveTextContent('explicitamente');expect(writes()).toHaveLength(0);
-  await choose(dialog,/Parada 1: Cliente QA/);fireEvent.click(within(dialog).getByRole('button',{name:'Confirmar alteração'}));
+  await choose(dialog,/^Parada 1: Cliente QA$/);fireEvent.click(within(dialog).getByRole('button',{name:'Confirmar alteração'}));
   await waitFor(()=>expect(mock.toast).toHaveBeenCalledWith(expect.objectContaining({title:'1 NF(s) incluída(s) com confirmação'})));
   expect((await db.query('select dispatch_stop_id from dispatch_stop_documents where fiscal_document_id=$1',[i.doc3])).rows[0]).toEqual({dispatch_stop_id:trips.sourceStop});
   expect(mock.write).not.toHaveBeenCalled();
@@ -110,9 +110,20 @@ describe('real invoice panel and SQL candidate, not HTTP/Auth E2E',()=>{
   const other=await screen.findByRole('button',{name:/Use realocação/});expect(other).toBeDisabled();expect(writes()).toHaveLength(0);
  });
  it('leaves a stale selection rejected with no successful toast or partial attachment',async()=>{
-  show();const dialog=await attachDialog();await choose(dialog,/Parada 1: Cliente QA/);
+  show();const dialog=await attachDialog();await choose(dialog,/^Parada 1: Cliente QA$/);
   await db.query("update fiscal_documents set product_summary='Outro operador' where id=$1",[i.doc3]);fireEvent.click(within(dialog).getByRole('button',{name:'Confirmar alteração'}));
   expect(await within(dialog).findByRole('alert')).toHaveTextContent('tentativa foi desfeita');expect(localStorage.length).toBe(0);
   expect((await db.query('select load_id from fiscal_documents where id=$1',[i.doc3])).rows[0]).toEqual({load_id:null});
  });
+});
+
+it('includes a note at a new stop using an explicitly selected existing address',async()=>{
+ show();const dialog=await attachDialog();await choose(dialog,/^Nova parada no mesmo endere/);
+ fireEvent.click(within(dialog).getByRole('button',{name:'Confirmar alteração'}));
+ await waitFor(()=>expect(mock.toast).toHaveBeenCalledWith(expect.objectContaining({title:'1 NF(s) incluída(s) com confirmação'})));
+ const row=(await db.query<{dispatch_stop_id:string}>('select dispatch_stop_id from dispatch_stop_documents where fiscal_document_id=$1',[i.doc3])).rows[0];
+ expect(row.dispatch_stop_id).not.toBe(trips.sourceStop);
+ const original=(await db.query('select latitude,longitude from dispatch_stops where id=$1',[trips.sourceStop])).rows[0];
+ expect((await db.query('select latitude,longitude from dispatch_stops where id=$1',[row.dispatch_stop_id])).rows[0]).toEqual(original);
+ expect(mock.write).not.toHaveBeenCalled();
 });

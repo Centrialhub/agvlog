@@ -54,7 +54,8 @@ export function compositionMutationError(error: unknown): Error & { code?: strin
   let message = 'Não foi possível confirmar a realocação. Confira as duas cargas atualizadas antes de selecionar e enviar novamente; a movimentação pode ter sido concluída.';
   if (rejected) {
     message = 'A realocação foi recusada. Confira a composição atual das duas cargas antes de selecionar novamente.';
-    if (raw.includes('composition_requires_replanning')) message = 'Estas cargas pertencem a viagens diferentes. A realocação exige replanejamento explícito das paradas pela operação.';
+    if (raw.includes('finance_delivery_mixed_suppliers')) message = 'Esta parada possui notas de outro fornecedor. Escolha Nova parada no mesmo endereço para incluir esta NF com seus registros separados.';
+    else if (raw.includes('composition_requires_replanning')) message = 'Estas cargas pertencem a viagens diferentes. A realocação exige replanejamento explícito das paradas pela operação.';
     else if (raw.includes('explicit_document_stop_required')) message = 'Selecione explicitamente uma parada na confirmação da inclusão. A nota não foi adicionada.';
     else if (raw.includes('document_already_linked')) message = 'A nota já está em uma carga. Use a realocação/replanejamento para transferi-la com seus vínculos.';
     else if (raw.includes('running_note_client_mismatch')) message = 'Escolha uma parada pendente do mesmo cliente da nota ou crie uma nova parada com localização.';

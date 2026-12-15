@@ -16,6 +16,7 @@ import {Input} from '@/components/ui/input';
 import {Textarea} from '@/components/ui/textarea';
 import {LocationPicker} from '@/components/maps/LocationPicker';
 import type {ResolvedLocation} from '@/lib/geocoding';
+import {sameAddressDocumentStops} from '@/lib/loads/sameAddressDocumentStop';
 export interface DocumentChangeSelection {action:'attach'|'detach';documentIds:string[]}
 interface Props {
  api:ReturnType<typeof useLoadDocumentChanges>;loadId:string;selection:DocumentChangeSelection|null;
@@ -34,7 +35,7 @@ export function DocumentChangeDialog({api,loadId,selection,onClose,onConfirmed,o
    const {data,error:failure}=await supabase.rpc('get_load_document_change_context',{
     _tenant_id:currentTenant!.id,_load_id:loadId,_document_ids:selection!.documentIds,
    }).abortSignal(signal);
-   if(failure)throw failure;return {...parseDocumentChangeContext(data,loadId,selection!.documentIds),restrictions:selection!.action==='detach'?documentRemovalRestrictions(data):[],preservesFiscal:isRecord(data)&&Array.isArray(data.documents)&&data.documents.some(d=>isRecord(d)&&!!(d.cte_emitted_at||d.cte_emitted_outbound_id))};
+   if(failure)throw failure;return {...parseDocumentChangeContext(data,loadId,selection!.documentIds),sameAddressStops:sameAddressDocumentStops(data,loadId),restrictions:selection!.action==='detach'?documentRemovalRestrictions(data):[],preservesFiscal:isRecord(data)&&Array.isArray(data.documents)&&data.documents.some(d=>isRecord(d)&&!!(d.cte_emitted_at||d.cte_emitted_outbound_id))};
   }});
  const trip=query.data?.loads.find(load=>load.id===loadId)?.trip_id;
  const stops=query.data?.stops.filter(stop=>stop.dispatch_trip_id===trip&&stop.status==='pending')??[];
@@ -48,7 +49,11 @@ export function DocumentChangeDialog({api,loadId,selection,onClose,onConfirmed,o
    let target:ReplanningTarget|null=null;
    if(selection.action==='attach'){
     if(!choice)throw new Error('Escolha explicitamente o destino dos documentos.');
-    if(choice==='new'){
+    if(choice.startsWith('copy:')){
+     const stop=query.data.sameAddressStops.find(row=>row.id===choice.slice(5));
+     if(!stop||selection.documentIds.length!==1)throw new Error('Atualize a composição e selecione o endereço novamente. Inclua uma nota por vez.');
+     target=stop.target;
+    }else if(choice==='new'){
      if(!destination.trim()||!location)throw new Error('Informe o endereço e confirme o ponto no mapa.');
      target={mode:'new',destination:destination.trim(),latitude:location.latitude,longitude:location.longitude,client_id:null,
       location_source:location.source,location_address:location.address||destination.trim(),location_provider:location.provider,
@@ -80,8 +85,10 @@ export function DocumentChangeDialog({api,loadId,selection,onClose,onConfirmed,o
     <Select value={choice} onValueChange={setChoice} disabled={api.isPending}>
      <SelectTrigger id="document-change-target"><SelectValue placeholder="Selecione explicitamente"/></SelectTrigger>
      <SelectContent>{trip?<>{stops.map(stop=><SelectItem key={stop.id} value={stop.id}>Parada {stop.stop_order}: {stop.destination}</SelectItem>)}
+      {selection.documentIds.length===1?query.data?.sameAddressStops.map(stop=><SelectItem key={'copy:'+stop.id} value={'copy:'+stop.id}>Nova parada no mesmo endereço da Parada {stop.order}: {stop.target.destination}</SelectItem>):null}
       <SelectItem value="new">Nova parada com localização</SelectItem></>:<SelectItem value="unassigned">Carga sem viagem: planejar depois</SelectItem>}</SelectContent>
     </Select></div>:<p className="text-sm">Paradas esvaziadas ficarão canceladas no histórico. A nota ficará sem carga, sem apagar seus registros fiscais.</p>}
+   {choice.startsWith('copy:')?<p className="text-sm">Será criada uma parada separada no endereço escolhido. A nota terá seus próprios registros; as entregas anteriores permanecem intactas.</p>:null}
    {choice==='new'&&selection?.action==='attach'?<>
     <div><Label htmlFor="document-change-address">Destino da nova parada</Label><Input id="document-change-address" value={destination} onChange={e=>setDestination(e.target.value)} disabled={api.isPending}/></div>
     {currentTenant?<LocationPicker tenantId={currentTenant.id} address={destination} value={location}
