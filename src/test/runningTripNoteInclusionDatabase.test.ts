@@ -97,3 +97,8 @@ it('keeps private writers inaccessible to API roles',async()=>{
  const rows=(await db.query<{allowed:boolean}>("select has_function_privilege(role,signature,'execute') allowed from unnest(array['anon','authenticated','service_role']) role cross join unnest(array['private.attach_running_note_v1(uuid,uuid,uuid[],text,jsonb,text,text)','private.lock_running_note_graph_v1(uuid,uuid)','private.assert_running_note_graph_v1(uuid,uuid[])']) signature")).rows;
  expect(rows).toHaveLength(9);expect(rows.every(row=>!row.allowed)).toBe(true);
 });
+it('preserves included data and exact ACK replay after the guarded API rollback',async()=>{
+ const p=await payload(),ack=await send(p);await db.exec(readFileSync('docs/qa/running-trip-note-rollback-2026-12-15.sql','utf8'));
+ expect(await send(p)).toEqual(ack);expect((await db.query('select count(*)::int n from current_load_items where fiscal_document_id=$1',[doc])).rows[0]).toEqual({n:2});
+ await expect(context()).rejects.toThrow('load_locked');
+});

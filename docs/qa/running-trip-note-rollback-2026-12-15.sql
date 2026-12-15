@@ -62,4 +62,3 @@ end;
 $function$
 ;
 notify pgrst,'reload schema';
-
