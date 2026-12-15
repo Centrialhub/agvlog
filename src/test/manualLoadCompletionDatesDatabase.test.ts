@@ -4,7 +4,7 @@ import {beforeAll,beforeEach,afterEach,afterAll,expect,it} from 'vitest';
 import type {PGlite} from '@electric-sql/pglite';
 import {createTripLoadDatabase} from './helpers/tripLoadDatabase';
 const source=JSON.parse(readFileSync('docs/qa/manual-load-completion-source-2026-12-15.json','utf8')) as {definition:string}[];
-const migration=readFileSync('supabase/migrations/20261215135443_require_admin_load_completion_dates.sql','utf8');
+const migration=readFileSync('supabase/migrations/20261215152703_require_admin_load_completion_dates.sql','utf8');
 const tenant='20000000-0000-4000-8000-000000000001',user='10000000-0000-4000-8000-000000000003',driver='60000000-0000-4000-8000-000000000001',trip='80000000-0000-4000-8000-000000000001',load='81000000-0000-4000-8000-000000000001';
 let db:PGlite;
 beforeAll(async()=>{db=await createTripLoadDatabase();await db.exec('alter table loads add column gate_departure_at timestamptz,add column arrival_at timestamptz');await db.exec(source[0].definition+';');await db.exec(migration);},30000);

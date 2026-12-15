@@ -1,5 +1,4 @@
-set local lock_timeout='3s';
-do $guard$ begin if (select md5(prosrc) from pg_proc where oid='public.transition_load_status_v1(uuid,uuid,text,text)'::regprocedure) is distinct from '7dfb7f53638dcf52230c883ce8f0b11e' then raise exception 'load_completion_source_changed';end if;end $guard$;
+do $guard$ begin if (select md5(prosrc) from pg_proc where oid='public.transition_load_status_v1(uuid,uuid,text,text)'::regprocedure) is distinct from '25740aa22f4ff2809c9f66660c59a321' then raise exception 'manual_load_completion_rollback_source_changed';end if;end $guard$;
 CREATE OR REPLACE FUNCTION public.transition_load_status_v1(p_tenant_id uuid, p_load_id uuid, p_to_status text, p_reason text DEFAULT NULL::text)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -82,12 +81,6 @@ begin
     raise exception 'invalid_load_status_transition: % -> %', v_load.status, p_to_status;
   end if;
 
-  if p_to_status='delivered' and (v_load.gate_departure_at is null or v_load.arrival_at is null) then
-    raise exception 'load_completion_requires_departure_and_arrival' using errcode='23514',hint='Preencha e salve Data Saída (Portaria) e Data de Chegada antes de marcar a carga como entregue.';
-  end if;
-  if p_to_status='delivered' and v_load.arrival_at<v_load.gate_departure_at then
-    raise exception 'load_completion_invalid_date_order' using errcode='23514',hint='A chegada não pode ser anterior à saída.';
-  end if;
   if p_to_status = 'in_transit' then
     select trip.id
     into v_trip_id
@@ -155,7 +148,5 @@ begin
     'dispatch_trip_id', coalesce(v_trip_id, v_load.trip_id)
   );
 end;
-$function$
-;
+$function$;
 notify pgrst,'reload schema';
-

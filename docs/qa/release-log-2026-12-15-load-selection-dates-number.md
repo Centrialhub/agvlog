@@ -23,3 +23,7 @@ A investigação somente leitura encontrou registro excluído em novembro ainda 
 ## Retorno e promoção
 
 Aplicar somente a migração revisada com guarda de hash, conferir ledger/ACL/definição, publicar frontend e confirmar SHA/origem/bundle no alias. Retorno SQL restaura a função original capturada, sem remover datas ou histórico. Frontend anterior continua compatível, mas deixa de listar destinos em trânsito e pode mostrar códigos técnicos da nova validação; retornar SQL junto se necessário. Sem `db push`. Rascunhos não rastreados de 14/12 preservados fora do commit.
+
+## Banco aplicado — 2026-12-15 15:27 UTC
+
+`apply_migration` específico confirmou success, versão `20261215152703`, nome `require_admin_load_completion_dates`. Arquivo da CLI alinhado ao ledger efetivo; SQL funcional preservado. Contrato final `transition_load_status_v1` MD5 `25740aa22f4ff2809c9f66660c59a321`, guardas presentes, anon sem EXECUTE e authenticated autorizado. Nenhum achado crítico depois da DDL, cobertura completa. Retorno guardado preparado em `manual-load-completion-rollback-2026-12-15.sql`, sem execução produtiva.
