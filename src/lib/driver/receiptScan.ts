@@ -5,6 +5,7 @@ import {
   type ReceiptScanQualityThresholds,
 } from '@/lib/driver/receiptQualityPolicy';
 import { paddedReceiptCorners } from './receiptCamera';
+import {validateUploadContent} from '@/lib/uploadPolicy';
 
 export const MIN_RECEIPT_SOURCE_PIXELS = BASELINE_RECEIPT_SCAN_QUALITY_THRESHOLDS.min_source_pixels;
 export const MIN_RECEIPT_SHORT_SIDE = BASELINE_RECEIPT_SCAN_QUALITY_THRESHOLDS.min_processed_short_side;
@@ -324,10 +325,24 @@ export async function processReceiptScan(file:File,options:ReceiptCrop|{corners?
     quality=!preserveFullFrame&&!requested&&documentDetection&&!documentDetection.present?{...evaluatedQuality,accepted:false,requiresConfirmation:false,
       warnings:['Não foi possível confirmar as quatro bordas do papel. Ajuste os cantos manualmente.',...evaluatedQuality.warnings],
       rejectionReasons:['Não foi possível confirmar as quatro bordas do papel. Ajuste os cantos manualmente.',...evaluatedQuality.rejectionReasons]}:evaluatedQuality,
-    processed=new File([await canvasBlob(output)],'canhoto-digitalizado.jpg',{type:'image/jpeg',lastModified:Date.now()}),thumbnail=await createThumbnail(output).catch(()=>undefined),
-    [originalHash,processedHash,thumbnailHash]=await Promise.all([sha256File(file),sha256File(processed),thumbnail?sha256File(thumbnail):undefined]);
-  const completedQuality={...quality,processingMs:Math.round(performance.now()-started)};
-  return {original:file,processed,thumbnail,originalHash,processedHash,thumbnailHash,capturedAt:new Date().toISOString(),scanMode:requested?'manual_crop':'document_scan',
+    capturedAt=new Date().toISOString();
+  let processed:File,originalEncoding=false;
+  try{processed=new File([await canvasBlob(output)],'canhoto-digitalizado.jpg',{type:'image/jpeg',lastModified:Date.now()});}
+  catch(error){
+    // Full-frame native capture already has decoded pixels and an accepted
+    // quality assessment. Preserve those original bytes if both encoders fail.
+    // Never bypass a requested crop/rotation, rejected quality or file validation.
+    if(!preserveFullFrame||rotation!==0||!quality.accepted)throw error;
+    const mime=await validateUploadContent(file,'image');
+    if(!['image/jpeg','image/png','image/webp'].includes(mime))throw error;
+    processed=file.type===mime?file:new File([file],file.name,{type:mime,lastModified:file.lastModified});originalEncoding=true;
+  }
+  const thumbnail=originalEncoding?undefined:await createThumbnail(output).catch(()=>undefined),originalHashPromise=sha256File(file),
+    [originalHash,processedHash,thumbnailHash]=await Promise.all([originalHashPromise,originalEncoding?originalHashPromise:sha256File(processed),thumbnail?sha256File(thumbnail):undefined]);
+  const completedQuality={...quality,...(originalEncoding?{processedWidth:sourceWidth,processedHeight:sourceHeight,
+    estimatedDpi:Math.round(Math.min(sourceWidth,sourceHeight)/4.5),requiresConfirmation:true,
+    warnings:['Foto original preservada. Confira se o canhoto está legível.',...quality.warnings]}:{}),processingMs:Math.round(performance.now()-started)};
+  return {original:file,processed,thumbnail,originalHash,processedHash,thumbnailHash,capturedAt,scanMode:originalEncoding?'native_document_scan':requested?'manual_crop':'document_scan',
     crop:receiptCornersToCrop(corners),corners,rotation,quality:completedQuality,qualityPolicy,qualityConfirmed:!completedQuality.requiresConfirmation};
 }
 
