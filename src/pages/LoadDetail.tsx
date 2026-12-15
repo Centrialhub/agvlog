@@ -1,3 +1,4 @@
+import {formatLoadNumber} from '@/lib/loads/loadNumberLabel';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -474,7 +475,7 @@ export default function LoadDetail() {
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-3 flex-wrap">
             <h1 className="text-xl font-bold text-foreground">
-              Carga {load.load_number}
+              Carga {formatLoadNumber(load.load_number)}
             </h1>
             <Badge variant="outline" className={STATUS_COLORS[load.status] || 'bg-muted text-muted-foreground'}>
               {LOAD_STATUS_LABELS[load.status as keyof typeof LOAD_STATUS_LABELS] || load.status}
@@ -539,7 +540,7 @@ export default function LoadDetail() {
               </DialogTrigger>
               <DialogContent className="max-w-lg">
                 <DialogHeader>
-                  <DialogTitle>Despachar Carga {load.load_number}</DialogTitle>
+                  <DialogTitle>Despachar Carga {formatLoadNumber(load.load_number)}</DialogTitle>
                   <DialogDescription>As paradas e notas são preenchidas automaticamente. Confira motorista, veículo e eventuais endereços pendentes.</DialogDescription>
                 </DialogHeader>
                 <div className="space-y-3 max-h-[60vh] overflow-y-auto">
@@ -745,7 +746,7 @@ export default function LoadDetail() {
         <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
-              <FileText className="h-4 w-4" /> Prévia do CT-e — Carga {load.load_number}
+              <FileText className="h-4 w-4" /> Prévia do CT-e — Carga {formatLoadNumber(load.load_number)}
             </DialogTitle>
           </DialogHeader>
           <div className="space-y-4">

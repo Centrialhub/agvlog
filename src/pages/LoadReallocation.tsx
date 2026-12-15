@@ -1,3 +1,4 @@
+import {formatLoadNumber} from '@/lib/loads/loadNumberLabel';
 import { filterWholeLoadInvoices, summarizeMovementInvoice, uniqueMovementInvoices } from '@/lib/loads/movementInvoices';
 import { useState, useMemo, useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
@@ -29,7 +30,7 @@ import { UnassignedInvoiceSearch } from '@/components/loads/UnassignedInvoiceSea
 
 const REALLOCATION_FILTER_CHUNK = 100;
 const REALLOCATION_LOAD_PAGE_SIZE = 100;
-const REALLOCATION_ACTIVE_STATUSES = ['planned', 'assembling', 'ready', 'loading', 'loaded', 'divergent'];
+const REALLOCATION_ACTIVE_STATUSES = ['planned', 'assembling', 'ready', 'loading', 'loaded', 'divergent', 'in_transit', 'partial_delivery'];
 
 type FilterField = 'all' | 'remitter' | 'recipient' | 'city' | 'invoice';
 
@@ -126,7 +127,7 @@ function LoadColumn({ load, items, isLoading, vehicles, selectedItems, onToggleI
           <div className="min-w-0 flex-1">
             <CardTitle className="text-sm font-bold truncate flex items-center gap-2">
               <Package className="h-4 w-4 text-primary shrink-0" />
-              Carga {load.load_number}
+              Carga {formatLoadNumber(load.load_number)}
             </CardTitle>
             <div className="flex items-center gap-1.5 mt-1">
               <Badge variant="outline" className="text-[10px] bg-background/50 border-primary/20 max-w-[200px] truncate py-0 h-5" title={load.destination || 'Sem destino'}>
@@ -466,7 +467,7 @@ export default function LoadReallocation() {
 
   // Only show active loads (not delivered)
   const activeLoads = useMemo(() =>
-    loads.filter(l => ['planned', 'assembling', 'ready', 'loading', 'loaded', 'divergent'].includes(l.status)),
+    loads.filter(l => REALLOCATION_ACTIVE_STATUSES.includes(l.status)),
     [loads]
   );
 
@@ -524,6 +525,7 @@ export default function LoadReallocation() {
 
   const sourceLoad = activeLoads.find(l => l.id === sourceLoadId) || loadCache.get(sourceLoadId);
   const targetLoad = activeLoads.find(l => l.id === targetLoadId) || loadCache.get(targetLoadId);
+  const targetIsRunning=!!targetLoad&&['in_transit','partial_delivery'].includes(targetLoad.status);
   const rememberLoad = (id: string) => {
     const load = activeLoads.find((candidate) => candidate.id === id);
     if (load) setLoadCache((previous) => new Map(previous).set(id, load));
@@ -564,7 +566,7 @@ export default function LoadReallocation() {
       const result = await moveItems({ sourceLoadId, targetLoadId, items: items.map(item => ({
         id: item!.id, fiscalDocumentId: item!.fiscal_document_id,
       })) });
-      const fromLabel = sourceLoad.load_number; const toLabel = targetLoad.load_number;
+      const fromLabel = formatLoadNumber(sourceLoad.load_number); const toLabel = formatLoadNumber(targetLoad.load_number);
       if (result.source_removed) setSourceLoadId('');
       setHistory(prev => [{ id: crypto.randomUUID(), at: new Date(), kind: 'move' as const,
         fromLabel, toLabel, items: movedItems, success: true }, ...prev].slice(0, 20));
@@ -626,7 +628,8 @@ export default function LoadReallocation() {
         <Button type="button" size="sm" variant="outline" disabled={catalogPage <= 1 || loadsQuery.isFetching} onClick={() => setCatalogPage((page) => Math.max(1, page - 1))}>Anterior</Button>
         <Button type="button" size="sm" variant="outline" disabled={catalogPage >= catalogPages || loadsQuery.isFetching} onClick={() => setCatalogPage((page) => Math.min(catalogPages, page + 1))}>Próxima</Button>
       </div>
-      <UnassignedInvoiceSearch targetLoadId={targetLoadId} targetLoadNumber={targetLoad?.load_number}
+      {targetIsRunning&&<p className="rounded border border-primary/20 bg-primary/5 p-3 text-sm">Destino em andamento: inclua uma NF sem carga pela pesquisa abaixo. Para uma nota de outra carga, solicite primeiro sua liberação na carga de origem.</p>}
+      <UnassignedInvoiceSearch targetLoadId={targetLoadId} targetLoadNumber={formatLoadNumber(targetLoad?.load_number)}
         disabled={moving||replanning.isPending||confirmationPending||hasReadError} onBusyChange={setUnassignedBusy}/>
       <div className="grid grid-cols-1 md:grid-cols-[1fr_auto_1fr] items-end gap-2 md:gap-4 max-w-full">
         <div className="min-w-0">
@@ -638,12 +641,12 @@ export default function LoadReallocation() {
             <SelectContent className="max-h-[420px] w-[var(--radix-select-trigger-width)] md:w-[450px]">
               {groupedLoads.map((g, idx) => (
                 <div key={`src-${idx}`}>
-                  {g.loads.map(l => (
+                  {g.loads.filter(l=>!['in_transit','partial_delivery'].includes(l.status)).map(l => (
                     <SelectItem key={l.id} value={l.id} disabled={l.id === targetLoadId} className="pl-6 py-3 whitespace-normal">
                       <div className="flex flex-col gap-0.5 min-w-0">
                         <div className="flex items-center gap-2">
                           <span className="font-bold text-sm text-primary">
-                            {l.load_number}
+                            {formatLoadNumber(l.load_number)}
                           </span>
                         </div>
                         <span className="text-xs text-muted-foreground leading-relaxed whitespace-normal break-words">
@@ -676,7 +679,7 @@ export default function LoadReallocation() {
                       <div className="flex flex-col gap-0.5 min-w-0">
                         <div className="flex items-center gap-2">
                           <span className="font-bold text-sm text-primary">
-                            {l.load_number}
+                            {formatLoadNumber(l.load_number)}
                           </span>
                         </div>
                         <span className="text-xs text-muted-foreground leading-relaxed whitespace-normal break-words">
@@ -729,7 +732,7 @@ export default function LoadReallocation() {
           <>
             <Package className="h-4 w-4 text-muted-foreground shrink-0" />
             <span className="text-xs text-muted-foreground">
-              Passo 2 — Clique nos itens (NF-es) da carga origem que quer mover para <b>{targetLoad?.load_number}</b>.
+              Passo 2 — Clique nos itens (NF-es) da carga origem que quer mover para <b>{formatLoadNumber(targetLoad?.load_number)}</b>.
             </span>
             <div className="flex-1" />
             <Button size="sm" disabled>
@@ -743,8 +746,8 @@ export default function LoadReallocation() {
               {selectedPallets} pal · {selectedWeight.toLocaleString('pt-BR')} kg
             </span>
             <div className="flex-1" />
-            <Button size="sm" onClick={handleMoveItems} disabled={compositionBusy || confirmationPending || hasReadError}>
-              {moving ? 'Movendo...' : `Mover para ${targetLoad?.load_number}`}
+            <Button size="sm" onClick={handleMoveItems} disabled={compositionBusy || confirmationPending || hasReadError || targetIsRunning}>
+              {moving ? 'Movendo...' : `Mover para ${formatLoadNumber(targetLoad?.load_number)}`}
               <ArrowRightLeft className="h-3.5 w-3.5 ml-2" />
             </Button>
           </>
@@ -752,7 +755,7 @@ export default function LoadReallocation() {
       </div>
 
       <LoadReplanningPanel api={replanning} sourceId={sourceLoadId} targetId={targetLoadId}
-        itemIds={Array.from(selectedItems)} disabled={moving} onConfirmed={result => {
+        itemIds={Array.from(selectedItems)} disabled={moving||targetIsRunning} onConfirmed={result => {
           const label = loads.find(load => load.id === result.target_load_id)?.load_number || result.target_load_id;
           setMoveError(null); setSelectedItems(new Set());
           if (result.source_removed && sourceLoadId === result.source_load_id) setSourceLoadId('');

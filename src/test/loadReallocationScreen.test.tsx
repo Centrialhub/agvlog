@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -73,17 +73,24 @@ afterEach(() => { cleanup(); client.clear(); });
 const page = () => <QueryClientProvider client={client}><MemoryRouter><LoadReallocation /></MemoryRouter></QueryClientProvider>;
 async function selectLoads() {
   const source=screen.getByLabelText('Carga Origem');
-  expect(screen.queryByRole('option', { name: /1003/ })).not.toBeInTheDocument();
+  expect(within(source).queryByRole('option', { name: /1003/ })).not.toBeInTheDocument();
+  expect(within(screen.getByLabelText('Carga Destino')).getByRole('option', { name: /1003/ })).toBeEnabled();
   fireEvent.change(source,{target:{value:'source'}});
   fireEvent.change(screen.getByLabelText('Carga Destino'),{target:{value:'target'}});
   fireEvent.click(await screen.findByRole('button', { name: /Mercadoria QA/ }));
 }
 
 describe('real reallocation screen with isolated transport', () => {
+  it('offers a running destination for unassigned invoices, without offering it as a direct transfer origin',async()=>{
+    render(page());const source=screen.getByLabelText('Carga Origem'),target=screen.getByLabelText('Carga Destino');
+    expect(within(source).queryByRole('option',{name:/1003/})).not.toBeInTheDocument();
+    fireEvent.change(target,{target:{value:'started'}});expect(await screen.findByText(/Destino em andamento: inclua uma NF sem carga/)).toBeVisible();
+    expect(screen.getByLabelText('Buscar nota fiscal sem carga pelo número da NF')).toBeEnabled();expect(mock.rpc).not.toHaveBeenCalled();
+  });
   it('keeps the load selectors enabled when metadata has two fiscal-document foreign keys', async () => {
     render(page());
     await waitFor(()=>expect(screen.getByLabelText('Carga Origem')).toBeEnabled());
-    await waitFor(()=>expect(client.getQueryState(['reallocation_load_meta','tenant','actor','source,target'])?.status).toBe('success'));
+    await waitFor(()=>expect(client.getQueryState(['reallocation_load_meta','tenant','actor','source,target,started'])?.status).toBe('success'));
     expect(screen.getByLabelText('Carga Origem')).toBeEnabled();
     expect(screen.getByLabelText('Carga Destino')).toBeEnabled();
     expect(screen.getAllByRole('option',{name:/1001/})).toHaveLength(2);

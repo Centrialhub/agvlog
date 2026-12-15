@@ -26,6 +26,10 @@ export function tripMutationError(error:unknown):Error & {code?:string} {
     message='A carga precisa estar vinculada a uma viagem iniciada. Confirme a partida ou a reatribuição com a operação.';
   }else if(raw.includes('planned_stop_coordinates_required')){
     message='O despacho foi bloqueado porque uma parada não possui latitude e longitude válidas. Corrija as coordenadas no planejamento.';
+  }else if(raw.includes('load_completion_requires_departure_and_arrival')){
+    message='Preencha e salve Data Saída (Portaria) e Data de Chegada nos dados da carga antes de marcar como entregue.';
+  }else if(raw.includes('load_completion_invalid_date_order')){
+    message='A Data de Chegada não pode ser anterior à Data Saída (Portaria). Corrija e salve os horários antes de marcar como entregue.';
   }
   return Object.assign(new Error(message),{code});
 }
