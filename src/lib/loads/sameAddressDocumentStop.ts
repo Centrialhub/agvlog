@@ -1,6 +1,22 @@
 import {isRecord,type ReplanningTarget} from './replanning';
 
 export interface SameAddressStop {id:string;tripId:string;order:number;target:Extract<ReplanningTarget,{mode:'new'}>}
+export interface PendingDocumentAddress {id:string;order:number;destination:string}
+// A missing point must remain available as an address to resolve explicitly.
+// Never substitute city-centre coordinates or pretend the address is geocoded.
+export function pendingDocumentAddresses(context:unknown,loadId:string):PendingDocumentAddress[]{
+ if(!isRecord(context)||!isRecord(context.graph)||!Array.isArray(context.graph.loads)||!Array.isArray(context.graph.stops))return [];
+ const load=context.graph.loads.find(row=>isRecord(row)&&row.id===loadId);
+ if(!isRecord(load)||typeof load.trip_id!=='string')return [];
+ const tripId=load.trip_id;
+ return context.graph.stops.flatMap(row=>{
+  if(!isRecord(row)||row.dispatch_trip_id!==tripId||row.status!=='pending'||row.actual_arrival_at||row.actual_departure_at
+   ||typeof row.id!=='string'||typeof row.destination!=='string'||!row.destination.trim()||typeof row.stop_order!=='number')return [];
+  const hasPoint=typeof row.latitude==='number'&&Number.isFinite(row.latitude)&&Math.abs(row.latitude)<=90
+   &&typeof row.longitude==='number'&&Number.isFinite(row.longitude)&&Math.abs(row.longitude)<=180;
+  return hasPoint?[]:[{id:row.id,order:row.stop_order,destination:row.destination}];
+ });
+}
 // An explicit operator selection of an existing point creates a separate
 // delivery. Arrival, proof and financial records are never copied.
 export function sameAddressDocumentStops(context:unknown,loadId:string):SameAddressStop[]{

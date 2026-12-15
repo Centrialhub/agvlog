@@ -16,7 +16,7 @@ import {Input} from '@/components/ui/input';
 import {Textarea} from '@/components/ui/textarea';
 import {LocationPicker} from '@/components/maps/LocationPicker';
 import type {ResolvedLocation} from '@/lib/geocoding';
-import {sameAddressDocumentStops} from '@/lib/loads/sameAddressDocumentStop';
+import {sameAddressDocumentStops,pendingDocumentAddresses} from '@/lib/loads/sameAddressDocumentStop';
 export interface DocumentChangeSelection {action:'attach'|'detach';documentIds:string[]}
 interface Props {
  api:ReturnType<typeof useLoadDocumentChanges>;loadId:string;selection:DocumentChangeSelection|null;
@@ -35,7 +35,7 @@ export function DocumentChangeDialog({api,loadId,selection,onClose,onConfirmed,o
    const {data,error:failure}=await supabase.rpc('get_load_document_change_context',{
     _tenant_id:currentTenant!.id,_load_id:loadId,_document_ids:selection!.documentIds,
    }).abortSignal(signal);
-   if(failure)throw failure;return {...parseDocumentChangeContext(data,loadId,selection!.documentIds),sameAddressStops:sameAddressDocumentStops(data,loadId),restrictions:selection!.action==='detach'?documentRemovalRestrictions(data):[],preservesFiscal:isRecord(data)&&Array.isArray(data.documents)&&data.documents.some(d=>isRecord(d)&&!!(d.cte_emitted_at||d.cte_emitted_outbound_id))};
+   if(failure)throw failure;return {...parseDocumentChangeContext(data,loadId,selection!.documentIds),sameAddressStops:sameAddressDocumentStops(data,loadId),pendingAddresses:pendingDocumentAddresses(data,loadId),restrictions:selection!.action==='detach'?documentRemovalRestrictions(data):[],preservesFiscal:isRecord(data)&&Array.isArray(data.documents)&&data.documents.some(d=>isRecord(d)&&!!(d.cte_emitted_at||d.cte_emitted_outbound_id))};
   }});
  const trip=query.data?.loads.find(load=>load.id===loadId)?.trip_id;
  const stops=query.data?.stops.filter(stop=>stop.dispatch_trip_id===trip&&stop.status==='pending')??[];
@@ -53,7 +53,7 @@ export function DocumentChangeDialog({api,loadId,selection,onClose,onConfirmed,o
      const stop=query.data.sameAddressStops.find(row=>row.id===choice.slice(5));
      if(!stop||selection.documentIds.length!==1)throw new Error('Atualize a composição e selecione o endereço novamente. Inclua uma nota por vez.');
      target=stop.target;
-    }else if(choice==='new'){
+    }else if(choice==='new'||choice.startsWith('address:')){
      if(!destination.trim()||!location)throw new Error('Informe o endereço e confirme o ponto no mapa.');
      target={mode:'new',destination:destination.trim(),latitude:location.latitude,longitude:location.longitude,client_id:null,
       location_source:location.source,location_address:location.address||destination.trim(),location_provider:location.provider,
@@ -82,14 +82,16 @@ export function DocumentChangeDialog({api,loadId,selection,onClose,onConfirmed,o
    <Button variant="outline" onClick={()=>void query.refetch()}>Atualizar composição</Button>
   </div>:<div className="space-y-3">
    {selection?.action==='attach'?<div><p className="mb-2 text-xs text-muted-foreground">Em carga em andamento, inclua uma nota por vez. Escolha uma parada pendente do mesmo cliente ou crie uma nova parada com localização. As entregas anteriores permanecem no histórico.</p><Label htmlFor="document-change-target">Destino dos documentos</Label>
-    <Select value={choice} onValueChange={setChoice} disabled={api.isPending}>
+    <Select value={choice} onValueChange={value=>{setChoice(value);setError(null);if(value.startsWith('address:')){const source=query.data?.pendingAddresses.find(row=>row.id===value.slice(8));setDestination(source?.destination??'');setLocation(null);}}} disabled={api.isPending}>
      <SelectTrigger id="document-change-target"><SelectValue placeholder="Selecione explicitamente"/></SelectTrigger>
      <SelectContent>{trip?<>{stops.map(stop=><SelectItem key={stop.id} value={stop.id}>Parada {stop.stop_order}: {stop.destination}</SelectItem>)}
       {selection.documentIds.length===1?query.data?.sameAddressStops.map(stop=><SelectItem key={'copy:'+stop.id} value={'copy:'+stop.id}>Nova parada no mesmo endereço da Parada {stop.order}: {stop.target.destination}</SelectItem>):null}
+      {selection.documentIds.length===1?query.data?.pendingAddresses.map(stop=><SelectItem key={'address:'+stop.id} value={'address:'+stop.id}>Nova parada nesse endereço — confirmar localização: Parada {stop.order}: {stop.destination}</SelectItem>):null}
       <SelectItem value="new">Nova parada com localização</SelectItem></>:<SelectItem value="unassigned">Carga sem viagem: planejar depois</SelectItem>}</SelectContent>
     </Select></div>:<p className="text-sm">Para corrigir uma nota colocada na carga errada, informe o motivo e confirme a retirada. Em carga despachada, a nota e a parada devem estar sem chegada, ocorrência ou baixa. A nota ficará sem carga para inclusão no romaneio correto, sem registrar reentrega.</p>}
    {choice.startsWith('copy:')?<p className="text-sm">Será criada uma parada separada no endereço escolhido. A nota terá seus próprios registros; as entregas anteriores permanecem intactas.</p>:null}
-   {choice==='new'&&selection?.action==='attach'?<>
+   {(choice==='new'||choice.startsWith('address:'))&&selection?.action==='attach'?<>
+    {choice.startsWith('address:')?<p className="text-sm">Esta parada ainda não tem localização cadastrada. Complete o endereço, clique em Pesquisar endereço e confirme o ponto. A NF será incluída numa parada separada para seu fornecedor.</p>:null}
     <div><Label htmlFor="document-change-address">Destino da nova parada</Label><Input id="document-change-address" value={destination} onChange={e=>setDestination(e.target.value)} disabled={api.isPending}/></div>
     {currentTenant?<LocationPicker tenantId={currentTenant.id} address={destination} value={location}
      onAddressChange={setDestination} onChange={setLocation} disabled={api.isPending}/>:null}

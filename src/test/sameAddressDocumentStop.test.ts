@@ -1,5 +1,5 @@
 import {expect,it} from 'vitest';
-import {sameAddressDocumentStops} from '@/lib/loads/sameAddressDocumentStop';
+import {sameAddressDocumentStops,pendingDocumentAddresses} from '@/lib/loads/sameAddressDocumentStop';
 import {isDocumentChangePayload} from '@/lib/loads/documentChanges';
 import {compositionMutationError} from '@/lib/loads/compositionMutation';
 const load='95000000-0000-4000-8000-000000000001',trip='95000000-0000-4000-8000-000000000002';
@@ -21,4 +21,11 @@ it('does not offer a point from another load or malformed context',()=>{
 });
 it('explains the supplier refusal without treating it as a pending write',()=>{
  expect(compositionMutationError({code:'23514',message:'finance_delivery_mixed_suppliers'})).toMatchObject({outcome:'rejected',message:expect.stringContaining('outro fornecedor')});
+});
+
+it('keeps a pending address with no point selectable for explicit location confirmation',()=>{
+ expect(pendingDocumentAddresses(context({...stop,latitude:null,longitude:null}),load)).toEqual([{id:stop.id,order:11,destination:'Cliente QA'}]);
+ expect(pendingDocumentAddresses(context(),load)).toEqual([]);
+ expect(pendingDocumentAddresses(context({...stop,status:'arrived',latitude:null}),load)).toEqual([]);
+ expect(pendingDocumentAddresses(context({...stop,dispatch_trip_id:'other',latitude:null}),load)).toEqual([]);
 });
