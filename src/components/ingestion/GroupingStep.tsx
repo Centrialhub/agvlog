@@ -198,7 +198,7 @@ export default function GroupingStep({ tenantId, actorId, suggestions, vehicles,
       emissao: doc.source.issueDate ? new Date(doc.source.issueDate + 'T12:00:00').toLocaleDateString('pt-BR') : '',
       valor: doc.source.totalValue || 0,
       peso: doc.source.totalWeight || 0,
-      volumes: doc.source.totalVolume || 0,
+      volumes: doc.source.totalVolume > 0 ? doc.source.totalVolume : null,
     }));
 
   const handlePrint = () => {

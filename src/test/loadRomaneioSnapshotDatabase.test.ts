@@ -18,10 +18,17 @@ it('executes the print snapshot under RLS, totals products once and rejects cros
  insert into fiscal_documents values('00000000-0000-4000-8000-000000000003','00000000-0000-4000-8000-000000000001','123','Rem','Rec','Cidade','MG','Centro',100,999,'2026-12-08');
  insert into load_items select gen_random_uuid(),'00000000-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000002','00000000-0000-4000-8000-000000000003',2,1 from generate_series(1,3000);
  insert into load_items values(gen_random_uuid(),'00000000-0000-4000-8000-000000000009','00000000-0000-4000-8000-000000000002',null,99,99);`);
- await db.exec(migration);await db.exec(`set role authenticated;set test.actor='00000000-0000-4000-8000-000000000004';set test.tenant='00000000-0000-4000-8000-000000000001';`);
+ await db.exec(migration);
+ await db.exec(`alter table fiscal_documents add column volume_count numeric;
+ update fiscal_documents set volume_count=47;
+ `);
+ await db.exec(readFileSync('supabase/migrations/20261215112847_romaneio_fiscal_volumes.sql','utf8'));
+ await db.exec(`set role authenticated;set test.actor='00000000-0000-4000-8000-000000000004';set test.tenant='00000000-0000-4000-8000-000000000001';`);
  const call="select get_load_romaneio_items_v1($1,array['00000000-0000-4000-8000-000000000002']::uuid[]) result";
  const result=await db.query<{result:Array<{weight_kg:number;pallet_count:number;fiscal_documents:{value:number}}> }>(call,['00000000-0000-4000-8000-000000000001']);
- expect(result.rows[0].result).toHaveLength(1);expect(result.rows[0].result[0]).toMatchObject({weight_kg:6000,pallet_count:3000,fiscal_documents:{value:100}});
+ expect(result.rows[0].result).toHaveLength(1);expect(result.rows[0].result[0]).toMatchObject({weight_kg:6000,pallet_count:3000,fiscal_documents:{value:100,volume_count:47}});
+ expect((await db.query(call,['00000000-0000-4000-8000-000000000001'])).rows).toEqual(result.rows);
+ await expect(db.query("select get_load_romaneio_items_v1($1,'{}'::uuid[])",['00000000-0000-4000-8000-000000000001'])).rejects.toMatchObject({code:'22023'});
  await expect(db.query(call,['00000000-0000-4000-8000-000000000009'])).rejects.toMatchObject({code:'42501'});
  await db.exec('set role anon');await expect(db.query(call,['00000000-0000-4000-8000-000000000001'])).rejects.toMatchObject({code:'42501'});
  }finally{await db.close();}

@@ -71,6 +71,7 @@ interface ExistingFiscalDocument {
   client_id: string | null;
   product_summary: string | null;
   pallet_count: number | null;
+  volume_count?: number | null;
   weight_kg: number | null;
   value: number | null;
 }
@@ -160,6 +161,7 @@ export default function BatchReimportDialog() {
     normalizeText(existing.client_id) !== normalizeText(next.client_id),
     normalizeText(existing.product_summary) !== normalizeText(next.product_summary),
     normalizeNumber(existing.pallet_count) !== normalizeNumber(next.pallet_count),
+    existing.volume_count !== next.volume_count,
     normalizeNumber(existing.weight_kg) !== normalizeNumber(next.weight_kg),
     normalizeNumber(existing.value) !== normalizeNumber(next.value),
   ].some(Boolean);
@@ -259,7 +261,7 @@ export default function BatchReimportDialog() {
 
     try {
       const existingDocs = await fetchAllPostgrestPages((from, to) => supabase.from('fiscal_documents')
-        .select('invoice_number, invoice_series, fiscal_model, remitter_cnpj, access_key, remitter, recipient, recipient_city, recipient_state, recipient_neighborhood, issue_date, client_id, product_summary, pallet_count, weight_kg, value')
+        .select('invoice_number, invoice_series, fiscal_model, remitter_cnpj, access_key, remitter, recipient, recipient_city, recipient_state, recipient_neighborhood, issue_date, client_id, product_summary, pallet_count, volume_count, weight_kg, value')
         .is('deleted_at', null).eq('tenant_id', currentTenant.id)
         .gte('issue_date', toDateParam(startDate)!).lte('issue_date', toDateParam(endDate)!)
         .order('id').range(from, to));
@@ -324,6 +326,7 @@ export default function BatchReimportDialog() {
             client_id: validated.matchedClientId,
             product_summary: validated.source.items.map(item => item.description).join(', ').substring(0, 500),
             pallet_count: validated.source.estimatedPallets,
+            volume_count: validated.source.totalVolume > 0 ? validated.source.totalVolume : null,
             weight_kg: validated.source.totalWeight,
             value: validated.source.totalValue,
           };
