@@ -31,6 +31,8 @@ beforeAll(async()=>{
  add column if not exists location_confidence double precision,add column if not exists location_resolved_at timestamptz,
  add column if not exists location_resolved_by uuid,add column if not exists location_audit jsonb,add column if not exists geofence_radius_m double precision`);
  await db.exec(migration);
+ const detachSource=JSON.parse(readFileSync('docs/qa/running-note-detach-source-2026-12-15.json','utf8')) as {proname:string;definition:string}[];
+ await db.exec(detachSource.find(fn=>fn.proname==='_load_document_change_snapshot')!.definition+';');
  const guard=JSON.parse(readFileSync('docs/qa/supplier-stop-inclusion-source-2026-12-15.json','utf8'));
  await db.exec('create schema if not exists finance_private;alter table fiscal_documents add column if not exists supplier_id uuid');
  for(const fn of guard.functions.filter((fn:{schema:string})=>fn.schema==='finance_private'))await db.exec(fn.definition+';');
@@ -141,4 +143,84 @@ it('preserves the real supplier constraint and includes another supplier at a se
  expect((await db.query('select status,actual_arrival_at,actual_departure_at,latitude::float,longitude::float from dispatch_stops where id=$1',[ack.target_stop_id])).rows[0]).toMatchObject({status:'pending',actual_arrival_at:null,actual_departure_at:null,latitude:choice.target.latitude,longitude:choice.target.longitude});
  expect((await db.query('select count(*)::int n from dispatch_stop_documents where dispatch_stop_id=$1 and fiscal_document_id=$2',[ack.target_stop_id,doc])).rows[0]).toEqual({n:1});
  expect((await db.query('select count(*)::int n from proof_of_delivery where fiscal_document_id=$1',[doc])).rows[0]).toEqual({n:0});
+});
+
+const detachMigration=()=>readFileSync('supabase/migrations/20261215203514_detach_unvisited_running_note.sql','utf8');
+async function detachSetup(){
+ const ack=await send(await payload());
+ return {ack,p:{tenant_id:i.tenant,load_id:i.load,document_ids:[doc],request_id:randomUUID(),action:'detach',revision:(await context()).revision,reason:'Nota da zona rural incluída na carga errada',target_stop:null}};
+}
+it('reproduces the running detach lock, then frees the unvisited note without a redelivery or false outcome',async()=>{
+ const {ack,p}=await detachSetup();await expect(send(p)).rejects.toThrow('load_locked');
+ const original=(await db.query('select status,actual_start_at,actual_end_at from dispatch_trips where id=$1',[trip])).rows;
+ const evidence=(await db.query('select (select count(*)::int from delivery_attempts) attempts,(select count(*)::int from delivery_document_outcomes) outcomes,(select count(*)::int from operational_events) events')).rows;
+ await db.exec(detachMigration());const removed=await send(p);
+ expect(removed).toMatchObject({action:'detach',removed:2,document_count:1,load_removed:false,retired_stop_ids:[ack.target_stop_id],cancelled_trip_ids:[]});
+ expect(await send(p)).toEqual(removed);
+ expect((await db.query('select load_id,status,deleted_at,current_delivery_attempt_id from fiscal_documents where id=$1',[doc])).rows[0]).toEqual({load_id:null,status:'confirmed',deleted_at:null,current_delivery_attempt_id:null});
+ expect((await db.query('select (select count(*)::int from delivery_attempts) attempts,(select count(*)::int from delivery_document_outcomes) outcomes,(select count(*)::int from operational_events) events')).rows).toEqual(evidence);
+ expect((await db.query('select status,actual_start_at,actual_end_at from dispatch_trips where id=$1',[trip])).rows).toEqual(original);
+ expect((await db.query('select count(*)::int n from current_dispatch_stop_documents where fiscal_document_id=$1',[doc])).rows[0]).toEqual({n:0});
+ expect((await db.query("select count(*)::int n from entity_audit_log where source='document_composition' and new_data->>'correction_kind'='wrong_load_unvisited'")).rows[0]).toEqual({n:1});
+ // The same note can be included in the correct planned load through the normal API.
+ const revision=(await operationRpc<{r:{revision:string}}>(db,'select get_load_document_change_context($1,$2,$3) r',[i.tenant,i.load2,[doc]])).rows[0].r.revision;
+ expect(await send({...p,action:'attach',load_id:i.load2,request_id:randomUUID(),revision,target_stop:{mode:'unassigned'}})).toMatchObject({updated:1,document_count:1});
+ expect((await db.query('select load_id from fiscal_documents where id=$1',[doc])).rows[0]).toEqual({load_id:i.load2});
+});
+it('rejects a stale correction and a modified replay',async()=>{
+ const {p}=await detachSetup();await db.exec(detachMigration());await db.query('update fiscal_documents set weight_kg=11 where id=$1',[doc]);
+ await expect(send(p)).rejects.toThrow('document_change_revision_changed');
+ const current={...p,revision:(await context()).revision};await send(current);
+ await expect(send({...current,reason:'Outro motivo'})).rejects.toThrow('document_change_idempotency_mismatch');
+});
+it.each(['arrived','departed','proof','event','final','nfse'])('does not remove a note requiring review: %s',async kind=>{
+ const {ack,p}=await detachSetup();await db.exec(detachMigration());
+ if(kind==='arrived')await db.query("update dispatch_stops set status='arrived',actual_arrival_at=clock_timestamp() where id=$1",[ack.target_stop_id]);
+ if(kind==='departed')await db.query('update dispatch_stops set actual_departure_at=clock_timestamp() where id=$1',[ack.target_stop_id]);
+ if(kind==='proof')await db.query("insert into proof_of_delivery(tenant_id,fiscal_document_id,load_id,proof_type,status) values($1,$2,$3,'receiver_confirmation','pending')",[i.tenant,doc,i.load]);
+ if(kind==='event')await db.query("insert into dispatch_events(tenant_id,dispatch_trip_id,dispatch_stop_id,event_type,notes,created_by) values($1,$2,$3,'delivery_note','Conferir registro',$4)",[i.tenant,trip,ack.target_stop_id,i.operator]);
+ if(kind==='final')await db.query("update fiscal_documents set status='delivered' where id=$1",[doc]);
+ if(kind==='nfse')await db.query('update fiscal_documents set nfse_emitted_at=clock_timestamp() where id=$1',[doc]);
+ await expect(send({...p,revision:(await context()).revision})).rejects.toThrow('running_detach_requires_review');
+ expect((await db.query('select load_id from fiscal_documents where id=$1',[doc])).rows[0]).toEqual({load_id:i.load});
+});
+it('keeps the final running-load document and protects private execute privileges',async()=>{
+ await db.exec(detachMigration());await db.query("update dispatch_stops set status='pending',actual_arrival_at=null where id=$1",[stop]);
+ const docs=(await db.query<{id:string}>('select distinct fiscal_document_id id from current_load_items where load_id=$1',[i.load])).rows.map(row=>row.id);
+ const revision=(await operationRpc<{r:{revision:string}}>(db,'select get_load_document_change_context($1,$2,$3) r',[i.tenant,i.load,docs])).rows[0].r.revision;
+ await expect(send({tenant_id:i.tenant,load_id:i.load,document_ids:docs,request_id:randomUUID(),action:'detach',reason:'Revisão de toda a composição',revision,target_stop:null})).rejects.toThrow('running_detach_last_document_requires_review');
+ const privileges=(await db.query<{allowed:boolean}>("select has_function_privilege(role,'private.detach_unvisited_running_note_v1(uuid,uuid,uuid[],text,text)','execute') allowed from unnest(array['anon','authenticated','service_role']) role")).rows;
+ expect(privileges.every(row=>!row.allowed)).toBe(true);
+});
+it('rejects another company and a driver attempting a running correction',async()=>{
+ const {p}=await detachSetup();await db.exec(detachMigration());
+ await expect(send({...p,tenant_id:i.otherTenant})).rejects.toThrow('not_authorized');
+ await db.query("select set_config('request.jwt.claim.sub',$1,false)",[i.user]);await expect(send(p)).rejects.toThrow('not_authorized');
+});
+
+it('keeps a shared pending stop active and preserves issued fiscal fields',async()=>{
+ await db.query("update dispatch_stops set status='pending',actual_arrival_at=null where id=$1",[stop]);
+ const p=await payload();await send({...p,target_stop:{mode:'existing',stop_id:stop}});
+ await db.query('update fiscal_documents set cte_emitted_at=clock_timestamp() where id=$1',[doc]);
+ const fiscal=(await db.query('select cte_emitted_at,cte_emitted_outbound_id,nfse_emitted_at from fiscal_documents where id=$1',[doc])).rows;
+ await db.exec(detachMigration());
+ const ack=await send({...p,request_id:randomUUID(),action:'detach',revision:(await context()).revision,target_stop:null});
+ expect(ack.retired_stop_ids).toEqual([]);expect((await db.query('select status from dispatch_stops where id=$1',[stop])).rows[0]).toEqual({status:'pending'});
+ expect((await db.query('select cte_emitted_at,cte_emitted_outbound_id,nfse_emitted_at from fiscal_documents where id=$1',[doc])).rows).toEqual(fiscal);
+});
+it('preserves a successful detach ACK when reverting the wrapper to the prior release',async()=>{
+ const {p}=await detachSetup();await db.exec(detachMigration());const ack=await send(p);
+ await db.exec(readFileSync('docs/qa/running-note-detach-rollback-2026-12-15.sql','utf8'));
+ expect(await send(p)).toEqual(ack);expect((await db.query('select load_id from fiscal_documents where id=$1',[doc])).rows[0]).toEqual({load_id:null});
+});
+
+it('removes two wrongly assigned notes atomically without changing a shared stop with remaining notes',async()=>{
+ const {ack,p}=await detachSetup();const second='95000000-0000-4000-8000-000000000033';
+ await db.query("insert into fiscal_documents(id,tenant_id,document_type,status,invoice_number,client_id,pallet_count,weight_kg,delivery_meta) select $1,tenant_id,document_type,status,'QA-SECOND',client_id,pallet_count,weight_kg,delivery_meta from fiscal_documents where id=$2",[second,doc]);
+ const revision=(await operationRpc<{r:{revision:string}}>(db,'select get_load_document_change_context($1,$2,$3) r',[i.tenant,i.load,[second]])).rows[0].r.revision;
+ await send({...p,request_id:randomUUID(),action:'attach',document_ids:[second],revision,target_stop:{mode:'existing',stop_id:ack.target_stop_id}});
+ await db.exec(detachMigration());
+ const both=(await operationRpc<{r:{revision:string}}>(db,'select get_load_document_change_context($1,$2,$3) r',[i.tenant,i.load,[doc,second]])).rows[0].r.revision;
+ expect(await send({...p,document_ids:[doc,second],revision:both})).toMatchObject({document_count:2,removed:4,retired_stop_ids:[ack.target_stop_id]});
+ expect((await db.query('select count(*)::int n from fiscal_documents where id=any($1::uuid[]) and load_id is null',[[doc,second]])).rows[0]).toEqual({n:2});
 });
