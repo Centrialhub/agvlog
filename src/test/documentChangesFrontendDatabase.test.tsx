@@ -3,6 +3,8 @@ import {QueryClient,QueryClientProvider,useQuery} from '@tanstack/react-query';
 import type {PGlite} from '@electric-sql/pglite';
 import {afterAll,afterEach,beforeAll,beforeEach,describe,expect,it,vi} from 'vitest';
 import LoadItemsPanel from '@/components/loads/LoadItemsPanel';
+import type {ResolvedLocation} from '@/lib/geocoding';
+vi.mock('@/components/maps/LocationPicker',()=>({LocationPicker:({address,onChange}:{address:string;onChange:(point:ResolvedLocation)=>void})=><button onClick={()=>onChange({latitude:-16,longitude:-44,source:'map_selected',address,provider:null,accuracy_m:null,confidence:null,audit:{selection:'synthetic_manual_point'}})}>Confirmar ponto sintético</button>}));
 import {DocumentChangeRecoveryPanel} from '@/components/loads/DocumentChangeRecoveryPanel';
 import {createDocumentChangeDatabase,documentChangeIds as i,seedDocumentChanges} from './helpers/documentChangesDatabase';
 import {twoPlannedTrips} from './helpers/replanningDatabase';
@@ -126,4 +128,19 @@ it('includes a note at a new stop using an explicitly selected existing address'
  const original=(await db.query('select latitude,longitude from dispatch_stops where id=$1',[trips.sourceStop])).rows[0];
  expect((await db.query('select latitude,longitude from dispatch_stops where id=$1',[row.dispatch_stop_id])).rows[0]).toEqual(original);
  expect(mock.write).not.toHaveBeenCalled();
+});
+
+it('offers a missing-point address, requires explicit location and includes the NF at a distinct stop',async()=>{
+ await db.query('update dispatch_stops set latitude=null,longitude=null where id=$1',[trips.sourceStop]);
+ show();const dialog=await attachDialog();await choose(dialog,/^Nova parada nesse endere/);
+ expect(within(dialog).getByLabelText('Destino da nova parada')).toHaveValue('Cliente QA');
+ fireEvent.click(within(dialog).getByRole('button',{name:'Confirmar alteração'}));
+ expect(await within(dialog).findByRole('alert')).toHaveTextContent('confirme o ponto');expect(writes()).toHaveLength(0);
+ fireEvent.click(within(dialog).getByRole('button',{name:'Confirmar ponto sintético'}));
+ fireEvent.click(within(dialog).getByRole('button',{name:'Confirmar alteração'}));
+ await waitFor(()=>expect(mock.toast).toHaveBeenCalledWith(expect.objectContaining({title:'1 NF(s) incluída(s) com confirmação'})));
+ const row=(await db.query<{dispatch_stop_id:string}>('select dispatch_stop_id from dispatch_stop_documents where fiscal_document_id=$1',[i.doc3])).rows[0];
+ expect(row.dispatch_stop_id).not.toBe(trips.sourceStop);
+ expect((await db.query('select latitude::float,longitude::float from dispatch_stops where id=$1',[row.dispatch_stop_id])).rows[0]).toEqual({latitude:-16,longitude:-44});
+ expect((await db.query('select latitude,longitude from dispatch_stops where id=$1',[trips.sourceStop])).rows[0]).toEqual({latitude:null,longitude:null});
 });
