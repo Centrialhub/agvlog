@@ -25,6 +25,7 @@ import { fetchAllPostgrestPages } from '@/lib/supabase/fetchAllPages';
 import { assertReallocationCapacity } from '@/lib/loads/reallocationCapacity';
 import { selectLoadItemFiscalDocument } from '@/lib/loads/loadItemRelations';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
+import { UnassignedInvoiceSearch } from '@/components/loads/UnassignedInvoiceSearch';
 
 const REALLOCATION_FILTER_CHUNK = 100;
 const REALLOCATION_LOAD_PAGE_SIZE = 100;
@@ -438,7 +439,8 @@ export default function LoadReallocation() {
   const vehicles = vehiclesQuery.data ?? [];
   const { moveItems, isPending: moving } = useMoveLoadItems();
   const replanning = useLoadReplanning();
-  const compositionBusy = moving || replanning.isPending;
+  const [unassignedBusy,setUnassignedBusy]=useState(false);
+  const compositionBusy = moving || replanning.isPending || unassignedBusy;
   const confirmationPending = replanning.pending.length > 0 || !!replanning.recoveryError;
   const { currentTenant } = useTenant();
   const { user } = useAuth();
@@ -624,6 +626,8 @@ export default function LoadReallocation() {
         <Button type="button" size="sm" variant="outline" disabled={catalogPage <= 1 || loadsQuery.isFetching} onClick={() => setCatalogPage((page) => Math.max(1, page - 1))}>Anterior</Button>
         <Button type="button" size="sm" variant="outline" disabled={catalogPage >= catalogPages || loadsQuery.isFetching} onClick={() => setCatalogPage((page) => Math.min(catalogPages, page + 1))}>Próxima</Button>
       </div>
+      <UnassignedInvoiceSearch targetLoadId={targetLoadId} targetLoadNumber={targetLoad?.load_number}
+        disabled={moving||replanning.isPending||confirmationPending||hasReadError} onBusyChange={setUnassignedBusy}/>
       <div className="grid grid-cols-1 md:grid-cols-[1fr_auto_1fr] items-end gap-2 md:gap-4 max-w-full">
         <div className="min-w-0">
           <label htmlFor="reallocation-source" className="text-xs font-medium text-muted-foreground mb-1 block">Carga Origem</label>
@@ -718,6 +722,7 @@ export default function LoadReallocation() {
             <AlertTriangle className="h-4 w-4 text-warning shrink-0" />
             <span className="text-xs text-muted-foreground">
               Passo 1 — Selecione a <b>carga de origem</b> e a <b>carga de destino</b> nos campos acima.
+              {' '}Para incluir uma nota sem carga, use a pesquisa por NF acima e escolha somente a carga de destino.
             </span>
           </>
         ) : selectedCount === 0 ? (
