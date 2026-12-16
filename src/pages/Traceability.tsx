@@ -26,6 +26,7 @@ import { useSortableData } from '@/hooks/useSortableData';
 import { useCreateOperationalEvent } from '@/hooks/useOperationalEvents';
 import { getErrorMessage } from '@/lib/errors';
 import { csvSafeCell } from '@/lib/csvSafety';
+import type { Tables } from '@/integrations/supabase/types';
 
 type SiatStatus = 'pending' | 'in_transit' | 'delivered';
 
@@ -60,7 +61,8 @@ type TraceDocument = {
     /** Snippet da observação salvo quando NENHUMA regra casou (ingestões pós-fix). */
     observationSnippet?: string | null;
   } | null;
-  clients?: { company_name: string | null } | null;
+  clients?: Pick<Tables<'clients'>, 'company_name' | 'address_street' | 'address_number' | 'address_complement' |
+    'address_neighborhood' | 'address_city' | 'address_state' | 'address_zip'> | null;
   orders?: { order_number: string | null; payment_plan: string | null } | null;
   loads?: {
     id: string;
@@ -72,6 +74,18 @@ type TraceDocument = {
     vehicles?: { plate: string | null; nickname: string | null } | null;
     drivers?: { name: string | null } | null;
   } | null;
+};
+
+const formatClientAddress = (client: TraceDocument['clients']): string => {
+  const clean = (value: string | null | undefined) => value?.trim() || '';
+  const zip = clean(client?.address_zip);
+  return [
+    [clean(client?.address_street), clean(client?.address_number)].filter(Boolean).join(', '),
+    clean(client?.address_complement),
+    clean(client?.address_neighborhood),
+    [clean(client?.address_city), clean(client?.address_state)].filter(Boolean).join(' / '),
+    zip ? `CEP ${zip.replace(/^(\d{5})(\d{3})$/, '$1-$2')}` : '',
+  ].filter(Boolean).join(' · ');
 };
 
 type OperationalEvent = {
@@ -249,7 +263,7 @@ export default function Traceability() {
       if (!currentTenant) return { docs: [], events: [], trips: [], stops: [], proofs: [], total: 0 };
       let documentsQuery = supabase
           .from('fiscal_documents')
-          .select('id, invoice_number, access_key, document_type, issue_date, created_at, created_by, import_batch_id, recipient, remitter, recipient_city, recipient_state, product_summary, pallet_count, volume_count, weight_kg, value, freight_value, status, load_id, client_id, order_id, client_load_number, client_load_source, clients!fiscal_documents_client_id_fkey(company_name), orders(order_number, payment_plan), loads!fiscal_documents_load_id_fkey(id, load_number, status, origin, destination, trip_id, vehicles(plate, nickname), drivers(name))',{count:'exact'})
+          .select('id, invoice_number, access_key, document_type, issue_date, created_at, created_by, import_batch_id, recipient, remitter, recipient_city, recipient_state, product_summary, pallet_count, volume_count, weight_kg, value, freight_value, status, load_id, client_id, order_id, client_load_number, client_load_source, clients!fiscal_documents_client_id_fkey(company_name, address_street, address_number, address_complement, address_neighborhood, address_city, address_state, address_zip), orders(order_number, payment_plan), loads!fiscal_documents_load_id_fkey(id, load_number, status, origin, destination, trip_id, vehicles(plate, nickname), drivers(name))',{count:'exact'})
           .eq('tenant_id', currentTenant.id)
           .order('created_at', { ascending: false })
           .order('id', { ascending: false });
@@ -562,7 +576,7 @@ export default function Traceability() {
       'Nº NF', 'Chave de Acesso', 'Tipo Documento', 'Status Documento', 'Data Emissão', 'Importada em', 'Data Entrega', 'Canhoto Recebido', 'Canhoto Recebido em',
       'Nº Carga', 'Status Carga', 'Trip ID', 'Origem', 'Destino Carga',
       'Carga Cliente (NF-e)', 'Status Extração', 'Origem Carga Cliente', 'Regra Aplicada', 'Ref. Cliente (Pedido)', 'Forma Pgto',
-      'Cliente', 'Fornecedor / Remetente',
+      'Cliente', 'Endereço Cliente (cadastro)', 'Fornecedor / Remetente',
       'Cidade Destino', 'UF Destino',
       'Placa', 'Veículo', 'Motorista',
       'Situação SIAT', 'POD', 'Canhoto',
@@ -625,6 +639,7 @@ export default function Traceability() {
         doc.orders?.order_number || '',
         doc.orders?.payment_plan || '',
         doc.clients?.company_name || doc.recipient || '',
+        formatClientAddress(doc.clients),
         doc.remitter || '',
         doc.recipient_city || '',
         doc.recipient_state || '',
@@ -937,6 +952,7 @@ export default function Traceability() {
                     <TableHead sortKey="doc.value" sortConfig={sortConfig} onSort={requestSort}>Valor Nota</TableHead>
                     <TableHead sortKey="doc.freight_value" sortConfig={sortConfig} onSort={requestSort}>Valor Frete</TableHead>
                     <TableHead sortKey="doc.recipient" sortConfig={sortConfig} onSort={requestSort}>Cliente</TableHead>
+                    <TableHead title="Endereço cadastrado do cliente">Endereço do cliente</TableHead>
                     <TableHead sortKey="doc.remitter" sortConfig={sortConfig} onSort={requestSort}>Fornecedor</TableHead>
                     <TableHead sortKey="doc.loads.vehicles.plate" sortConfig={sortConfig} onSort={requestSort}>Placa</TableHead>
                     <TableHead sortKey="doc.loads.drivers.name" sortConfig={sortConfig} onSort={requestSort}>Motorista</TableHead>
@@ -1012,6 +1028,7 @@ export default function Traceability() {
                       <TableCell>{row.doc.value ? currency.format(Number(row.doc.value)) : '—'}</TableCell>
                       <TableCell>{row.doc.freight_value ? currency.format(Number(row.doc.freight_value)) : '—'}</TableCell>
                       <TableCell className="min-w-44">{row.doc.clients?.company_name || row.doc.recipient || '—'}</TableCell>
+                      <TableCell className="min-w-64 max-w-80 whitespace-normal break-words text-xs" title="Endereço cadastrado do cliente">{formatClientAddress(row.doc.clients) || 'Endereço não informado'}</TableCell>
                       <TableCell className="min-w-40 text-xs">{row.doc.remitter || '—'}</TableCell>
                       <TableCell>{row.doc.loads?.vehicles?.plate || '—'}</TableCell>
                       <TableCell>{row.doc.loads?.drivers?.name || '—'}</TableCell>
@@ -1237,6 +1254,7 @@ export default function Traceability() {
                 <div className="space-y-2 rounded-md border border-border p-4">
                   <h3 className="flex items-center gap-2 font-semibold"><PackageCheck className="h-4 w-4" /> Documento e mercadoria</h3>
                   <p className="text-sm"><span className="text-muted-foreground">Cliente:</span> {selectedRow.doc.clients?.company_name || selectedRow.doc.recipient || '—'}</p>
+                  <p className="text-sm break-words"><span className="text-muted-foreground">Endereço do cliente (cadastro):</span> {formatClientAddress(selectedRow.doc.clients) || 'Endereço não informado'}</p>
                   <p className="text-sm"><span className="text-muted-foreground">Fornecedor / Remetente:</span> {selectedRow.doc.remitter || '—'}</p>
                   <p className="text-sm"><span className="text-muted-foreground">Data Emissão:</span> {fmtDate(selectedRow.doc.issue_date)}</p>
                   <p className="text-sm"><span className="text-muted-foreground">Importada em:</span> <span className="font-medium">{fmtDate(selectedRow.doc.created_at)} {fmtTime(selectedRow.doc.created_at)}</span> <span className="text-xs text-muted-foreground">(base do prazo de romaneio)</span></p>
