@@ -27,6 +27,7 @@ import { APP_TIME_ZONE } from '@/lib/utils/formatDate';
 import { useCivilDay } from '@/hooks/useCivilDay';
 import { matchesNewLoadImportDate, newLoadImportDateRange } from '@/lib/loads/newLoadImportDateFilters';
 import { PendingGroupImportDates } from './PendingGroupImportDates';
+import {RegisterExternalDeliveryHistory} from './RegisterExternalDeliveryHistory';
 
 interface Props {
   open: boolean;
@@ -49,6 +50,7 @@ export default function PendingDocsGrouping({ open, onOpenChange, onCreated }: P
   const manualDrivers = useRef(new Set<string>());
 
   const [executing, setExecuting] = useState(false);
+  const [historicalOpen,setHistoricalOpen]=useState(false);
   const [selectedGroups, setSelectedGroups] = useState<Set<string>>(new Set());
   const [vehicleAssignments, setVehicleAssignments] = useState<Map<string, string>>(new Map());
   const [driverAssignments, setDriverAssignments] = useState<Map<string, string>>(new Map());
@@ -67,7 +69,7 @@ export default function PendingDocsGrouping({ open, onOpenChange, onCreated }: P
         .eq('tenant_id', currentTenant.id)
         .eq('status', 'confirmed')
         .eq('document_type', 'inbound')
-        .is('load_id', null)
+        .is('load_id', null).is('external_history_group_id',null)
         .is('deleted_at', null)
         .order('created_at', { ascending: true }).order('id')
         .range(from, to).overrideTypes<PendingRouteDoc[], { merge: false }>());
@@ -457,7 +459,8 @@ export default function PendingDocsGrouping({ open, onOpenChange, onCreated }: P
               );
             })}
 
-            <div className="flex justify-end gap-2 pt-2">
+            <div className="flex flex-wrap justify-end gap-2 pt-2">
+              <Button variant="outline" disabled={planLocked||selectedCount===0} onClick={()=>setHistoricalOpen(true)}>Registrar como histórico externo</Button>
               <Button variant="outline" disabled={executing || creation.isPending} onClick={() => onOpenChange(false)}>Cancelar</Button>
               <Button onClick={handleExecute} disabled={planLocked || selectedCount === 0 || groups.some(group => {
                 if (!selectedGroups.has(group.routeName)) return false;
@@ -473,6 +476,7 @@ export default function PendingDocsGrouping({ open, onOpenChange, onCreated }: P
             </div>
           </div>
         )}
+        {historicalOpen?<RegisterExternalDeliveryHistory documentIds={groups.filter(g=>selectedGroups.has(g.routeName)).flatMap(g=>g.docs.map(d=>d.id))} onClose={()=>setHistoricalOpen(false)} onRegistered={()=>{setHistoricalOpen(false);refreshLoads();onOpenChange(false);toast.success('Histórico externo registrado. Consulte Cargas → Histórico externo.');}}/>:null}
       </DialogContent>
     </Dialog>
   );

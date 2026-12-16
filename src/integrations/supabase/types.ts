@@ -14,6 +14,12 @@ export type Database = {
   }
   public: {
     Tables: {
+      external_delivery_history_groups: {
+        Row: {id:string;tenant_id:string;actor_id:string;request_id:string;label:string;external_reference:string|null;document_ids:string[];documents_snapshot:Json;payload_hash:string;response:Json;created_at:string}
+        Insert: Record<string,never>
+        Update: Record<string,never>
+        Relationships: []
+      }
       address_geocoding_cache: {
         Row: {
           address_hash: string

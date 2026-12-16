@@ -148,7 +148,7 @@ export default function NewLoadDialog({ vehicles, drivers, onCreated }: Props) {
         .select('id, invoice_number, remitter, recipient, recipient_neighborhood, recipient_city, recipient_state, pallet_count, weight_kg, product_summary, status, load_id, deleted_at, current_delivery_attempt_id, cte_emitted_at, cte_emitted_outbound_id, nfse_emitted_at, created_at, imported_at, clients!fiscal_documents_client_id_fkey(company_name), loads!fiscal_documents_load_id_fkey(id, load_number)')
         .eq('tenant_id', currentTenant.id)
         .eq('document_type', 'inbound')
-        .is('deleted_at', null)
+        .is('deleted_at', null).is('external_history_group_id',null)
         .order('created_at', { ascending: false }).order('id')
         .range(from, to).overrideTypes<AvailableFiscalDocument[], { merge: false }>());
     },
