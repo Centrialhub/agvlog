@@ -5,9 +5,10 @@ import { useNavigate } from 'react-router-dom';
 import { CostDispositionsPanel } from '@/components/financial/CostDispositionsPanel';
 import { PeriodMoneyPackagePanel } from '@/components/financial/PeriodMoneyPackagePanel';
 import { PayablePortfolioPanel } from '@/components/financial/PayablePortfolioPanel';
-import { ReceivablePortfolioCard, ReceivablePortfolioStatus } from '@/components/financial/ReceivablePortfolio';
-import { RecordedCostCard, RecordedCostSummary } from '@/components/financial/RecordedCostSummary';
-import { FiscalDashboardCard, FiscalDashboardSummary } from '@/components/financial/FiscalDashboardSummary';
+import { ReceivablePortfolioStatus } from '@/components/financial/ReceivablePortfolio';
+import { RecordedCostSummary } from '@/components/financial/RecordedCostSummary';
+import { FiscalDashboardSummary } from '@/components/financial/FiscalDashboardSummary';
+import { FinanceManagementDashboard } from '@/components/financial/FinanceManagementDashboard';
 import { UnbilledFreightPanel } from '@/components/financial/UnbilledFreightPanel';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -111,8 +112,6 @@ function FinancialWorkspace() {
         </nav>
       </header>
 
-      {currentTenant && user && <OperationsFinancePanel key={`${currentTenant.id}:${user.id}`} tenant={currentTenant.id} actor={user.id} />}
-
       <form
         aria-label="Filtros do resumo financeiro"
         className="min-w-0 space-y-4 rounded-xl border bg-muted/20 p-4 sm:p-5"
@@ -201,15 +200,22 @@ function FinancialWorkspace() {
         </div>
       </form>
 
-      <div className="grid min-w-0 gap-3 md:grid-cols-3">
-        <ReceivablePortfolioCard state={portfolio} />
-        <RecordedCostCard state={costs} />
-        <FiscalDashboardCard state={fiscal} />
-      </div>
-      <ReceivablePortfolioStatus state={portfolio} onManage={() => navigate('/receivables')} />
-      {currentTenant && user && <PayablePortfolioPanel tenant={currentTenant.id} actor={user.id} onManage={() => navigate('/payables')} />}
-      <RecordedCostSummary state={costs} onManage={() => navigate('/financial/recorded-expenses')} />
-      <FiscalDashboardSummary state={fiscal} />
+      {currentTenant && user && <FinanceManagementDashboard key={`${currentTenant.id}:${user.id}`} tenant={currentTenant.id} actor={user.id} company={currentTenant.name} from={bounds.from} to={bounds.to} client={bounds.client} clientLabel={clients.find(client => client.id === bounds.client)?.company_name} costCenterLabel={filters.costCenter === 'unassigned' ? 'Sem centro de custo' : filters.costCenter === 'all' ? 'Todos' : centers.find(center => center.id === filters.costCenter)?.name || 'Centro selecionado'} portfolio={portfolio} costs={costs} fiscal={fiscal} />}
+      <FinanceSection title="Cruzamento por viagem e faturamento" description="Confira CT-es, títulos, despesas e acertos vinculados às viagens, incluindo vínculos que precisam de revisão.">
+        {currentTenant && user && <OperationsFinancePanel key={`${currentTenant.id}:${user.id}`} tenant={currentTenant.id} actor={user.id} />}
+      </FinanceSection>
+      <FinanceSection title="Detalhamento da carteira a receber" description="Confira a composição das baixas, créditos, descontos e saldos dos títulos selecionados.">
+        <ReceivablePortfolioStatus state={portfolio} onManage={() => navigate('/receivables')} />
+      </FinanceSection>
+      <FinanceSection title="Carteira de contas a pagar" description="Consulte vencimentos, favorecidos e pagamentos usando os filtros próprios desta carteira.">
+        {currentTenant && user && <PayablePortfolioPanel tenant={currentTenant.id} actor={user.id} onManage={() => navigate('/payables')} />}
+      </FinanceSection>
+      <FinanceSection title="Detalhamento dos custos incorporados" description="Categorias, centros de custo e cobertura dos gastos registrados.">
+        <RecordedCostSummary state={costs} onManage={() => navigate('/financial/recorded-expenses')} />
+      </FinanceSection>
+      <FinanceSection title="Detalhamento fiscal" description="CT-es e NFS-es incorporados, retenções e pendências de conferência.">
+        <FiscalDashboardSummary state={fiscal} />
+      </FinanceSection>
       <FinanceSection title="Destinação de custos" description="Confira vínculos e valores que ainda precisam de destinação.">
         {currentTenant && user && <CostDispositionsPanel tenant={currentTenant.id} actor={user.id} />}
       </FinanceSection>
