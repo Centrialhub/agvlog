@@ -11,7 +11,7 @@ export async function searchUnassignedInvoices(tenant:string,number:string,page:
  const first=(page-1)*UNASSIGNED_INVOICE_PAGE_SIZE;
  const query=supabase.from('fiscal_documents')
   .select('id, tenant_id, document_type, load_id, deleted_at, invoice_number, remitter, remitter_cnpj, recipient, recipient_city, recipient_state, status',{count:'exact'})
-  .eq('tenant_id',tenant).eq('document_type','inbound').eq('invoice_number',number).is('load_id',null).is('deleted_at',null)
+  .eq('tenant_id',tenant).eq('document_type','inbound').eq('invoice_number',number).is('load_id',null).is('external_history_group_id',null).is('deleted_at',null)
   .order('id').range(first,first+UNASSIGNED_INVOICE_PAGE_SIZE-1);
  const {data,error,count}=await (signal?query.abortSignal(signal):query);if(error)throw error;
  const rows=z.array(rowSchema).parse(data);

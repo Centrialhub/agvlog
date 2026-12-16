@@ -28,6 +28,7 @@ import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import type { Json } from '@/integrations/supabase/types';
 import { localDateInputValue } from '@/lib/utils/formatDate';
 import PendingDocsGrouping from '@/components/loads/PendingDocsGrouping';
+import {ExternalDeliveryHistoryDialog} from '@/components/loads/ExternalDeliveryHistoryDialog';
 import NewLoadDialog from '@/components/loads/NewLoadDialog';
 import BatchReimportDialog from '@/components/loads/BatchReimportDialog';
 import LoadAdvancedFilters from '@/components/loads/LoadAdvancedFilters';
@@ -113,6 +114,7 @@ export default function Loads() {
   const [customStart, setCustomStart] = useState(searchParams.get('from') || '');
   const [customEnd, setCustomEnd] = useState(searchParams.get('to') || '');
   const [groupingOpen, setGroupingOpen] = useState(false);
+  const [historyOpen,setHistoryOpen]=useState(false);
   const [advFilters, setAdvFilters] = useState<LoadAdvancedFiltersValue>(() => parseAdvancedFilters(searchParams.get('af')));
 
   // Pagination
@@ -182,7 +184,7 @@ export default function Loads() {
         .eq('tenant_id', currentTenant.id)
         .eq('status', 'confirmed')
         .eq('document_type', 'inbound')
-        .is('load_id', null);
+        .is('load_id', null).is('external_history_group_id',null);
       if (error) throw error;
       return count || 0;
     },
@@ -491,6 +493,7 @@ export default function Loads() {
               <AlertCircle className="h-4 w-4 mr-1 text-destructive" /> Falha ao contar NF-es
             </Button>
           )}
+          <Button size="sm" variant="outline" onClick={()=>setHistoryOpen(true)}>Histórico externo</Button>
           <NewLoadDialog vehicles={vehicles} drivers={drivers} onCreated={refetch} />
         </div>
       </div>
@@ -787,6 +790,7 @@ export default function Loads() {
         </div>
       )}
 
+      {historyOpen?<ExternalDeliveryHistoryDialog open={historyOpen} onOpenChange={setHistoryOpen}/>:null}
       <PendingDocsGrouping
         open={groupingOpen}
         onOpenChange={setGroupingOpen}

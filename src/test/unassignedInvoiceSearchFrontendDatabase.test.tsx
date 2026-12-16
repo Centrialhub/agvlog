@@ -28,14 +28,14 @@ vi.mock('@/components/maps/LocationPicker',()=>({LocationPicker:()=>null}));
 vi.mock('@/integrations/supabase/client',()=>({supabase:{rpc:mock.rpc,from:()=>{
  const filters:Record<string,unknown>={};let first=0,last=19;
  const read=async()=>{mock.read({...filters,first,last});
-  const rows:Record<string,unknown>[]=(await db.query<Record<string,unknown>>('select * from fiscal_documents where tenant_id=$1 and invoice_number=$2 and load_id is null and deleted_at is null and document_type=$3 order by id',[filters.tenant_id,filters.invoice_number,filters.document_type])).rows.map(row=>({remitter:null,remitter_cnpj:null,recipient:null,recipient_city:null,recipient_state:null,...row}));
+  const rows:Record<string,unknown>[]=(await db.query<Record<string,unknown>>('select * from fiscal_documents where tenant_id=$1 and invoice_number=$2 and load_id is null and deleted_at is null and external_history_group_id is null and document_type=$3 order by id',[filters.tenant_id,filters.invoice_number,filters.document_type])).rows.map(row=>({remitter:null,remitter_cnpj:null,recipient:null,recipient_city:null,recipient_state:null,...row}));
   return {data:rows.slice(first,last+1).map(row=>({...row,load_id:mock.linkedReply?i.load:null,tenant_id:mock.foreignReply?i.otherTenant:row.tenant_id})),count:rows.length,error:null};
  };
  const query={select:()=>query,eq:(k:string,v:unknown)=>{filters[k]=v;return query;},is:(k:string,v:unknown)=>{filters[k]=v;return query;},order:()=>query,
  range:(a:number,b:number)=>{first=a;last=b;return query;},abortSignal:read,then:(resolve:(v:unknown)=>void,reject:(e:unknown)=>void)=>read().then(resolve,reject)};return query;
 }}}));
 let db:PGlite;let client:QueryClient;let trips:Awaited<ReturnType<typeof twoPlannedTrips>>;
-beforeAll(async()=>{db=await createDocumentChangeDatabase();},30000);afterAll(async()=>{await db?.close();vi.unstubAllGlobals();});
+beforeAll(async()=>{db=await createDocumentChangeDatabase();await db.exec('alter table fiscal_documents add column external_history_group_id uuid');},30000);afterAll(async()=>{await db?.close();vi.unstubAllGlobals();});
 beforeEach(async()=>{
  vi.clearAllMocks();mock.loseReply=false;mock.linkedReply=false;mock.foreignReply=false;localStorage.clear();await seedDocumentChanges(db);trips=await twoPlannedTrips(db);
  client=new QueryClient({defaultOptions:{queries:{retry:false},mutations:{retry:false}}});
@@ -61,7 +61,7 @@ async function confirm(){fireEvent.click(screen.getByRole('button',{name:'Inclui
  fireEvent.click(within(dialog).getByRole('button',{name:'Confirmar alteração'}));return dialog;
 }
 it('does not scan every note on entry; queries the exact NF with tenant, null load, null deletion and bounded page',async()=>{
- show();expect(mock.read).not.toHaveBeenCalled();await search();expect(mock.read).toHaveBeenLastCalledWith({tenant_id:i.tenant,invoice_number:'333',document_type:'inbound',load_id:null,deleted_at:null,first:0,last:19});
+ show();expect(mock.read).not.toHaveBeenCalled();await search();expect(mock.read).toHaveBeenLastCalledWith({tenant_id:i.tenant,invoice_number:'333',document_type:'inbound',load_id:null,deleted_at:null,external_history_group_id:null,first:0,last:19});
  expect(screen.getByText('NF 333 · Sem carga')).toBeVisible();
 });
 it('adds the searched NF directly to the chosen target through native audited SQL and removes it from results',async()=>{
