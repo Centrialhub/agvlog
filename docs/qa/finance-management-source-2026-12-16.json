@@ -1,0 +1,86 @@
+{
+  "project": "qcvnsdrbcchaxvawcngk",
+  "scope": "Existing financial access, readers and writers preserved",
+  "functions": [
+    {
+      "nspname": "finance_private",
+      "proname": "can_access",
+      "signature": "_tenant uuid",
+      "hash": "dbd6c6c74fd9ec709dedce7916496c1b",
+      "prosecdef": true,
+      "grants": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}"
+    },
+    {
+      "nspname": "public",
+      "proname": "apply_finance_payable_movement",
+      "signature": "_payload jsonb",
+      "hash": "79053ee7b5a91979357bf52bb0b2fb19",
+      "prosecdef": false,
+      "grants": "{postgres=X/postgres,authenticated=X/postgres}"
+    },
+    {
+      "nspname": "public",
+      "proname": "get_finance_access",
+      "signature": "_tenant_id uuid",
+      "hash": "6d7112bd5a396b7bc36ec47a43323772",
+      "prosecdef": false,
+      "grants": "{postgres=X/postgres,authenticated=X/postgres}"
+    },
+    {
+      "nspname": "public",
+      "proname": "get_finance_fiscal_dashboard_summary",
+      "signature": "_tenant_id uuid, _from date, _to date, _client_id uuid, _doc_type text",
+      "hash": "454e7cc9bc92e17d947ca91945564a58",
+      "prosecdef": false,
+      "grants": "{postgres=X/postgres,authenticated=X/postgres}"
+    },
+    {
+      "nspname": "public",
+      "proname": "get_finance_operations_overview",
+      "signature": "_tenant_id uuid, _page integer",
+      "hash": "e571a9de14cfb3866b59945a20336f8b",
+      "prosecdef": false,
+      "grants": "{postgres=X/postgres,authenticated=X/postgres}"
+    },
+    {
+      "nspname": "public",
+      "proname": "get_finance_receivable_portfolio_summary",
+      "signature": "_tenant_id uuid, _from date, _to date, _client_id uuid",
+      "hash": "57ec337154e72f5fd37b0921453f3202",
+      "prosecdef": false,
+      "grants": "{postgres=X/postgres,authenticated=X/postgres}"
+    },
+    {
+      "nspname": "public",
+      "proname": "get_finance_recorded_cost_summary",
+      "signature": "_tenant_id uuid, _from date, _to date, _category text, _cost_center text",
+      "hash": "78bef30e8413a987358deebbe8473127",
+      "prosecdef": false,
+      "grants": "{postgres=X/postgres,authenticated=X/postgres}"
+    },
+    {
+      "nspname": "public",
+      "proname": "record_finance_internal_transfer",
+      "signature": "_payload jsonb",
+      "hash": "8840b70db18aa5007710e176ba28f460",
+      "prosecdef": false,
+      "grants": "{postgres=X/postgres,authenticated=X/postgres}"
+    },
+    {
+      "nspname": "public",
+      "proname": "record_finance_movement",
+      "signature": "_payload jsonb",
+      "hash": "14db38dae49066d7d16d6466cdf56a06",
+      "prosecdef": false,
+      "grants": "{postgres=X/postgres,authenticated=X/postgres}"
+    },
+    {
+      "nspname": "public",
+      "proname": "record_finance_settlement_payment",
+      "signature": "_payload jsonb",
+      "hash": "aa3b2a2566037b69934829e4ff12e00a",
+      "prosecdef": false,
+      "grants": "{postgres=X/postgres,authenticated=X/postgres}"
+    }
+  ]
+}
