@@ -3,6 +3,7 @@ import { useAuth } from './useAuth';
 import { useTenant } from './useTenant';
 import { supabase } from '@/integrations/supabase/client';
 import { createLoadCreationOutbox, readPendingLoadCreations, type LoadCreationInput, type LoadCreationKind } from '@/lib/loads/loadCreationOutbox';
+import {loadCreationMessage} from '@/lib/loads/loadCreationMessage';
 
 export function useLoadCreation(kind: LoadCreationKind) {
   const { user } = useAuth();
@@ -48,6 +49,11 @@ export function useLoadCreation(kind: LoadCreationKind) {
     if (running.current) throw new Error('Aguarde a criação em andamento.');
     running.current = true; setPending(true);
     try { return await outbox(tenant, actor, kind, scope, input); }
+    catch(error){
+      const message=loadCreationMessage(error);
+      if(!message)throw error;
+      throw Object.assign(new Error(message),{cause:error},typeof error==='object'&&error!==null&&'code' in error?{code:error.code}:{});
+    }
     finally { running.current = false; if (alive.current) { setPending(false); setRevision(value => value + 1); } }
   };
   return { ...recovery, isPending, submit: (scope: string, input: LoadCreationInput) => run(scope, input), recover: (scope: string) => run(scope) };

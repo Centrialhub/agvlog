@@ -29,7 +29,7 @@ vi.mock('@/integrations/supabase/client', async () => {
         const expression = url.searchParams.get(key);
         if (expression) rows = rows.filter(row => row[key] === expression.slice(3));
       }
-      for (const key of ['load_id', 'deleted_at']) {
+      for (const key of ['load_id', 'deleted_at','external_history_group_id']) {
         if (url.searchParams.get(key) === 'is.null') rows = rows.filter(row => row[key] == null);
       }
       const offset = Number(url.searchParams.get('offset') || 0);
