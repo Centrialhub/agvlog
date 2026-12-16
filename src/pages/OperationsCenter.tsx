@@ -19,6 +19,7 @@ import { OperationsCenterActivity } from '@/components/operations/OperationsCent
 import { LOAD_STATUS_LABELS } from '@/components/operations/operationsCenterPresentation';
 import type { OperationsCenterViewModel } from '@/components/operations/operationsCenterTypes';
 import { TRIP_ACTIVE_STATUSES } from '@/lib/status';
+import { DeliveryProgressMonitor } from '@/components/operations/DeliveryProgressMonitor';
 
 function requireExactCount(count: number | null, label: string): number {
   if (typeof count !== 'number' || !Number.isFinite(count) || count < 0) {
@@ -415,6 +416,7 @@ export default function OperationsCenter() {
   return (
     <div className="animate-fade-in space-y-5">
       <OperationsCenterHeader onNavigate={navigate} />
+      <DeliveryProgressMonitor />
       <OperationsCenterKpis model={viewModel} onNavigate={navigate} />
 
       <OperationsCenterMonitoring model={viewModel} onNavigate={navigate} />

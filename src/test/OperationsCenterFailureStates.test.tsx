@@ -29,6 +29,7 @@ vi.mock('@tanstack/react-query', async (importOriginal) => {
     },
   };
 });
+vi.mock('@/components/operations/DeliveryProgressMonitor',()=>({DeliveryProgressMonitor:()=>null}));
 vi.mock('@/hooks/useTenant', () => ({
   useTenant: () => ({ currentTenant: { id: 'tenant-1' }, loading: false }),
 }));
