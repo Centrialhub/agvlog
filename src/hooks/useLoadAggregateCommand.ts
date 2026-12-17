@@ -10,7 +10,7 @@ import {
   createLoadAggregateOutbox, LOAD_AGGREGATE_COMMAND_CHANGED, pendingLoadAggregateCommand, rejectedLoadUpdateDrafts,
 } from '@/lib/loads/loadAggregateOutbox';
 
-export function useLoadAggregateCommand() {
+export function useLoadAggregateCommand(loadId?: string) {
   const queryClient = useQueryClient();
   const { currentTenant } = useTenant();
   const { user } = useAuth();
@@ -64,14 +64,14 @@ export function useLoadAggregateCommand() {
     try {
       return {
         revision,
-        pending: tenant && actor ? pendingLoadAggregateCommand(window.localStorage, tenant, actor) : null,
+        pending: tenant && actor ? pendingLoadAggregateCommand(window.localStorage, tenant, actor, loadId) : null,
         drafts: tenant && actor ? rejectedLoadUpdateDrafts(window.localStorage, tenant, actor) : [],
         error: null,
       };
     } catch (cause) {
       return { revision, pending: null, drafts: [], error: loadAggregateError(cause) };
     }
-  }, [actor, revision, tenant]);
+  }, [actor, revision, tenant, loadId]);
 
   const run = async (work: () => Promise<LoadAggregateResult>) => {
     if (!tenant || !actor) throw new Error('Entre com uma sessão válida e selecione a empresa.');
@@ -98,6 +98,9 @@ export function useLoadAggregateCommand() {
     rejectedDrafts: recovery.drafts,
     recoveryError: recovery.error,
     submit: (input: LoadAggregateCommandInput) => run(() => outbox.submit(tenant!, actor!, input)),
-    recover: () => run(() => outbox.recover(tenant!, actor!)),
+    recover: () => run(() => {
+      if (!recovery.pending) throw new Error('Nenhuma alteração pendente nesta carga.');
+      return outbox.recover(tenant!, actor!, recovery.pending.payload.request_id);
+    }),
   };
 }
