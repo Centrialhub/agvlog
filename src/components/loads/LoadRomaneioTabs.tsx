@@ -316,7 +316,7 @@ export default function LoadRomaneioTabs({ load, documents, onSaved }: Props) {
 
   return (
     <Card className="overflow-hidden">
-      <div className="p-2"><LoadAggregateRecoveryAlert /></div>
+      <div className="p-2"><LoadAggregateRecoveryAlert loadId={load.id} /></div>
       {/* Barra de ações rápidas (replica do sistema legado, com cores) */}
       <div className="flex flex-wrap items-center gap-1.5 px-2 py-2 border-b bg-gradient-to-r from-primary/10 via-primary/5 to-transparent">
         {([

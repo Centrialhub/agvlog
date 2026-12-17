@@ -5,7 +5,9 @@ import {
 } from './loadAggregateCommands';
 
 export const LOAD_AGGREGATE_COMMAND_CHANGED = 'agvlog:load-aggregate-changed';
+export const LOAD_AGGREGATE_STALE_DRAFT_MESSAGE = 'Edição não aplicada: a carga foi atualizada antes da gravação. Seu rascunho foi preservado. Confira os valores atuais e salve novamente.';
 const keyFor = (tenant: string, actor: string) => `agvlog:load-aggregate:v1:${tenant}:${actor}`;
+const rejectedPrefix = (tenant: string, actor: string) => `agvlog:load-aggregate-rejected:v1:${tenant}:${actor}:`;
 const unavailable = () => new Error('Recuperação da alteração de carga indisponível. Nenhum novo pedido foi enviado.');
 
 export interface PendingLoadAggregateCommand {
@@ -49,6 +51,24 @@ interface Dependencies {
   changed: () => void;
   lock: <T>(key: string, work: () => Promise<T>) => Promise<T>;
   send: (payload: LoadAggregateCommand) => Promise<{ data: unknown; error: unknown }>;
+}
+
+export function rejectedLoadUpdateDrafts(storage: Storage, tenant: string, actor: string): PendingLoadAggregateCommand[] {
+  const rows: PendingLoadAggregateCommand[] = [];
+  try {
+  for (let index = 0; index < storage.length; index++) {
+    const key = storage.key(index);
+    if (!key?.startsWith(rejectedPrefix(tenant, actor))) continue;
+    try {
+      const row = JSON.parse(storage.getItem(key) || 'null');
+      const payload = loadAggregateCommandSchema.parse(row?.payload);
+      if (row.version === 1 && row.tenantId === tenant && row.actorId === actor && payload.tenant_id === tenant
+          && payload.action === 'update' && key === rejectedPrefix(tenant, actor) + payload.request_id
+          && typeof row.createdAt === 'string' && Number.isFinite(Date.parse(row.createdAt))) rows.push({ ...row, payload });
+    } catch { /* Unreadable drafts stay preserved and are never replayed as commands. */ }
+  }
+  } catch { /* Draft visibility must never prevent pending-command recovery. */ }
+  return rows.sort((a,b) => b.createdAt.localeCompare(a.createdAt));
 }
 
 const errorCode = (error: unknown) => isRecord(error) ? String(error.code ?? '') : '';
@@ -97,6 +117,20 @@ export function createLoadAggregateOutbox(deps: Dependencies) {
       deps.assertContext();
       if (response.error) {
         const code = errorCode(response.error);
+        // The canonical writer serializes this exact actor/request, checks its committed
+        // ledger first, then raises this CAS rejection before writing. A matching replay
+        // would have returned its original ACK even if the load changed afterwards.
+        if (code === '40001' && isRecord(response.error) && response.error.message === 'load_revision_conflict'
+            && row.payload.action === 'update') {
+          const archiveKey = rejectedPrefix(tenant, actor) + row.payload.request_id;
+          const encoded = JSON.stringify(row);
+          try {
+            deps.storage.setItem(archiveKey, encoded);
+            if (deps.storage.getItem(archiveKey) !== encoded) throw unavailable();
+          } catch { throw unavailable(); }
+          forget();
+          throw new Error(LOAD_AGGREGATE_STALE_DRAFT_MESSAGE);
+        }
         if (!uncertain && (/^(22|23)/.test(code)
             || ['40001', '40P01', '55P03', '42501', '55000'].includes(code))) forget();
         throw response.error;

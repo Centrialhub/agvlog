@@ -7,7 +7,7 @@ import {
   loadAggregateError, type LoadAggregateCommandInput, type LoadAggregateResult,
 } from '@/lib/loads/loadAggregateCommands';
 import {
-  createLoadAggregateOutbox, LOAD_AGGREGATE_COMMAND_CHANGED, pendingLoadAggregateCommand,
+  createLoadAggregateOutbox, LOAD_AGGREGATE_COMMAND_CHANGED, pendingLoadAggregateCommand, rejectedLoadUpdateDrafts,
 } from '@/lib/loads/loadAggregateOutbox';
 
 export function useLoadAggregateCommand() {
@@ -65,10 +65,11 @@ export function useLoadAggregateCommand() {
       return {
         revision,
         pending: tenant && actor ? pendingLoadAggregateCommand(window.localStorage, tenant, actor) : null,
+        drafts: tenant && actor ? rejectedLoadUpdateDrafts(window.localStorage, tenant, actor) : [],
         error: null,
       };
     } catch (cause) {
-      return { revision, pending: null, error: loadAggregateError(cause) };
+      return { revision, pending: null, drafts: [], error: loadAggregateError(cause) };
     }
   }, [actor, revision, tenant]);
 
@@ -94,6 +95,7 @@ export function useLoadAggregateCommand() {
   return {
     isPending,
     pending: recovery.pending,
+    rejectedDrafts: recovery.drafts,
     recoveryError: recovery.error,
     submit: (input: LoadAggregateCommandInput) => run(() => outbox.submit(tenant!, actor!, input)),
     recover: () => run(() => outbox.recover(tenant!, actor!)),
