@@ -5,7 +5,7 @@ import type { PGlite } from '@electric-sql/pglite';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useLoadAggregateCommand } from '@/hooks/useLoadAggregateCommand';
 import { useUpdateLoad } from '@/hooks/useLoads';
-import { pendingLoadAggregateCommand } from '@/lib/loads/loadAggregateOutbox';
+import { pendingLoadAggregateCommand, createLoadAggregateOutbox, rejectedLoadUpdateDrafts } from '@/lib/loads/loadAggregateOutbox';
 import { applyLoadCommand, createLoadAggregateDatabase, loadAggregateIds as i,seedLoad } from './helpers/loadAggregateDatabase';
 
 vi.hoisted(async () => {
@@ -55,7 +55,8 @@ beforeEach(async () => {
           if (name !== 'apply_load_aggregate_command') throw new Error(`Unexpected RPC ${name}`);
           if (mock.delay) { mock.delay = false; await new Promise<void>(resolve => { mock.release = resolve; }); }
           await db.query("select set_config('request.jwt.claim.sub',$1,false)", [mock.actor]);
-          const data = await applyLoadCommand(db, args._payload);
+          await db.exec('savepoint command_transport');
+          let data;try{data=await applyLoadCommand(db,args._payload);await db.exec('release savepoint command_transport');}catch(error){await db.exec('rollback to savepoint command_transport;release savepoint command_transport');throw error;}
           if (mock.lostReplies > 0) {
             mock.lostReplies -= 1;
             return { data: null, error: { message: 'Resposta perdida após confirmação no banco' } };
@@ -155,4 +156,23 @@ it('refreshes grouping catalogs and the pending-note count after a confirmed loa
  const {result}=renderHook(useLoadAggregateCommand,{wrapper:({children})=><QueryClientProvider client={client}>{children}</QueryClientProvider>});
  await act(async()=>{await result.current.submit({action:'delete',load_id:i.load,expected_version:1,reason:'Replanejar composição QA'});});
  for(const key of keys)expect(client.getQueryState([key,i.tenant])?.isInvalidated).toBe(true);
+});
+
+it('releases a recovered stale update only after native CAS rejection and preserves the draft for review',async()=>{
+ await seedLoad(db);const outbox=createLoadAggregateOutbox({storage:localStorage,uuid:()=>crypto.randomUUID(),assertContext:()=>{},changed:()=>{},lock:async(_key,work)=>work(),send:async()=>({data:null,error:{message:'network offline'}})});
+ await expect(outbox.submit(i.tenant,i.operator,{action:'update',load_id:i.load,expected_version:1,changes:{notes:'Rascunho do operador'}})).rejects.toBeTruthy();
+ await applyLoadCommand(db,{schema_version:1,tenant_id:i.tenant,request_id:crypto.randomUUID(),action:'update',load_id:i.load,expected_version:1,changes:{notes:'Atualização de outra sessão'}});
+ const {result}=renderHook(useLoadAggregateCommand,{wrapper:({children})=><QueryClientProvider client={client}>{children}</QueryClientProvider>});
+ await act(async()=>{await expect(result.current.recover()).rejects.toThrow('rascunho foi preservado');});
+ expect(pendingLoadAggregateCommand(localStorage,i.tenant,i.operator)).toBeNull();expect(rejectedLoadUpdateDrafts(localStorage,i.tenant,i.operator)[0].payload).toMatchObject({changes:{notes:'Rascunho do operador'}});
+ expect((await db.query('select notes,version from loads where id=$1',[i.load])).rows[0]).toEqual({notes:'Atualização de outra sessão',version:2});
+ await act(async()=>{await result.current.submit({action:'update',load_id:i.load,expected_version:2,changes:{notes:'Edição revisada'}});});
+ expect((await db.query('select notes,version from loads where id=$1',[i.load])).rows[0]).toEqual({notes:'Edição revisada',version:3});
+});
+it('recovers a committed update even after another session changed the load, without applying it again',async()=>{
+ await seedLoad(db);const {result}=renderHook(useLoadAggregateCommand,{wrapper:({children})=><QueryClientProvider client={client}>{children}</QueryClientProvider>});mock.lostReplies=2;
+ await act(async()=>{await expect(result.current.submit({action:'update',load_id:i.load,expected_version:1,changes:{notes:'Primeira edição'}})).rejects.toBeTruthy();});
+ await applyLoadCommand(db,{schema_version:1,tenant_id:i.tenant,request_id:crypto.randomUUID(),action:'update',load_id:i.load,expected_version:2,changes:{notes:'Edição posterior'}});
+ await act(async()=>{await result.current.recover();});expect(rejectedLoadUpdateDrafts(localStorage,i.tenant,i.operator)).toHaveLength(0);
+ expect((await db.query('select notes,version from loads where id=$1',[i.load])).rows[0]).toEqual({notes:'Edição posterior',version:3});
 });
