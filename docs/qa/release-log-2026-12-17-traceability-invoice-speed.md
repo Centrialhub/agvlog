@@ -1,0 +1,11 @@
+# Traceability invoice search speed — 2026-12-17
+
+User reported slow NF lookup. Isolated branch codex/traceability-invoice-speed-20261217 from published 34aa9df830ad3aa91bd2d83aaf834a7307e44a8c. Original unrelated drafts preserved. Frontend-only change; no SQL, indexes, permissions, fiscal/financial/driver writers or production data modifications.
+
+Before: every keystroke initiated a document request, proof lookup then event/trip lookup then stops sequentially. Requests lacked query AbortSignal. Matching invoices stayed hidden until the complete waterfall finished; obsolete requests competed for network/backend resources. Existing invoice GIN trigram index confirmed; no speculative index DDL applied.
+
+After: NF typing grouped over 200ms, Enter flushes immediately, trimmed search matches the local filter. All requests receive the React Query AbortSignal. Proofs/events/trips start concurrently; stops start as soon as trips complete without waiting on proofs/events. Empty page/unassigned notes skip irrelevant histories. Exact counts, 50-document page, tenant filters, relationship hints, address fields, active proof and uploaded/validated proof rules remain. Stop chunking and prior read bounds preserved. No partial evidence is presented as missing canhoto. CSV disabled while a new NF is settling; network failures fail explicitly instead of repeated automatic query retries. Existing manual retry remains.
+
+Verification: 15 tests across 7 files passed, including actual page search/cancellation with two overlapping NF lookups, batching/Enter, parallel dependency ordering, failure propagation, empty/unassigned scopes and existing bounded-page/proof/address/event contracts. Source-text regression tests are supplemental; real page and async helper tests exercise runtime behavior. ESLint targeted clean. Build and typecheck captured below. No production end-to-end latency guarantee or authenticated UI smoke claimed.
+
+Return: promote previous frontend SHA; no persisted format or database contract change. API/query filters and output columns preserved. Prior cache keys contain the same settled trimmed invoice meaning. Runtime artifact and alias verification recorded after promotion.

@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
+import { hydrateTraceabilityEvidence } from '@/lib/traceabilityEvidence';
+import { useTraceInvoiceSearch } from '@/hooks/useTraceInvoiceSearch';
 import { dateOnlyUtcRange, localDateInputValue } from '@/lib/utils/formatDate';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
@@ -245,6 +247,8 @@ export default function Traceability() {
     invoice: '', loadNumber: '', clientRef: '', client: '', supplier: '', plate: '', driver: '', start: '', end: '', deliveryStart: '', deliveryEnd: '', importStart: daysAgoDateInput(30), importEnd: '', status: 'all', pod: 'all', canhoto: 'all', occurrence: '', payment: '', importBatch: 'all',
   });
   const [page,setPage]=useState(1);
+  const invoiceSearch=useTraceInvoiceSearch(filters.invoice);
+  const queryInvoice=invoiceSearch.value;
   const [selectedRow, setSelectedRow] = useState<TraceRow | null>(null);
   const [eventForm, setEventForm] = useState({ type: 'other', severity: 'medium', description: '' });
   const [slaThresholdH, setSlaThresholdH] = useState<number>(() => {
@@ -257,9 +261,9 @@ export default function Traceability() {
   const [analyzerResult, setAnalyzerResult] = useState<AnalyzerResult | null>(null);
 
   useEffect(()=>setPage(1),[filters]);
-  const { data, isLoading, isError, error, refetch } = useQuery({
-    queryKey: ['traceability', currentTenant?.id, page, filters.invoice, filters.supplier, filters.start, filters.end, filters.importStart, filters.importEnd, filters.importBatch],
-    queryFn: async () => {
+  const { data, isLoading: queryLoading, isError, error, refetch } = useQuery({
+    queryKey: ['traceability', currentTenant?.id, page, queryInvoice, filters.supplier, filters.start, filters.end, filters.importStart, filters.importEnd, filters.importBatch],
+    queryFn: async ({signal}) => {
       if (!currentTenant) return { docs: [], events: [], trips: [], stops: [], proofs: [], total: 0 };
       let documentsQuery = supabase
           .from('fiscal_documents')
@@ -267,91 +271,45 @@ export default function Traceability() {
           .eq('tenant_id', currentTenant.id)
           .order('created_at', { ascending: false })
           .order('id', { ascending: false });
-      if(filters.invoice.trim())documentsQuery=documentsQuery.ilike('invoice_number',`%${filters.invoice.trim()}%`);
+      if(queryInvoice)documentsQuery=documentsQuery.ilike('invoice_number',`%${queryInvoice}%`);
       if(filters.supplier.trim())documentsQuery=documentsQuery.ilike('remitter',`%${filters.supplier.trim()}%`);
       if(filters.start)documentsQuery=documentsQuery.gte('issue_date',filters.start);
       if(filters.end)documentsQuery=documentsQuery.lte('issue_date',filters.end);
       if(filters.importStart)documentsQuery=documentsQuery.gte('created_at',dateOnlyUtcRange(filters.importStart).from);
       if(filters.importEnd)documentsQuery=documentsQuery.lt('created_at',dateOnlyUtcRange(filters.importEnd).toExclusive);
       if(filters.importBatch!=='all')documentsQuery=documentsQuery.eq('import_batch_id',filters.importBatch);
-      const {data:documentPage,error:documentsError,count}=await documentsQuery.range((page-1)*TRACE_PAGE_SIZE,page*TRACE_PAGE_SIZE-1);
+      const {data:documentPage,error:documentsError,count}=await documentsQuery.range((page-1)*TRACE_PAGE_SIZE,page*TRACE_PAGE_SIZE-1).abortSignal(signal);
       if(documentsError)throw documentsError;
       const docs=(documentPage||[]) as unknown as TraceDocument[];
 
-      const proofs: DeliveryProof[] = [];
-      const documentIds = docs.map(document => document.id);
-      for (let index = 0; index < documentIds.length; index += 200) {
-        const ids = documentIds.slice(index, index + 200);
-        const {data:chunk,error:chunkError}=await supabase
-            .from('proof_of_delivery')
-            .select('id, fiscal_document_id, proof_type, status, storage_path, photo_url, signature_url, received_at')
-            .eq('tenant_id', currentTenant.id)
-            .eq('is_active', true)
-            .in('fiscal_document_id', ids)
-            .limit(1000);
-        if(chunkError)throw chunkError;
-        proofs.push(...((chunk||[]) as DeliveryProof[]));
-      }
-
-      const loadIds = Array.from(new Set(
-        docs.map((document) => document.load_id).filter((id): id is string => Boolean(id)),
-      ));
-      if (!loadIds.length) return { docs, events: [], trips: [], stops: [], proofs, total: count??0 };
-
-      const events: OperationalEvent[] = [];
-      const trips: DispatchTrip[] = [];
-      for (let index = 0; index < loadIds.length; index += 200) {
-        const ids = loadIds.slice(index, index + 200);
-        const [eventChunk, tripChunk] = await Promise.all([
-          supabase
-              .from('operational_events')
-              .select('id, load_id, event_type, severity, description, resolved_at, created_at, drivers(name)')
-              .eq('tenant_id', currentTenant.id)
-              .in('load_id', ids)
-              .order('created_at', { ascending: false })
-              .limit(1000),
-          supabase
-              .from('dispatch_trips')
-              .select('id, load_id, actual_start_at, actual_end_at, planned_start_at, planned_end_at, status')
-              .eq('tenant_id', currentTenant.id)
-              .in('load_id', ids)
-              .order('planned_start_at', { ascending: false, nullsFirst: false })
-              .order('id', { ascending: false })
-              .limit(1000),
-        ]);
-        if(eventChunk.error)throw eventChunk.error;if(tripChunk.error)throw tripChunk.error;
-        events.push(...((eventChunk.data||[]) as unknown as OperationalEvent[]));
-        trips.push(...((tripChunk.data||[]) as DispatchTrip[]));
-      }
-
-      const tripIds = trips.map((trip) => trip.id);
-      const stops: DispatchStop[] = [];
-      for (let index = 0; index < tripIds.length; index += 200) {
-        const ids = tripIds.slice(index, index + 200);
-        const {data:chunk,error:chunkError}=await supabase
-            .from('dispatch_stops')
+      const loadIds = [...new Set(docs.map(doc=>doc.load_id).filter((id):id is string=>!!id))];
+      const evidence=await hydrateTraceabilityEvidence({
+        documentIds:docs.map(doc=>doc.id),loadIds,
+        proofs:async ids=>{const {data,error}=await supabase.from('proof_of_delivery')
+          .select('id, fiscal_document_id, proof_type, status, storage_path, photo_url, signature_url, received_at')
+          .eq('tenant_id',currentTenant.id).eq('is_active',true).in('fiscal_document_id',ids).limit(1000).abortSignal(signal);
+          if(error)throw error;return (data||[]) as DeliveryProof[];},
+        events:async ids=>{const {data,error}=await supabase.from('operational_events')
+          .select('id, load_id, event_type, severity, description, resolved_at, created_at, drivers(name)')
+          .eq('tenant_id',currentTenant.id).in('load_id',ids).order('created_at',{ascending:false}).limit(1000).abortSignal(signal);
+          if(error)throw error;return (data||[]) as unknown as OperationalEvent[];},
+        trips:async ids=>{const {data,error}=await supabase.from('dispatch_trips')
+          .select('id, load_id, actual_start_at, actual_end_at, planned_start_at, planned_end_at, status')
+          .eq('tenant_id',currentTenant.id).in('load_id',ids).order('planned_start_at',{ascending:false,nullsFirst:false}).order('id',{ascending:false}).limit(1000).abortSignal(signal);
+          if(error)throw error;return (data||[]) as DispatchTrip[];},
+        stops:async ids=>{const rows:DispatchStop[]=[];for(let index=0;index<ids.length;index+=200){
+          const {data,error}=await supabase.from('dispatch_stops')
             .select('id, dispatch_trip_id, destination, status, actual_arrival_at, actual_departure_at, planned_arrival_at, stop_order')
-            .eq('tenant_id', currentTenant.id)
-            .in('dispatch_trip_id', ids)
-            .order('stop_order')
-            .order('id')
-            .limit(1000);
-        if(chunkError)throw chunkError;
-        stops.push(...((chunk||[]) as DispatchStop[]));
-      }
-
-      return {
-        docs,
-        events,
-        trips,
-        stops,
-        proofs,
-        total: count??0,
-      };
+            .eq('tenant_id',currentTenant.id).in('dispatch_trip_id',ids.slice(index,index+200)).order('stop_order').order('id').limit(1000).abortSignal(signal);
+          if(error)throw error;rows.push(...((data||[]) as DispatchStop[]));}return rows;},
+      });
+      return {docs,...evidence,total:count??0};
     },
+    retry:false,
     enabled: !!currentTenant,
   });
 
+  const isLoading=queryLoading||invoiceSearch.pending;
   const rows = useMemo<TraceRow[]>(() => {
     const events = data?.events || [];
     const trips = data?.trips || [];
@@ -418,7 +376,7 @@ export default function Traceability() {
     const q = (value: string | null | undefined, needle: string) => String(value || '').toLowerCase().includes(needle.toLowerCase());
     return rows.filter(row => {
       const doc = row.doc;
-      if (filters.invoice && !q(doc.invoice_number, filters.invoice)) return false;
+      if (filters.invoice.trim() && !q(doc.invoice_number, filters.invoice.trim())) return false;
       if (filters.loadNumber && !q(doc.loads?.load_number, filters.loadNumber)) return false;
       if (filters.clientRef && !q(doc.client_load_number, filters.clientRef) && !q(doc.orders?.order_number, filters.clientRef)) return false;
       if (filters.supplier && !q(doc.remitter, filters.supplier)) return false;
@@ -842,7 +800,7 @@ export default function Traceability() {
           <p className="text-sm text-muted-foreground">Consulta operacional de NF, carga, entrega, POD e ocorrências. Nº de CT-e/ORT é gerado apenas após emissão fiscal.</p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button variant="outline" onClick={exportCsv} disabled={!filteredRows.length}><Download className="mr-2 h-4 w-4" /> Exportar página CSV</Button>
+          <Button variant="outline" onClick={exportCsv} disabled={isLoading||!filteredRows.length}><Download className="mr-2 h-4 w-4" /> Exportar página CSV</Button>
         </div>
       </div>
 
@@ -858,7 +816,7 @@ export default function Traceability() {
       <Card>
         <CardContent className="space-y-3 p-4">
           <div className="grid gap-3 md:grid-cols-4 xl:grid-cols-6">
-            <div><Label>Nº NF</Label><Input value={filters.invoice} onChange={e => setFilters(f => ({ ...f, invoice: e.target.value }))} /></div>
+            <div><Label htmlFor="traceability-invoice">Nº NF</Label><Input id="traceability-invoice" value={filters.invoice} onKeyDown={e=>{if(e.key==='Enter')invoiceSearch.flush();}} onChange={e => setFilters(f => ({ ...f, invoice: e.target.value }))} /></div>
             <div><Label>Nº Carga (empresa)</Label><Input value={filters.loadNumber} onChange={e => setFilters(f => ({ ...f, loadNumber: e.target.value }))} /></div>
             <div><Label>Carga Cliente / Ref.</Label><Input value={filters.clientRef} onChange={e => setFilters(f => ({ ...f, clientRef: e.target.value }))} placeholder="Carga do cliente (NF-e) ou ref. pedido" /></div>
             <div><Label>Cliente</Label><Input value={filters.client} onChange={e => setFilters(f => ({ ...f, client: e.target.value }))} /></div>
