@@ -1,3 +1,4 @@
+import { AppUpdateBanner } from './AppUpdateBanner';
 import { FinanceWorkspace } from '@/components/financial/FinanceWorkspace';
 import { isFinancialPath } from '@/lib/financial/financeRoutes';
 import { ReactNode, useEffect, useRef, useState, lazy, Suspense } from 'react';
@@ -194,6 +195,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
             </Link>
           </Button>
         </header>
+        <AppUpdateBanner />
         <div className="p-4 md:p-6"><DocumentChangeRecoveryPanel /><ItemPreparationRecoveryPanel /><OperationOutcomeRecoveryPanel /><RedeliveryRecoveryPanel /><DocumentMetadataRecoveryPanel />{financeAvailable&&<><ClosingDraftRecoveryPanel /><ClosingLifecycleRecoveryPanel /><ReceivableFinancialRecoveryPanel /><ClientInvoiceRecoveryPanel /><ExpenseReviewRecoveryPanel /><ExpenseCreationRecoveryPanel /><SettlementAdjustmentRecoveryPanel /></>}<ChatRecoveryPanel />{isFinancialPath(location.pathname) ? <FinanceWorkspace>{children}</FinanceWorkspace> : children}</div>
       </main>
       <Suspense fallback={null}><DriverChatNotifications/></Suspense>
