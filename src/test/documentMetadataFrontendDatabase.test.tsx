@@ -129,3 +129,18 @@ describe('real metadata conference frontend against local PostgreSQL',{timeout:1
   expect(screen.getByRole('button',{name:'Salvar Notas (1)'})).toBeEnabled();expect(writes()).toHaveLength(0);
  });
 });
+
+it('keeps both independent checkboxes checked after receipt confirmation and reopening the load',async()=>{
+ await seedUndelivered(db,stop);const view=show();const check=await screen.findByLabelText('Nota 111 conferida antes do despacho');
+ await waitFor(()=>expect(check).toBeEnabled());fireEvent.click(check);await waitFor(()=>expect(check).toBeChecked());
+ const receipt=screen.getByLabelText('Canhoto recebido da nota 111');fireEvent.click(receipt);expect(writes()).toHaveLength(0);
+ expect(screen.getByRole('button',{name:'Revisar e salvar notas (1)'})).toBeEnabled();
+ fireEvent.click(screen.getByRole('button',{name:'Revisar e salvar notas (1)'}));const dialog=await screen.findByRole('dialog');
+ fireEvent.change(within(dialog).getByLabelText('Motivo e fonte da conferência'),{target:{value:'Canhoto físico conferido pela operação QA'}});
+ fireEvent.click(within(dialog).getByRole('button',{name:'Salvar conferência'}));await waitFor(()=>expect(mock.success).toHaveBeenCalledTimes(1));
+ expect((await db.query("select delivery_meta->'rec_canhoto' receipt from fiscal_documents where id=$1",[i.doc])).rows[0]).toEqual({receipt:true});
+ await waitFor(()=>expect(screen.getByLabelText('Canhoto recebido da nota 111')).toBeChecked());expect(await count()).toBe(1);
+ view.unmount();client.clear();show();const restored=await screen.findByLabelText('Nota 111 conferida antes do despacho');
+ await waitFor(()=>expect(restored).toBeChecked());expect(screen.getByLabelText('Canhoto recebido da nota 111')).toBeChecked();
+ expect((await db.query('select count(*)::int n from load_note_check_events')).rows[0]).toEqual({n:1});expect(writes()).toHaveLength(1);
+},15000);

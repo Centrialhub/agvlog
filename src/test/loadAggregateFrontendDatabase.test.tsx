@@ -176,3 +176,22 @@ it('recovers a committed update even after another session changed the load, wit
  await act(async()=>{await result.current.recover();});expect(rejectedLoadUpdateDrafts(localStorage,i.tenant,i.operator)).toHaveLength(0);
  expect((await db.query('select notes,version from loads where id=$1',[i.load])).rows[0]).toEqual({notes:'Edição posterior',version:3});
 });
+
+it('saves and recovers load B through native SQL without touching the uncertain request for load A',async()=>{
+ const other='70000000-0000-4000-8000-000000000099';await seedLoad(db);await seedLoad(db,other,'1002');
+ const offline=createLoadAggregateOutbox({storage:localStorage,uuid:()=>crypto.randomUUID(),assertContext:()=>{},changed:()=>{},lock:async(_key,work)=>work(),send:async()=>({data:null,error:{message:'offline'}})});
+ await expect(offline.submit(i.tenant,i.operator,{action:'update',load_id:i.load,expected_version:1,changes:{notes:'Draft A'}})).rejects.toBeTruthy();
+ const original=localStorage.getItem('agvlog:load-aggregate:v1:'+i.tenant+':'+i.operator);
+ const {result}=renderHook(()=>({scoped:useLoadAggregateCommand(other),update:useUpdateLoad()}),{wrapper:({children})=><QueryClientProvider client={client}>{children}</QueryClientProvider>});
+ expect(result.current.scoped.pending).toBeNull();
+ await act(async()=>{await result.current.update.mutateAsync({id:other,expectedVersion:1,notes:'Saved B'});});
+ expect(localStorage.getItem('agvlog:load-aggregate:v1:'+i.tenant+':'+i.operator)).toBe(original);
+ mock.lostReplies=2;await act(async()=>{await expect(result.current.scoped.submit({action:'update',load_id:other,expected_version:2,changes:{notes:'Recovered B'}})).rejects.toBeTruthy();});
+ expect(result.current.scoped.pending?.payload).toMatchObject({load_id:other});const request=result.current.scoped.pending!.payload.request_id;
+ await act(async()=>{await result.current.scoped.recover();});
+ expect(mock.rpc.mock.calls.at(-1)?.[1]._payload.request_id).toBe(request);expect(result.current.scoped.pending).toBeNull();
+ expect(localStorage.getItem('agvlog:load-aggregate:v1:'+i.tenant+':'+i.operator)).toBe(original);
+ expect((await db.query('select notes,version from loads where id=$1',[other])).rows[0]).toEqual({notes:'Recovered B',version:3});
+ expect((await db.query('select notes,version from loads where id=$1',[i.load])).rows[0]).toEqual({notes:null,version:1});
+ expect((await db.query('select count(*)::int n from private.load_aggregate_commands')).rows[0]).toEqual({n:2});
+},15000);

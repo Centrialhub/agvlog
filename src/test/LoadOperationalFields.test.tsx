@@ -55,3 +55,9 @@ it('edits operational fields and submits local timestamps as ISO while note-deri
   sm_manager:'Gerenciadora QA',sm_release:'Liberado QA'}));
  expect(m.save.mock.calls[0][0]).not.toHaveProperty('total_weight_kg');client.clear();
 });
+
+it('does not submit an unchanged header when the operator is working on note receipts',()=>{
+ const client=new QueryClient();const load={id:'70000000-0000-4000-8000-000000000001',load_number:'QA',status:'in_transit',version:3,created_at:'2026-11-01T10:00:00Z'} as Load;
+ render(<QueryClientProvider client={client}><LoadRomaneioTabs load={load} documents={[]} items={[]}/></QueryClientProvider>);
+ fireEvent.click(screen.getByRole('button',{name:'Salvar Cabeçalho'}));expect(m.save).not.toHaveBeenCalled();client.clear();
+});

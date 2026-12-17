@@ -20,7 +20,7 @@ export function LoadRemovalAction({load,documentIds}:{load:Load;documentIds:stri
     <DialogDescription>A carga sairá da operação e {documentIds.length?'todas as '+new Set(documentIds).size+' notas ficarão disponíveis':'as notas vinculadas ficarão disponíveis'} para nova roteirização. O histórico e os documentos fiscais serão preservados.</DialogDescription>
    </DialogHeader>
    {load.on_hold?<p role="note">Ao confirmar, esta carga em espera também será encerrada e suas notas serão liberadas.</p>:null}
-   <DocumentChangeRecoveryPanel/><LoadAggregateRecoveryAlert/>
+   <DocumentChangeRecoveryPanel/><LoadAggregateRecoveryAlert loadId={load.id}/>
    {error?<p role="alert">{error}</p>:null}
    <Button variant="destructive" disabled={blocked} onClick={async()=>{
     setError(null);try{await deletion.mutateAsync({id:load.id,expectedVersion:load.version,reason:'Excluir carga não despachada e liberar todas as notas para nova roteirização.'});

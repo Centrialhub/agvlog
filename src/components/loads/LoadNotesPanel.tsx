@@ -270,7 +270,7 @@ export default function LoadNotesPanel({ load, documents, onSaved, onLoadRemoved
       {/* TOTAIS DE FECHAMENTO (entrada manual) */}
       <section aria-label="Conferência antes do despacho" className="px-3 py-2 border-b text-xs space-y-1">
         <p>Conferência antes do despacho: {noteChecks.error?'indisponível':noteChecks.loading?'carregando…':`${inboundDocs.filter(d=>noteChecks.rows.get(d.id)?.checked).length} de ${inboundDocs.length} notas conferidas`}.</p>
-        <p className="text-muted-foreground">Pesquise a nota e marque Conferida. Cada marcação é salva automaticamente nesta carga; não registra entrega, canhoto ou reentrega.</p>
+        <p className="text-muted-foreground">Pesquise a nota e marque Conferida. Cada marcação é salva automaticamente nesta carga; não registra entrega, canhoto ou reentrega. Para o canhoto, marque “Rec. Canhoto” e confirme em “Salvar Notas”.</p>
         {noteChecks.saving?<p role="status">Salvando conferência…</p>:null}
         {noteChecks.error?<p role="alert">Não foi possível consultar as conferências. <Button size="sm" variant="outline" onClick={noteChecks.refresh}>Atualizar conferências</Button></p>:null}
       </section>
@@ -373,6 +373,8 @@ export default function LoadNotesPanel({ load, documents, onSaved, onLoadRemoved
       </p>:null}
       {dirty.size>0?<section aria-label="Rascunhos de conferência" className="space-y-2 border-b p-3 text-sm">
         <p>Há {dirty.size} nota(s) com rascunhos ainda não salvos. As ações de baixa e reentrega dessas notas aguardam salvar ou descartar o rascunho.</p>
+        <p className="text-muted-foreground">Marcação de canhoto pendente só fica registrada após Salvar Notas → Salvar conferência. O botão Salvar cabeçalho não grava estas marcações.</p>
+        <Button size="sm" onClick={saveAll} disabled={outcomeBlocked||drafts.stale.length>0}>Revisar e salvar notas ({dirty.size})</Button>
         {drafts.stale.length>0?<>
           <p role="alert">As notas mudaram desde a edição. A tabela mostra os dados atuais; revise os rascunhos abaixo antes de reaplicá-los. Uma nova tentativa ou resultado exige descartar e conferir novamente.</p>
           {Object.entries(drafts.rows).map(([id,draft])=><p key={id}>Nota {inboundDocs.find(document=>document.id===id)?.invoice_number||id.slice(0,8)}: {Object.entries(draft.changes).map(([field,value])=>`${ADMIN_FIELD_LABELS[field as keyof AdminFields]} → ${typeof value==='boolean'?(value?'Recebido':'Não recebido'):value||'Não informado'}`).join('; ')}</p>)}
@@ -461,6 +463,7 @@ export default function LoadNotesPanel({ load, documents, onSaved, onLoadRemoved
                     <Checkbox
                       checked={!!m.rec_canhoto}
                       aria-label={`Canhoto recebido da nota ${d.invoice_number}`}
+                      title="Marque e confirme em Salvar Notas. A conferência antes do despacho é independente."
                       disabled={!drafts.canEdit(d.id)||(!drafts.contexts.get(d.id)?.can_receive_receipt&&!m.rec_canhoto)}
                       onCheckedChange={v => patchDoc(d.id, { rec_canhoto: !!v })}
                     />

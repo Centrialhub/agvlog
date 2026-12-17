@@ -18,30 +18,27 @@ export interface PendingLoadAggregateCommand {
   payload: LoadAggregateCommand;
 }
 
-export function pendingLoadAggregateCommand(
-  storage: Storage,
-  tenant: string,
-  actor: string,
-): PendingLoadAggregateCommand | null {
-  try {
-    for (let index = 0; index < storage.length; index++) {
-      const key = storage.key(index);
-      if (key?.startsWith('agvlog:load-aggregate:')
-          && key.endsWith(`:${tenant}:${actor}`)
-          && key !== keyFor(tenant, actor)) throw unavailable();
-    }
-    const raw = storage.getItem(keyFor(tenant, actor));
-    if (!raw) return null;
-    if (raw.length > 1_000_000) throw unavailable();
-    const row: unknown = JSON.parse(raw);
-    if (!isRecord(row) || row.version !== 1 || row.tenantId !== tenant || row.actorId !== actor
-        || typeof row.createdAt !== 'string' || !Number.isFinite(Date.parse(row.createdAt))) throw unavailable();
-    const payload = loadAggregateCommandSchema.parse(row.payload);
-    if (payload.tenant_id !== tenant) throw unavailable();
-    return { ...row, payload } as PendingLoadAggregateCommand;
-  } catch {
-    throw unavailable();
-  }
+const queueKeyFor=(tenant:string,actor:string)=>`agvlog:load-aggregate:v2:${tenant}:${actor}`;
+export function loadAggregateAffects(command:LoadAggregateCommand|LoadAggregateCommandInput,loadId:string){
+ return command.action==='create'||(command.action==='delete_many'?command.targets.some(t=>t.load_id===loadId):command.load_id===loadId);
+}
+const conflicts=(a:LoadAggregateCommand,b:LoadAggregateCommandInput)=>a.action==='create'||b.action==='create'||(b.action==='delete_many'?b.targets.some(t=>loadAggregateAffects(a,t.load_id)):loadAggregateAffects(a,b.load_id));
+function storedCommands(storage:Storage,tenant:string,actor:string):Array<{row:PendingLoadAggregateCommand;kind:'legacy'|'queue'}>{
+ try{
+  const legacyKey=keyFor(tenant,actor),queueKey=queueKeyFor(tenant,actor);
+  for(let index=0;index<storage.length;index++){const key=storage.key(index);if(key?.startsWith('agvlog:load-aggregate:')&&key.endsWith(`:${tenant}:${actor}`)&&key!==legacyKey&&key!==queueKey)throw unavailable();}
+  const validate=(row:unknown):PendingLoadAggregateCommand=>{if(!isRecord(row)||row.version!==1||row.tenantId!==tenant||row.actorId!==actor||typeof row.createdAt!=='string'||!Number.isFinite(Date.parse(row.createdAt)))throw unavailable();const payload=loadAggregateCommandSchema.parse(row.payload);if(payload.tenant_id!==tenant)throw unavailable();return {...row,payload} as PendingLoadAggregateCommand;};
+  const result:Array<{row:PendingLoadAggregateCommand;kind:'legacy'|'queue'}>=[];
+  const legacy=storage.getItem(legacyKey);if(legacy){if(legacy.length>1_000_000)throw unavailable();result.push({row:validate(JSON.parse(legacy)),kind:'legacy'});}
+  const raw=storage.getItem(queueKey);if(raw){if(raw.length>1_000_000)throw unavailable();const queue=JSON.parse(raw);if(!isRecord(queue)||queue.version!==2||queue.tenantId!==tenant||queue.actorId!==actor||!Array.isArray(queue.commands)||queue.commands.length>100)throw unavailable();for(const row of queue.commands)result.push({row:validate(row),kind:'queue'});}
+  if(new Set(result.map(e=>e.row.payload.request_id)).size!==result.length)throw unavailable();return result;
+ }catch{throw unavailable();}
+}
+export function pendingLoadAggregateCommands(storage:Storage,tenant:string,actor:string){return storedCommands(storage,tenant,actor).map(e=>e.row);}
+export function pendingLoadAggregateCommand(storage:Storage,tenant:string,actor:string,loadId?:string):PendingLoadAggregateCommand|null{return pendingLoadAggregateCommands(storage,tenant,actor).find(row=>!loadId||loadAggregateAffects(row.payload,loadId))||null;}
+function writeQueue(storage:Storage,tenant:string,actor:string,commands:PendingLoadAggregateCommand[]){
+ const key=queueKeyFor(tenant,actor);if(!commands.length){storage.removeItem(key);if(storage.getItem(key)!==null)throw unavailable();return;}
+ if(commands.length>100)throw unavailable();const raw=JSON.stringify({version:2,tenantId:tenant,actorId:actor,commands});if(raw.length>1_000_000)throw unavailable();storage.setItem(key,raw);if(storage.getItem(key)!==raw)throw unavailable();
 }
 
 interface Dependencies {
@@ -80,14 +77,21 @@ const retryableTransport = (error: unknown) => {
 
 export function createLoadAggregateOutbox(deps: Dependencies) {
   let inFlight: Promise<LoadAggregateResult> | null = null;
-  const run = (tenant: string, actor: string, input?: LoadAggregateCommandInput) => {
-    if (inFlight) return inFlight;
+  let flightSignature: string | null = null;
+  const run = (tenant: string, actor: string, input?: LoadAggregateCommandInput, requestId?: string) => {
+    const signature = JSON.stringify([tenant, actor, input, requestId]);
+    if (inFlight) {
+      if (flightSignature === signature) return inFlight;
+      return Promise.reject(new Error('Aguarde a confirmação da alteração em andamento.'));
+    }
     const key = keyFor(tenant, actor);
     const work = deps.lock(key, async () => {
       deps.assertContext();
-      let row = pendingLoadAggregateCommand(deps.storage, tenant, actor);
+      const entries = storedCommands(deps.storage, tenant, actor);
+      if (input && entries.some(e => conflicts(e.row.payload, input))) throw new Error('Há uma alteração sem confirmação nesta carga. Recupere o pedido da carga antes de iniciar outra edição.');
+      let entry = input ? undefined : entries.find(e => !requestId || e.row.payload.request_id === requestId);
+      let row = entry?.row;
       const uncertain = !!row;
-      if (row && input) throw new Error('Há uma alteração de carga sem confirmação. Recupere-a antes de iniciar outra.');
       if (!row) {
         if (!input) throw new Error('Nenhuma alteração de carga pendente nesta sessão.');
         row = {
@@ -99,12 +103,12 @@ export function createLoadAggregateOutbox(deps: Dependencies) {
             ...input, schema_version: 1, tenant_id: tenant, request_id: deps.uuid(),
           }),
         };
-        try { deps.storage.setItem(key, JSON.stringify(row)); } catch { throw unavailable(); }
+        try {if(entries.length){writeQueue(deps.storage,tenant,actor,[...entries.filter(e=>e.kind==='queue').map(e=>e.row),row]);entry={row,kind:'queue'};}else{const raw=JSON.stringify(row);if(raw.length>1_000_000)throw unavailable();deps.storage.setItem(key,raw);if(deps.storage.getItem(key)!==raw)throw unavailable();entry={row,kind:'legacy'};}}catch{throw unavailable();}
         deps.changed();
       }
 
       const forget = () => {
-        try { deps.storage.removeItem(key); } catch { /* Server replay remains exact. */ }
+        try {if(entry?.kind==='queue'){writeQueue(deps.storage,tenant,actor,storedCommands(deps.storage,tenant,actor).filter(e=>e.kind==='queue'&&e.row.payload.request_id!==row!.payload.request_id).map(e=>e.row));}else{const current=pendingLoadAggregateCommands(deps.storage,tenant,actor).find(r=>r.payload.request_id===row!.payload.request_id);if(!current)throw unavailable();deps.storage.removeItem(key);if(deps.storage.getItem(key)!==null)throw unavailable();}}catch{throw unavailable();}
         deps.changed();
       };
       const send = () => {
@@ -139,15 +143,15 @@ export function createLoadAggregateOutbox(deps: Dependencies) {
       forget();
       return result;
     });
-    inFlight = work;
+    inFlight = work; flightSignature=signature;
     void work.finally(() => {
-      if (inFlight === work) inFlight = null;
+      if (inFlight === work) {inFlight = null;flightSignature=null;}
       deps.changed();
     }).catch(() => {});
     return work;
   };
   return {
     submit: (tenant: string, actor: string, input: LoadAggregateCommandInput) => run(tenant, actor, input),
-    recover: (tenant: string, actor: string) => run(tenant, actor),
+    recover: (tenant: string, actor: string, requestId?: string) => run(tenant, actor, undefined, requestId),
   };
 }

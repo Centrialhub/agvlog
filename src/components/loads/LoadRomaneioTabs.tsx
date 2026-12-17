@@ -276,6 +276,10 @@ export default function LoadRomaneioTabs({ load, documents, onSaved }: Props) {
           ?toLocalDT(String(previous))===toLocalDT(String(next)):previous===next;
         if(same||(key==='monitored'&&Boolean(previous)===next))delete changes[key];
       }
+      if (!Object.keys(changes).length) {
+        toast.info('Cabeçalho sem alterações. Confirme a baixa ou a ocorrência na própria nota.');
+        return;
+      }
       await updateLoad.mutateAsync({id:load.id,expectedVersion:load.version,
         reason:'Cabeçalho do romaneio atualizado pelo operador.',...changes});
       toast.success('Cabeçalho do romaneio salvo');
@@ -327,7 +331,7 @@ export default function LoadRomaneioTabs({ load, documents, onSaved }: Props) {
             onClick: handleHold, disabled: !!load.on_hold },
           { icon: Pencil, label: 'Editar', color: 'text-sky-600',
             onClick: () => { const el = document.getElementById('romaneio-form-top'); el?.scrollIntoView({ behavior: 'smooth' }); toast.info('Edite os campos abaixo e clique em Salvar.'); } },
-          { icon: Save, label: 'Salvar', color: 'text-white', primary: true, onClick: handleSave },
+          { icon: Save, label: 'Salvar cabeçalho', color: 'text-white', primary: true, onClick: handleSave },
           { sep: true },
           // INTEGRAÇÕES
           { icon: Database, label: 'WMS', color: 'text-emerald-600',
