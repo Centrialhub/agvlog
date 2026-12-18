@@ -1,3 +1,4 @@
+import { LoadPhotoSupplements } from '@/components/driver/LoadPhotoSupplements';
 import {loadNoteOutcomeDate} from '@/lib/loads/loadNoteOutcomeDate';
 import { useMemo, useState, useEffect } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
@@ -250,7 +251,7 @@ export default function LoadNotesPanel({ load, documents, onSaved, onLoadRemoved
   };
 
   return (
-    <div className="border rounded-md">
+    <div className="border rounded-md"><LoadPhotoSupplements loadId={load.id} readOnly />
       {historicalDocs.length > 0 ? <section aria-label="Tentativas anteriores desta carga" className="space-y-2 border-b p-3">
         <h3 className="text-sm font-semibold">Tentativas anteriores desta carga — somente leitura</h3>
         <p className="text-xs text-muted-foreground">O saldo foi liberado para outra tentativa. Os resultados desta carga permanecem preservados.</p>

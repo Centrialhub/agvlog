@@ -1,3 +1,5 @@
+// Supplementary-photo authorization and replay are covered independently; these fixtures isolate the existing trip/metadata writers.
+vi.mock('@/components/driver/LoadPhotoSupplements',()=>({LoadPhotoSupplements:()=>null}));
 import {fillDriverDeliveryProof as fillProof} from './helpers/driverDeliveryForm';
 import {registerDriverNoteSelectionContract} from './helpers/driverNoteSelectionContract';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
