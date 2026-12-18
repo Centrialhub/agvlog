@@ -1,3 +1,4 @@
+import { LoadPhotoSupplements } from '@/components/driver/LoadPhotoSupplements';
 import { useState, useRef, useMemo, useEffect } from 'react';
 import { useMutation, useQueryClient, useQuery } from '@tanstack/react-query';
 import { useNavigate, useSearchParams } from 'react-router-dom';
@@ -379,18 +380,18 @@ export default function DriverDeliveries() {
       setSearch(''); setTab('em_rota'); setSearchParams(next);
     }} />;
   const pageError = outboxReplayQuery.error ?? (!hasCachedOperation ? driverQuery.error ?? tripQuery.error ?? stopsQuery.error : null);
-  if (pageError) return <div className="space-y-4">{loadSelector}<Card><CardContent className="py-8 space-y-3" role="alert">
+  if (pageError) return <div className="space-y-4"><LoadPhotoSupplements />{loadSelector}<Card><CardContent className="py-8 space-y-3" role="alert">
     <p>{deliveryErrorMessage(pageError)}</p>
     <Button onClick={() => { void outboxReplayQuery.refetch(); void driverQuery.refetch(); void tripQuery.refetch(); if (trip?.id) void stopsQuery.refetch(); }}>Tentar novamente</Button>
   </CardContent></Card></div>;
   if (!snapshotResolved || outboxReplayQuery.isLoading || (!snapshotMatches && driverQuery.isLoading)
     || (!storedTrip && !!driver && tripQuery.isLoading) || (!hasCachedOperation && !!trip && stopsQuery.isLoading)) {
-    return <div className="space-y-4">{loadSelector}<p role="status">Carregando entregas...</p></div>;
+    return <div className="space-y-4"><LoadPhotoSupplements />{loadSelector}<p role="status">Carregando entregas...</p></div>;
   }
 
   if (!trip?.id) {
     return (
-      <div className="space-y-4">{loadSelector}<Card>
+      <div className="space-y-4"><LoadPhotoSupplements />{loadSelector}<Card>
         <CardContent className="py-12 text-center space-y-4">
           <Package className="h-12 w-12 text-muted-foreground mx-auto opacity-20" />
           <div className="space-y-1">
@@ -447,7 +448,7 @@ export default function DriverDeliveries() {
     && (!def.showsDiscount || (Number(draft.discountAmount)>0 && draft.discountReason.trim().length>=3));
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4"><LoadPhotoSupplements />
       {loadSelector}
       <div>
         <h1 ref={pageHeading} tabIndex={-1} className="text-lg font-bold">Entregas e Coletas</h1>

@@ -1,3 +1,5 @@
+// Supplementary-photo authorization and replay are covered independently; these fixtures isolate the existing trip/metadata writers.
+vi.mock('@/components/driver/LoadPhotoSupplements',()=>({LoadPhotoSupplements:()=>null}));
 import {cleanup,fireEvent,render,screen,waitFor,within} from '@testing-library/react';
 import {QueryClient,QueryClientProvider,useQuery} from '@tanstack/react-query';
 import type {PGlite} from '@electric-sql/pglite';

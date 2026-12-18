@@ -1,3 +1,4 @@
+import { LoadPhotoSupplements } from '@/components/driver/LoadPhotoSupplements';
 import {driverLoadSections} from '@/lib/driver/driverLoadSections';
 import { ListFilterBar } from '@/components/ui/list-filter-bar';
 import { useState } from 'react';
@@ -55,7 +56,7 @@ export default function DriverLoads() {
   };
 
   return (
-    <div className="space-y-4 pb-20">
+    <div className="space-y-4 pb-20"><LoadPhotoSupplements />
       <div>
         <h1 className="text-lg font-bold">Minhas Cargas</h1>
         <p className="text-sm text-muted-foreground">Suas cargas e pendências. Cargas concluídas sem pendências ficam registradas no painel administrativo.</p>
