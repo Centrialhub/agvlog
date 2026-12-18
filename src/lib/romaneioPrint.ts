@@ -52,8 +52,19 @@ const printStyles = `
   h1, .subtitle, .assign-info, .city-header, .city-meta { break-after: avoid; page-break-after: avoid; }
   .grand-totals, .footer { break-inside: avoid; }
   .total-row, .grand-totals { break-before: avoid; }
+  .print-guide { padding: 10px; margin-bottom: 12px; background: #e8f0fb; border: 1px solid #aabbd3; font-size: 12px; }
+  @media screen {
+    body:has(> .romaneio-route) { background: #e8e8e8; }
+    .romaneio-route { background: #fff; border: 1px solid #aaa; padding: 8mm; margin: 0 auto 10mm; max-width: 285mm; box-shadow: 0 2px 6px #0002; }
+    .romaneio-route.route-break { border-top: 1px solid #aaa; padding-top: 8mm; margin-top: 0; }
+  }
   @media print {
-    body { padding: 0; }
+    body { padding: 0; background: #fff; }
+    .print-guide { display: none; }
+    .romaneio-route { display: block; margin: 0; padding: 0; border: 0; box-shadow: none; break-inside: auto; page-break-inside: auto; }
+    .romaneio-route:not(:last-child) { break-after: page; page-break-after: always; }
+    .romaneio-route + .romaneio-route { break-before: page; page-break-before: always; }
+    .city-section, table { break-before: auto; page-break-before: auto; break-after: auto; page-break-after: auto; }
     .route-break { margin-top: 0; padding-top: 0; border-top: 0; }
     .city-section { break-inside: auto; page-break-inside: auto; }
     .subtitle { margin-bottom: 5px; }
@@ -238,7 +249,8 @@ export function renderRomaneioRoutes(routes: RomaneioRoute[], title = 'Romaneio'
         <div class="footer">Gerado em ${new Date().toLocaleString('pt-BR')} — Sistema de Impressão Logística</div>
       </div>`);
   });
-  return wrapDocument(title, pages.join(''));
+  const guide=printableRoutes.length>1?'<aside class="print-guide">Cada carga começa em uma nova folha. As cidades da mesma carga seguem em sequência. Em Imprimir / Salvar como PDF, escolha 1 página por folha.</aside>':'';
+  return wrapDocument(title, guide + pages.join(''));
 }
 
 /** Every nonempty load starts a new page; its cities can flow across pages. */
