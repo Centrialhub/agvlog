@@ -264,10 +264,10 @@ export default function Traceability() {
   const { data, isLoading: queryLoading, isError, error, refetch } = useQuery({
     queryKey: ['traceability', currentTenant?.id, page, queryInvoice, filters.supplier, filters.start, filters.end, filters.importStart, filters.importEnd, filters.importBatch],
     queryFn: async ({signal}) => {
-      if (!currentTenant) return { docs: [], events: [], trips: [], stops: [], proofs: [], total: 0 };
+      if (!currentTenant) return { docs: [], events: [], trips: [], stops: [], proofs: [], hasNext: false };
       let documentsQuery = supabase
           .from('fiscal_documents')
-          .select('id, invoice_number, access_key, document_type, issue_date, created_at, created_by, import_batch_id, recipient, remitter, recipient_city, recipient_state, product_summary, pallet_count, volume_count, weight_kg, value, freight_value, status, load_id, client_id, order_id, client_load_number, client_load_source, clients!fiscal_documents_client_id_fkey(company_name, address_street, address_number, address_complement, address_neighborhood, address_city, address_state, address_zip), orders(order_number, payment_plan), loads!fiscal_documents_load_id_fkey(id, load_number, status, origin, destination, trip_id, vehicles(plate, nickname), drivers(name))',{count:'exact'})
+          .select('id, invoice_number, access_key, document_type, issue_date, created_at, created_by, import_batch_id, recipient, remitter, recipient_city, recipient_state, product_summary, pallet_count, volume_count, weight_kg, value, freight_value, status, load_id, client_id, order_id, client_load_number, client_load_source, clients!fiscal_documents_client_id_fkey(company_name, address_street, address_number, address_complement, address_neighborhood, address_city, address_state, address_zip), orders(order_number, payment_plan), loads!fiscal_documents_load_id_fkey(id, load_number, status, origin, destination, trip_id, vehicles(plate, nickname), drivers(name))')
           .eq('tenant_id', currentTenant.id)
           .order('created_at', { ascending: false })
           .order('id', { ascending: false });
@@ -278,9 +278,10 @@ export default function Traceability() {
       if(filters.importStart)documentsQuery=documentsQuery.gte('created_at',dateOnlyUtcRange(filters.importStart).from);
       if(filters.importEnd)documentsQuery=documentsQuery.lt('created_at',dateOnlyUtcRange(filters.importEnd).toExclusive);
       if(filters.importBatch!=='all')documentsQuery=documentsQuery.eq('import_batch_id',filters.importBatch);
-      const {data:documentPage,error:documentsError,count}=await documentsQuery.range((page-1)*TRACE_PAGE_SIZE,page*TRACE_PAGE_SIZE-1).abortSignal(signal);
+      const {data:documentPage,error:documentsError}=await documentsQuery.range((page-1)*TRACE_PAGE_SIZE,page*TRACE_PAGE_SIZE).abortSignal(signal);
       if(documentsError)throw documentsError;
-      const docs=(documentPage||[]) as unknown as TraceDocument[];
+      const hasNext=(documentPage?.length??0)>TRACE_PAGE_SIZE;
+      const docs=(documentPage||[]).slice(0,TRACE_PAGE_SIZE) as unknown as TraceDocument[];
 
       const loadIds = [...new Set(docs.map(doc=>doc.load_id).filter((id):id is string=>!!id))];
       const evidence=await hydrateTraceabilityEvidence({
@@ -303,7 +304,7 @@ export default function Traceability() {
             .eq('tenant_id',currentTenant.id).in('dispatch_trip_id',ids.slice(index,index+200)).order('stop_order').order('id').limit(1000).abortSignal(signal);
           if(error)throw error;rows.push(...((data||[]) as DispatchStop[]));}return rows;},
       });
-      return {docs,...evidence,total:count??0};
+      return {docs,...evidence,hasNext};
     },
     retry:false,
     enabled: !!currentTenant,
@@ -1041,8 +1042,8 @@ export default function Traceability() {
       </Card>
       <nav aria-label="Paginação da rastreabilidade" className="flex items-center justify-between gap-3 text-sm text-muted-foreground">
         <Button variant="outline" disabled={page===1||isLoading} onClick={()=>setPage(current=>Math.max(1,current-1))}>Anterior</Button>
-        <span>Página {page} de {Math.max(1,Math.ceil((data?.total??0)/TRACE_PAGE_SIZE))} · {data?.total??0} documento(s) no período</span>
-        <Button variant="outline" disabled={isLoading||page*TRACE_PAGE_SIZE>=(data?.total??0)} onClick={()=>setPage(current=>current+1)}>Próxima</Button>
+        <span>Página {page} · {data?.docs.length??0} documento(s) nesta página</span>
+        <Button variant="outline" disabled={isLoading||!data?.hasNext} onClick={()=>setPage(current=>current+1)}>Próxima</Button>
       </nav>
 
       <details className="rounded-md border">
