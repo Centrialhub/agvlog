@@ -332,6 +332,10 @@ export default function PendingDocsGrouping({ open, onOpenChange, onCreated }: P
               <Badge variant="outline">{eligibleDocs.length} NF-es pendentes</Badge>
               <Badge variant="outline">{groups.length} grupos de carga</Badge>
               <Badge variant="outline">{selectedCount} selecionadas</Badge>
+              <Button type="button" variant="outline" size="sm" disabled={planLocked || selectedCount === groups.length}
+                onClick={() => { if (!planLocked) { initialSelectionApplied.current = true; setSelectedGroups(new Set(groups.map(group => group.routeName))); } }}>Selecionar todos</Button>
+              <Button type="button" variant="outline" size="sm" disabled={planLocked || selectedCount === 0}
+                onClick={() => { if (!planLocked) { initialSelectionApplied.current = true; setSelectedGroups(new Set()); } }}>Desmarcar todos</Button>
             </div>
 
             {groups.map(g => {

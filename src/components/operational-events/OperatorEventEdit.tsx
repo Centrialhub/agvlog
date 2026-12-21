@@ -95,6 +95,6 @@ function ScopedEventEdit({event,tenant,actor,onConfirmed}:{event:OperationalEven
   {mode==='outcome'&&selectedDocument&&data?.event.load_id&&
    <OperationOutcomeDialog loadId={data.event.load_id} documentId={documentId} invoiceNumber={selectedDocument.invoice_number||''} outcome={outcome} onClose={()=>setMode('edit')} onConfirmed={result=>{toast({title:operationResultMessage(result)});confirmed();}}/>
   }
-  {mode==='redelivery'&&selectedDocument&&data?.event.load_id&&<RedeliveryDialog loadId={data.event.load_id} documentId={documentId} invoiceNumber={selectedDocument.invoice_number||''} onClose={()=>setMode('edit')} onConfirmed={()=>{toast({title:'Reentrega registrada',description:'Confira a nova programação em Agrupar NF-es.'});confirmed();}}/>}
+  {mode==='redelivery'&&selectedDocument&&data?.event.load_id&&<RedeliveryDialog loadId={data.event.load_id} documentId={documentId} invoiceNumber={selectedDocument.invoice_number||''} onClose={()=>setMode('edit')} onPlanningReleased={()=>{toast({title:'Nota liberada para nova programação',description:'Alteração registrada no histórico.'});confirmed();}} onConfirmed={()=>{toast({title:'Reentrega registrada',description:'Confira a nova programação em Agrupar NF-es.'});confirmed();}}/>}
  </>;
 }
