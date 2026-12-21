@@ -1,4 +1,5 @@
-import {OperationRedeliveryRequest} from './OperationRedeliveryRequest';
+import {AdministrativeRedeliveryAction} from './AdministrativeRedeliveryAction';
+import {PlanningRedeliveryRelease} from './PlanningRedeliveryRelease';
 import {useEffect,useState} from 'react';
 import {useAuth} from '@/hooks/useAuth';import {useTenant} from '@/hooks/useTenant';
 import {useRedelivery,useRedeliveryContext} from '@/hooks/useRedelivery';
@@ -7,9 +8,11 @@ import {getErrorMessage} from '@/lib/errors';
 import {Dialog,DialogContent,DialogDescription,DialogFooter,DialogHeader,DialogTitle} from '@/components/ui/dialog';
 import {Button} from '@/components/ui/button';import {Input} from '@/components/ui/input';import {Label} from '@/components/ui/label';import {Textarea} from '@/components/ui/textarea';
 type Draft={source_item_id:string;item_description:string;pallet_count:string;weight_kg:string;volume_m3:string};
-export function RedeliveryDialog({documentId,loadId,invoiceNumber,onClose,onConfirmed}:{documentId:string;loadId:string;invoiceNumber:string;onClose:()=>void;onConfirmed:(result:RedeliveryResult)=>void}){
+export function RedeliveryDialog({documentId,loadId,invoiceNumber,onClose,onConfirmed,onPlanningReleased}:{documentId:string;loadId:string;invoiceNumber:string;onClose:()=>void;onConfirmed:(result:RedeliveryResult)=>void;onPlanningReleased:()=>void}){
  const context=useRedeliveryContext(documentId);const api=useRedelivery();const {user}=useAuth();const {currentTenant}=useTenant();
  const [selected,setSelected]=useState<RedeliveryContext|null>(null);const [items,setItems]=useState<Draft[]>([]);const [reason,setReason]=useState('');const [error,setError]=useState<string|null>(null);
+ const [planningRelease,setPlanningRelease]=useState<string|null>(null);
+ const planningScope=`${currentTenant?.id}:${user?.id}:${loadId}:${documentId}`;
  useEffect(()=>{setSelected(null);setItems([]);setReason('');setError(null);},[documentId,loadId,user?.id,currentTenant?.id]);
  const manualRequest=context.data?.blocking_reason==='redelivery_requires_recorded_outcome'&&context.data.load_id===loadId;
  const pending=api.pending.find(row=>row.payload.document_id===documentId);const changed=!!selected&&selected.revision!==context.data?.revision;
@@ -29,13 +32,14 @@ export function RedeliveryDialog({documentId,loadId,invoiceNumber,onClose,onConf
   catch(failure){setError(getErrorMessage(failure,'Não foi possível confirmar a reentrega.'));}
  };
  const recover=async()=>{setError(null);try{const result=await api.recover(documentId);onConfirmed(result);onClose();}catch(failure){setError(getErrorMessage(failure,'Recuperação não confirmada.'));}};
+ if(planningRelease===planningScope&&manualRequest&&!pending&&!api.recoveryError)return <PlanningRedeliveryRelease key={planningScope} documentId={documentId} loadId={loadId} onClose={onClose} onConfirmed={()=>{onPlanningReleased();onClose();}}/>;
  return <Dialog open onOpenChange={open=>{if(!open&&!api.isPending)onClose();}}><DialogContent className="max-h-[90vh] overflow-y-auto">
   <DialogHeader><DialogTitle>Reentrega da nota {invoiceNumber}</DialogTitle><DialogDescription>Libera somente o saldo não entregue para uma nova carga. A tentativa anterior e seus comprovantes permanecem no histórico. Não emite documentos nem efetua pagamentos.</DialogDescription></DialogHeader>
   {context.isPending?<p role="status">Carregando saldo auditado…</p>:null}
   {context.error?<p role="alert">{getErrorMessage(context.error,'Falha ao carregar saldo.')} <Button variant="outline" onClick={()=>void context.refetch()}>Tentar novamente</Button></p>:null}
-  {context.data&&!context.data.can_request?<p role="status">{redeliveryMessage(new Error(context.data.blocking_reason||'requires_undelivered_balance'))}</p>:null}
+  {context.data&&!context.data.can_request&&!manualRequest?<p role="status">{redeliveryMessage(new Error(context.data.blocking_reason||'requires_undelivered_balance'))}</p>:null}
   {context.data?.can_request&&context.data.load_id!==loadId?<p role="alert">A nota não pertence mais a esta carga. Consulte sua alocação atual.</p>:null}
-  {manualRequest&&!pending&&!api.recoveryError?<OperationRedeliveryRequest key={`${currentTenant?.id}:${user?.id}:${documentId}`} documentId={documentId} loadId={loadId} revision={context.data!.revision} onClose={onClose}/>:<>
+  {manualRequest&&!pending&&!api.recoveryError?<AdministrativeRedeliveryAction key={planningScope} documentId={documentId} loadId={loadId} revision={context.data!.revision} onClose={onClose} onPlanningRelease={()=>setPlanningRelease(planningScope)}/>:<>
   <Button variant="outline" disabled={frozen||context.isFetching||!context.data?.can_request||context.data.load_id!==loadId} onClick={review}>Revisar saldo atual</Button>
   {selected?.financial_review?<p className="text-sm">O acerto anterior ({selected.financial_review.status}) será preservado. O frete não será reaproveitado automaticamente na nova viagem.</p>:null}
   {items.map((item,index)=><fieldset key={item.source_item_id} disabled={frozen} className="space-y-2 rounded border p-3"><legend>Item {index+1} — saldo {selected?.remainder?.items[index].remaining_quantity} de {selected?.remainder?.items[index].quantity}</legend>

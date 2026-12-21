@@ -670,6 +670,7 @@ export default function LoadNotesPanel({ load, documents, onSaved, onLoadRemoved
 
       {reModal ? <RedeliveryDialog loadId={load.id} documentId={reModal.docId}
         invoiceNumber={inboundDocs.find(document => document.id === reModal.docId)?.invoice_number || '—'}
+        onPlanningReleased={() => { drafts.drop([reModal.docId]); toast.success('Nota liberada para nova programação; alteração registrada no histórico.'); onSaved?.(); }}
         onClose={() => setReModal(null)} onConfirmed={result => {
           drafts.drop([result.document_id]);
           toast.success('Reentrega confirmada; histórico preservado e saldo disponível para nova carga.');

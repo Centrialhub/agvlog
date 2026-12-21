@@ -120,6 +120,8 @@ function join() {
   fireEvent.click(screen.getByRole('button', { name: 'Adicionar Pirapora' }));
 }
 function assertLocked() {
+  expect(screen.getByRole('button', { name: 'Selecionar todos' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Desmarcar todos' })).toBeDisabled();
   screen.getAllByRole('checkbox').forEach(control => expect(control).toBeDisabled());
   screen.getAllByRole('combobox').forEach(control => expect(control).toBeDisabled());
   screen.getAllByRole('button', { name: /^Juntar outro grupo/ }).forEach(control => expect(control).toBeDisabled());
@@ -127,6 +129,20 @@ function assertLocked() {
   screen.queryAllByRole('button', { name: /^Adicionar Salinas/ }).forEach(control => expect(control).toBeDisabled());
   expect(screen.getByRole('button', { name: /^Criar \d+ Carga/ })).toBeDisabled();
 }
+it('preserves an explicit empty bulk selection through refresh and creates only the subsequently chosen groups', async () => {
+  await loaded();
+  fireEvent.click(screen.getByRole('button', { name: 'Desmarcar todos' }));
+  screen.getAllByRole('checkbox').forEach(control => expect(control).not.toBeChecked());
+  await act(async () => { await client.refetchQueries({ queryKey: key, exact: true }); });
+  screen.getAllByRole('checkbox').forEach(control => expect(control).not.toBeChecked());
+  expect(state.rpc).toEqual([]);
+  fireEvent.click(screen.getByRole('button', { name: 'Selecionar todos' }));
+  screen.getAllByRole('checkbox').forEach(control => expect(control).toBeChecked());
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Selecionar Salinas' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Criar 2 Carga(s)' }));
+  await waitFor(() => expect(state.rpc).toHaveLength(2));
+  expect(state.rpc.flatMap(row => row.document_ids)).toEqual(['note-1', 'note-2']);
+});
 async function failRefresh() {
   state.failFiscal = true;
   await act(async () => { await client.refetchQueries({ queryKey: key, exact: true }); });

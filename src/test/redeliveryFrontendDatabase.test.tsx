@@ -39,6 +39,14 @@ beforeEach(async()=>{
      if(mock.tamper)data={...(data as object),actor_id:i.user};
     }else if(name==='get_load_operational_documents'){
      data=(await operationRpc(db,'select get_load_operational_documents($1,$2) result',[args._tenant_id,args._load_id])).rows[0].result;
+    }else if(name==='get_operation_document_context'){
+     data=(await operationRpc(db,'select get_operation_document_context($1,$2,$3) result',[args._tenant_id,args._load_id,args._document_id])).rows[0].result;
+    }else if(name==='get_load_document_change_context'){
+     data=(await operationRpc(db,'select get_load_document_change_context($1,$2,$3) result',[args._tenant_id,args._load_id,args._document_ids])).rows[0].result;
+    }else if(name==='change_load_documents_v2'){
+     // This fixture captures the native detach core; v2 adds location metadata
+     // only for attach/new, a branch not used by this regression.
+     data=(await operationRpc(db,'select change_load_documents($1::jsonb) result',[JSON.stringify(args._payload)])).rows[0].result;
     }else throw new Error('Unexpected redelivery RPC '+name);
     return {data,error:null};
    }catch(error){return {data:null,error};}
@@ -64,6 +72,26 @@ async function open(){
  fireEvent.change(within(dialog).getByLabelText('Motivo e conferência da reentrega'),{target:{value:'Saldo conferido pela operação QA'}});return dialog;
 }
 describe('real redelivery dialog, outbox and operation readers against local PostgreSQL',()=>{
+ it('releases a planned note without a trip through the audited composition writer, preserving other notes and delivery history',async()=>{
+  await db.query('delete from dispatch_stop_documents where load_id=$1',[i.load]);
+  await db.query('delete from dispatch_trip_loads where load_id=$1',[i.load]);
+  await db.query("update loads set trip_id=null,status='planned' where id=$1",[i.load]);
+  show();fireEvent.click(within(await screen.findByRole('row',{name:/111/})).getByRole('button',{name:'Reentrega'}));
+  fireEvent.click(await screen.findByRole('button',{name:'Liberar nota para nova programação'}));
+  const dialog=await screen.findByRole('dialog');
+  await within(dialog).findByLabelText('Motivo da alteração');
+  fireEvent.change(within(dialog).getByLabelText('Motivo da alteração'),{target:{value:'Nova programação autorizada pela administração QA'}});
+  fireEvent.click(within(dialog).getByRole('button',{name:'Confirmar alteração'}));
+  await waitFor(()=>expect(mock.success).toHaveBeenCalledWith('Nota liberada para nova programação; alteração registrada no histórico.'));
+  expect((await db.query('select load_id,status from fiscal_documents where id=$1',[i.doc])).rows[0]).toEqual({load_id:null,status:'confirmed'});
+  expect((await db.query('select load_id from fiscal_documents where id=$1',[i.doc2])).rows[0]).toEqual({load_id:i.load});
+  expect((await db.query('select count(*)::int n from delivery_document_outcomes')).rows[0]).toEqual({n:0});
+  expect((await db.query('select count(*)::int n from delivery_attempts')).rows[0]).toEqual({n:0});
+  expect((await db.query("select count(*)::int n from entity_audit_log where action='remove_documents'")).rows[0]).toEqual({n:1});
+  expect(writes()).toHaveLength(0);
+  expect(mock.rpc.mock.calls.filter(([name])=>name==='request_operation_redelivery_v1')).toHaveLength(0);
+  expect(localStorage.length).toBe(0);
+ });
  it('atomically releases the note and renders the prior allocation read-only without a table reset',async()=>{
   await seedUndelivered(db,stop);show();const dialog=await open();
   expect(within(dialog).getByLabelText('Descrição do saldo — item 1')).toHaveValue('Produto QA');
