@@ -1,3 +1,4 @@
+vi.mock('@/components/financial/FinanceContractorsPanel',()=>({FinanceContractorsPanel:()=>null}));
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
@@ -25,7 +26,7 @@ vi.mock('react-router-dom', () => ({
   useNavigate: () => vi.fn(),
   useSearchParams: () => [new URLSearchParams(), vi.fn()],
 }));
-vi.mock('@/hooks/useClients', () => ({ useClients: () => ({ data: [{ id: 'client', company_name: 'Cliente QA', active: true }] }) }));
+vi.mock('@/hooks/useFinanceContractors', () => ({ useFinanceContractors: () => ({ data: [{ id: 'client', company_name: 'Cliente QA', active: true }] }) }));
 vi.mock('@/hooks/useCostCenters', () => ({ useCostCenters: () => ({ fullData: [{ id: 'center-id', name: 'Centro QA', active: true }] }) }));
 vi.mock('@/lib/financial/receivablePortfolioClient', () => ({ readReceivablePortfolio: mock.portfolio }));
 vi.mock('@/lib/financial/recordedCostSummaryClient', () => ({ readRecordedCostSummary: mock.cost }));
@@ -55,7 +56,7 @@ it('applies the proper filters to each server summary only after explicit apply,
 
   fireEvent.change(screen.getByLabelText('Data inicial'), { target: { value: '2026-01-01' } });
   fireEvent.change(screen.getByLabelText('Data final'), { target: { value: '2026-01-31' } });
-  fireEvent.change(screen.getByRole('combobox', { name: 'Cliente — carteira e fiscal' }), { target: { value: 'client' } });
+  fireEvent.change(screen.getByRole('combobox', { name: 'Cliente contratante — carteira e fiscal' }), { target: { value: 'client' } });
   fireEvent.change(screen.getByLabelText('Tipo fiscal'), { target: { value: 'nfse' } });
   fireEvent.change(screen.getByLabelText('Categoria dos custos registrados'), { target: { value: 'payroll' } });
   fireEvent.change(screen.getByLabelText('Centro de custo dos registros incorporados'), { target: { value: 'center-id' } });
@@ -87,12 +88,12 @@ it('applies the proper filters to each server summary only after explicit apply,
 
 it('descarta cliente e centro de custo da empresa anterior ao trocar de tenant', async () => {
   const view=render(<QueryClientProvider client={new QueryClient()}><Financial /></QueryClientProvider>);
-  fireEvent.change(screen.getByRole('combobox',{name:'Cliente — carteira e fiscal'}),{target:{value:'client'}});
+  fireEvent.change(screen.getByRole('combobox',{name:'Cliente contratante — carteira e fiscal'}),{target:{value:'client'}});
   fireEvent.change(screen.getByLabelText('Centro de custo dos registros incorporados'),{target:{value:'center-id'}});
-  expect(screen.getByRole('combobox',{name:'Cliente — carteira e fiscal'})).toHaveValue('client');
+  expect(screen.getByRole('combobox',{name:'Cliente contratante — carteira e fiscal'})).toHaveValue('client');
   expect(screen.getByLabelText('Centro de custo dos registros incorporados')).toHaveValue('center-id');
   mock.tenant='tenant-b';
   view.rerender(<QueryClientProvider client={new QueryClient()}><Financial /></QueryClientProvider>);
-  expect(screen.getByRole('combobox',{name:'Cliente — carteira e fiscal'})).toHaveValue('all');
+  expect(screen.getByRole('combobox',{name:'Cliente contratante — carteira e fiscal'})).toHaveValue('all');
   expect(screen.getByLabelText('Centro de custo dos registros incorporados')).toHaveValue('all');
 });

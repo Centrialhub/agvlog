@@ -51,7 +51,7 @@ function ClosingCreationForm({clients,vehicles,drivers}:Props){
  };
  return <Card><CardHeader><CardTitle>Dados do fechamento</CardTitle></CardHeader><CardContent className="space-y-4">
   <fieldset disabled={api.isPending} className="grid grid-cols-1 gap-3 md:grid-cols-3">
-   <label>Cliente/remetente<select className={selectClass} value={form.clientId} onChange={e=>set('clientId',e.target.value)}><option value="">Todos (conferência)</option>{clients.map(c=><option key={c.id} value={c.id}>{c.company_name}</option>)}</select></label>
+   <label>Cliente contratante/remetente<select className={selectClass} value={form.clientId} onChange={e=>set('clientId',e.target.value)}><option value="">Todos (conferência)</option>{clients.map(c=><option key={c.id} value={c.id}>{c.company_name}</option>)}</select></label>
    <label>Tomador (se diferente)<select className={selectClass} value={form.payerId} onChange={e=>set('payerId',e.target.value)}><option value="">Igual ao remetente</option>{clients.map(c=><option key={c.id} value={c.id}>{c.company_name}</option>)}</select></label>
    <label>Tipo de período<select className={selectClass} value={form.reportType} onChange={e=>{const type=e.target.value as ReportType;const period=periodFromType(type);setForm(f=>({...f,reportType:type,periodStart:period.period_start,periodEnd:period.period_end}));}}>{Object.entries(REPORT_TYPE_LABELS).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label>
    <label className="md:col-span-3">Título<Input maxLength={250} value={form.title} onChange={e=>set('title',e.target.value)}/></label>

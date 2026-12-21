@@ -17,6 +17,8 @@ export const RECEIVABLE_STATUS_LABELS: Record<ReceivableStatus, string> = {
 
 export type Receivable = Tables<'receivables'> & {
   clients?: { company_name: string } | null;
+  contractor_id?:string|null;
+  contractor_name?:string|null;
 };
 
 export type CreateReceivableInput = Omit<TablesInsert<'receivables'>, 'tenant_id' | 'created_by'> & {duplicate_reason?:string};

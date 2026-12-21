@@ -16,7 +16,7 @@ import {
   STATUS_LABELS, PAYMENT_LABELS, REPORT_TYPE_LABELS,
   type ClosingFilters, type ClosingReportRow,
 } from '@/hooks/useClosingReports';
-import { useClients } from '@/hooks/useClients';
+import { useFinanceContractors } from '@/hooks/useFinanceContractors';
 import { useVehicles } from '@/hooks/useVehicles';
 import { useDrivers } from '@/hooks/useDrivers';
 import { supabase } from '@/integrations/supabase/client';
@@ -73,7 +73,7 @@ function ClosingReportsScreen() {
   const rows=useMemo(()=>unavailable?[]:list.data??[],[unavailable,list.data]);
   const { currentTenant } = useTenant();
   const { data: companyProfile } = useCompanyProfile();
-  const { data: clients = [] } = useClients();
+  const { data: clients = [] } = useFinanceContractors();
   const { data: vehicles = [] } = useVehicles();
   const { data: drivers = [] } = useDrivers({ includeInactive: true });
 
