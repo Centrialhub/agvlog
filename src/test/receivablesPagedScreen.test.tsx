@@ -6,7 +6,7 @@ import Receivables from '@/pages/Receivables';
 const mock=vi.hoisted(()=>({read:vi.fn(),portfolio:vi.fn()}));
 vi.mock('@/hooks/useTenant',()=>({useTenant:()=>({currentTenant:{id:'tenant'}})}));
 vi.mock('@/hooks/useAuth',()=>({useAuth:()=>({user:{id:'actor'}})}));
-vi.mock('@/hooks/useClients',()=>({useClients:()=>({data:[]})}));
+vi.mock('@/hooks/useFinanceContractors',()=>({useFinanceContractors:()=>({data:[]})}));
 vi.mock('@/hooks/useReceivables',()=>({useCreateReceivable:()=>({}),useUpdateReceivable:()=>({}),RECEIVABLE_STATUS_LABELS:{pending:'Pendente'},RECEIVABLE_STATUSES:['pending']}));
 vi.mock('@/lib/financial/receivablesPageClient',()=>({readReceivablesPage:mock.read}));
 vi.mock('@/hooks/useReceivablePortfolio',()=>({useReceivablePortfolio:mock.portfolio,portfolioValue:(_state:unknown,key:string)=>key==='open_cents'?'R$ 10.050,00':'R$ 0,00'}));

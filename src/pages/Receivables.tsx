@@ -14,7 +14,7 @@ import { useListFilters } from '@/hooks/useListFilters';
 import {useDebouncedValue} from '@/hooks/useDebouncedValue';
 import { useEffect, useState } from 'react';
 import { useCreateReceivable, useUpdateReceivable, RECEIVABLE_STATUS_LABELS, RECEIVABLE_STATUSES } from '@/hooks/useReceivables';
-import { useClients } from '@/hooks/useClients';
+import { useFinanceContractors } from '@/hooks/useFinanceContractors';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -53,7 +53,7 @@ function ReceivablesScreen() {
   const [cancellationCharge,setCancellationCharge]=useState<string|null>(null);
   const {currentRole}=useTenant();
   const {currentTenant}=useTenant();const {user}=useAuth();
-  const { data: clients = [] } = useClients();
+  const { data: clients = [] } = useFinanceContractors();
   const createReceivable = useCreateReceivable();
   const updateReceivable = useUpdateReceivable();
   const { filters, setFilter, resetFilters, activeCount } = useListFilters({ search: '', status: 'all', client: 'all', origin:'all', from: '', to: '' });
@@ -210,7 +210,7 @@ function ReceivablesScreen() {
         { key: 'search', label: 'Buscar título', type: 'search', placeholder: 'Descrição, fatura ou cliente', value: search, onChange: value => setFilter('search', value) },
         { key: 'status', label: 'Situação', value: statusFilter, onChange: value => setFilter('status', value), options: [{ value: 'all', label: 'Todas as situações' }, { value: 'overdue', label: 'Vencidos em aberto' }, ...RECEIVABLE_STATUSES.map(value => ({ value, label: RECEIVABLE_STATUS_LABELS[value] }))] },
         { key:'origin',label:'Origem',value:filters.origin,onChange:value=>setFilter('origin',value),options:[{value:'all',label:'Todas as origens'},{value:'unloading',label:'Reembolso de descarga'},{value:'fiscal',label:'Frete fiscal vinculado'},{value:'other',label:'Outros / sem vínculo fiscal'}]},
-        { key: 'client', label: 'Cliente / fornecedor devedor', value: filters.client, onChange: value => setFilter('client', value), options: [{ value: 'all', label: 'Todos os devedores' }, ...clients.map(client => ({ value: client.id, label: client.company_name }))] },
+        { key: 'client', label: 'Cliente contratante', value: filters.client, onChange: value => setFilter('client', value), options: [{ value: 'all', label: 'Todos os contratantes' }, ...clients.map(client => ({ value: client.id, label: client.company_name }))] },
         { key: 'from', label: 'Vencimento de', type: 'date', value: filters.from, onChange: value => setFilter('from', value), max: filters.to || undefined },
         { key: 'to', label: 'Vencimento até', type: 'date', value: filters.to, onChange: value => setFilter('to', value), min: filters.from || undefined },
       ]} />
@@ -224,7 +224,7 @@ function ReceivablesScreen() {
             <TableHeader>
               <TableRow>
                 <TableHead>Descrição</TableHead>
-                <TableHead>Cliente / fornecedor devedor</TableHead>
+                <TableHead>Cliente contratante / pagador</TableHead>
                 <TableHead>Nº Fatura</TableHead>
                 <TableHead className="text-right">Valor</TableHead>
                 <TableHead className="text-right">Liquidação / Saldo</TableHead>
@@ -241,7 +241,8 @@ function ReceivablesScreen() {
               ) : filtered.map(r => (
                 <TableRow key={r.id} className="cursor-pointer hover:bg-muted/50" onClick={() => openEdit(r)}>
                   <TableCell className="text-sm font-medium">{r.description || '—'}</TableCell>
-                  <TableCell className="text-sm">{r.clients?.company_name || '—'}</TableCell>
+                  <TableCell className="text-sm"><p>{r.contractor_name || (r.contractor_id === undefined ? r.clients?.company_name : null) || 'Contratante a identificar'}</p>
+                    {r.contractor_id !== undefined && r.contractor_id !== r.client_id && <p className="text-xs text-muted-foreground">Pagador registrado: {r.clients?.company_name || 'Não informado'}</p>}</TableCell>
                   <TableCell className="text-sm text-muted-foreground">{r.invoice_number || '—'}</TableCell>
                   <TableCell className="text-sm text-right font-medium">{fmt(Number(r.amount || 0))}</TableCell>
                   <TableCell className="text-sm text-right">
@@ -289,10 +290,10 @@ function ReceivablesScreen() {
             <div><Label>Descrição</Label><Input value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} /></div>
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <Label>Cliente / fornecedor devedor</Label>
+                <Label>Pagador do título</Label>
                 <Select disabled={originPending||!!unloadingOrigin} value={form.client_id} onValueChange={v => setForm({ ...form, client_id: v })}>
                   <SelectTrigger><SelectValue placeholder="Selecionar" /></SelectTrigger>
-                  <SelectContent>{clients.map(c => <SelectItem key={c.id} value={c.id}>{c.company_name}</SelectItem>)}</SelectContent>
+                  <SelectContent>{form.client_id && !clients.some(c=>c.id===form.client_id) && <SelectItem value={form.client_id}>Pagador registrado: {receivables.find(row=>row.id===editingId)?.clients?.company_name || form.client_id}</SelectItem>}{clients.map(c => <SelectItem key={c.id} value={c.id}>{c.company_name}</SelectItem>)}</SelectContent>
                 </Select>
               </div>
               <div><Label>Nº Fatura</Label><Input value={form.invoice_number} onChange={e => setForm({ ...form, invoice_number: e.target.value })} /></div>

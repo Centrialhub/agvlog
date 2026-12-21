@@ -1,0 +1,3317 @@
+[
+  {
+    "table_name": "finance_private.active_movements",
+    "column_name": "id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "finance_private.active_movements",
+    "column_name": "tenant_id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "finance_private.active_movements",
+    "column_name": "bank_account_id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "finance_private.active_movements",
+    "column_name": "direction",
+    "type": "text"
+  },
+  {
+    "table_name": "finance_private.active_movements",
+    "column_name": "nature",
+    "type": "text"
+  },
+  {
+    "table_name": "finance_private.active_movements",
+    "column_name": "amount_cents",
+    "type": "bigint"
+  },
+  {
+    "table_name": "finance_private.active_movements",
+    "column_name": "occurred_on",
+    "type": "date"
+  },
+  {
+    "table_name": "finance_private.active_movements",
+    "column_name": "description",
+    "type": "text"
+  },
+  {
+    "table_name": "finance_private.active_movements",
+    "column_name": "beneficiary_name",
+    "type": "text"
+  },
+  {
+    "table_name": "finance_private.active_movements",
+    "column_name": "beneficiary_document",
+    "type": "text"
+  },
+  {
+    "table_name": "finance_private.active_movements",
+    "column_name": "driver_id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "finance_private.active_movements",
+    "column_name": "bank_reference",
+    "type": "text"
+  },
+  {
+    "table_name": "finance_private.active_movements",
+    "column_name": "receipt_path",
+    "type": "text"
+  },
+  {
+    "table_name": "finance_private.active_movements",
+    "column_name": "created_by",
+    "type": "uuid"
+  },
+  {
+    "table_name": "finance_private.active_movements",
+    "column_name": "created_at",
+    "type": "timestamp with time zone"
+  },
+  {
+    "table_name": "finance_private.active_movements",
+    "column_name": "receipt_evidence",
+    "type": "jsonb"
+  },
+  {
+    "table_name": "finance_private.customer_credit_application_events",
+    "column_name": "id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "finance_private.customer_credit_application_events",
+    "column_name": "tenant_id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "finance_private.customer_credit_application_events",
+    "column_name": "credit_id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "finance_private.customer_credit_application_events",
+    "column_name": "receivable_id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "finance_private.customer_credit_application_events",
+    "column_name": "action",
+    "type": "text"
+  },
+  {
+    "table_name": "finance_private.customer_credit_application_events",
+    "column_name": "application_id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "finance_private.customer_credit_application_events",
+    "column_name": "amount_cents",
+    "type": "bigint"
+  },
+  {
+    "table_name": "finance_private.customer_credit_application_events",
+    "column_name": "observation_id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "finance_private.customer_credit_application_events",
+    "column_name": "request_id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "finance_private.customer_credit_application_events",
+    "column_name": "actor_id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "finance_private.customer_credit_application_events",
+    "column_name": "actor_name",
+    "type": "text"
+  },
+  {
+    "table_name": "finance_private.customer_credit_application_events",
+    "column_name": "reason",
+    "type": "text"
+  },
+  {
+    "table_name": "finance_private.customer_credit_application_events",
+    "column_name": "source_revision",
+    "type": "text"
+  },
+  {
+    "table_name": "finance_private.customer_credit_application_events",
+    "column_name": "source_snapshot",
+    "type": "jsonb"
+  },
+  {
+    "table_name": "finance_private.customer_credit_application_events",
+    "column_name": "payload_hash",
+    "type": "text"
+  },
+  {
+    "table_name": "finance_private.customer_credit_application_events",
+    "column_name": "result",
+    "type": "jsonb"
+  },
+  {
+    "table_name": "finance_private.customer_credit_application_events",
+    "column_name": "created_at",
+    "type": "timestamp with time zone"
+  },
+  {
+    "table_name": "finance_private.customer_credit_refund_reversals",
+    "column_name": "id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "finance_private.customer_credit_refund_reversals",
+    "column_name": "tenant_id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "finance_private.customer_credit_refund_reversals",
+    "column_name": "refund_id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "finance_private.customer_credit_refund_reversals",
+    "column_name": "actor_id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "finance_private.customer_credit_refund_reversals",
+    "column_name": "actor_name",
+    "type": "text"
+  },
+  {
+    "table_name": "finance_private.customer_credit_refund_reversals",
+    "column_name": "reason",
+    "type": "text"
+  },
+  {
+    "table_name": "finance_private.customer_credit_refund_reversals",
+    "column_name": "created_at",
+    "type": "timestamp with time zone"
+  },
+  {
+    "table_name": "finance_private.customer_credit_refund_reversals",
+    "column_name": "request_id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "finance_private.customer_credit_refund_reversals",
+    "column_name": "payload_hash",
+    "type": "text"
+  },
+  {
+    "table_name": "finance_private.customer_credit_refunds",
+    "column_name": "id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "finance_private.customer_credit_refunds",
+    "column_name": "tenant_id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "finance_private.customer_credit_refunds",
+    "column_name": "credit_id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "finance_private.customer_credit_refunds",
+    "column_name": "payer_id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "finance_private.customer_credit_refunds",
+    "column_name": "outgoing_movement_id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "finance_private.customer_credit_refunds",
+    "column_name": "amount_cents",
+    "type": "bigint"
+  },
+  {
+    "table_name": "finance_private.customer_credit_refunds",
+    "column_name": "request_id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "finance_private.customer_credit_refunds",
+    "column_name": "actor_id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "finance_private.customer_credit_refunds",
+    "column_name": "actor_name",
+    "type": "text"
+  },
+  {
+    "table_name": "finance_private.customer_credit_refunds",
+    "column_name": "reason",
+    "type": "text"
+  },
+  {
+    "table_name": "finance_private.customer_credit_refunds",
+    "column_name": "source_snapshot",
+    "type": "jsonb"
+  },
+  {
+    "table_name": "finance_private.customer_credit_refunds",
+    "column_name": "payload_hash",
+    "type": "text"
+  },
+  {
+    "table_name": "finance_private.customer_credit_refunds",
+    "column_name": "result",
+    "type": "jsonb"
+  },
+  {
+    "table_name": "finance_private.customer_credit_refunds",
+    "column_name": "created_at",
+    "type": "timestamp with time zone"
+  },
+  {
+    "table_name": "finance_private.receivable_agreement_events",
+    "column_name": "id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "finance_private.receivable_agreement_events",
+    "column_name": "tenant_id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "finance_private.receivable_agreement_events",
+    "column_name": "receivable_id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "finance_private.receivable_agreement_events",
+    "column_name": "agreement_id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "finance_private.receivable_agreement_events",
+    "column_name": "previous_id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "finance_private.receivable_agreement_events",
+    "column_name": "action",
+    "type": "text"
+  },
+  {
+    "table_name": "finance_private.receivable_agreement_events",
+    "column_name": "request_id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "finance_private.receivable_agreement_events",
+    "column_name": "actor_id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "finance_private.receivable_agreement_events",
+    "column_name": "actor_name",
+    "type": "text"
+  },
+  {
+    "table_name": "finance_private.receivable_agreement_events",
+    "column_name": "reason",
+    "type": "text"
+  },
+  {
+    "table_name": "finance_private.receivable_agreement_events",
+    "column_name": "source_revision",
+    "type": "text"
+  },
+  {
+    "table_name": "finance_private.receivable_agreement_events",
+    "column_name": "source_snapshot",
+    "type": "jsonb"
+  },
+  {
+    "table_name": "finance_private.receivable_agreement_events",
+    "column_name": "payload_hash",
+    "type": "text"
+  },
+  {
+    "table_name": "finance_private.receivable_agreement_events",
+    "column_name": "result",
+    "type": "jsonb"
+  },
+  {
+    "table_name": "finance_private.receivable_agreement_events",
+    "column_name": "created_at",
+    "type": "timestamp with time zone"
+  },
+  {
+    "table_name": "finance_private.receivable_agreement_installments",
+    "column_name": "tenant_id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "finance_private.receivable_agreement_installments",
+    "column_name": "receivable_id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "finance_private.receivable_agreement_installments",
+    "column_name": "agreement_id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "finance_private.receivable_agreement_installments",
+    "column_name": "id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "finance_private.receivable_agreement_installments",
+    "column_name": "ordinal",
+    "type": "integer"
+  },
+  {
+    "table_name": "finance_private.receivable_agreement_installments",
+    "column_name": "amount_cents",
+    "type": "bigint"
+  },
+  {
+    "table_name": "finance_private.receivable_agreement_installments",
+    "column_name": "due_on",
+    "type": "date"
+  },
+  {
+    "table_name": "finance_private.receivable_balance_adjustment_events",
+    "column_name": "id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "finance_private.receivable_balance_adjustment_events",
+    "column_name": "tenant_id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "finance_private.receivable_balance_adjustment_events",
+    "column_name": "receivable_id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "finance_private.receivable_balance_adjustment_events",
+    "column_name": "action",
+    "type": "text"
+  },
+  {
+    "table_name": "finance_private.receivable_balance_adjustment_events",
+    "column_name": "kind",
+    "type": "text"
+  },
+  {
+    "table_name": "finance_private.receivable_balance_adjustment_events",
+    "column_name": "adjustment_id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "finance_private.receivable_balance_adjustment_events",
+    "column_name": "amount_cents",
+    "type": "bigint"
+  },
+  {
+    "table_name": "finance_private.receivable_balance_adjustment_events",
+    "column_name": "effective_on",
+    "type": "date"
+  },
+  {
+    "table_name": "finance_private.receivable_balance_adjustment_events",
+    "column_name": "request_id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "finance_private.receivable_balance_adjustment_events",
+    "column_name": "actor_id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "finance_private.receivable_balance_adjustment_events",
+    "column_name": "actor_name",
+    "type": "text"
+  },
+  {
+    "table_name": "finance_private.receivable_balance_adjustment_events",
+    "column_name": "reason",
+    "type": "text"
+  },
+  {
+    "table_name": "finance_private.receivable_balance_adjustment_events",
+    "column_name": "observation_id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "finance_private.receivable_balance_adjustment_events",
+    "column_name": "source_revision",
+    "type": "text"
+  },
+  {
+    "table_name": "finance_private.receivable_balance_adjustment_events",
+    "column_name": "source_snapshot",
+    "type": "jsonb"
+  },
+  {
+    "table_name": "finance_private.receivable_balance_adjustment_events",
+    "column_name": "payload_hash",
+    "type": "text"
+  },
+  {
+    "table_name": "finance_private.receivable_balance_adjustment_events",
+    "column_name": "result",
+    "type": "jsonb"
+  },
+  {
+    "table_name": "finance_private.receivable_balance_adjustment_events",
+    "column_name": "created_at",
+    "type": "timestamp with time zone"
+  },
+  {
+    "table_name": "finance_private.receivable_installment_allocations",
+    "column_name": "id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "finance_private.receivable_installment_allocations",
+    "column_name": "tenant_id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "finance_private.receivable_installment_allocations",
+    "column_name": "receivable_id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "finance_private.receivable_installment_allocations",
+    "column_name": "agreement_id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "finance_private.receivable_installment_allocations",
+    "column_name": "installment_id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "finance_private.receivable_installment_allocations",
+    "column_name": "action",
+    "type": "text"
+  },
+  {
+    "table_name": "finance_private.receivable_installment_allocations",
+    "column_name": "kind",
+    "type": "text"
+  },
+  {
+    "table_name": "finance_private.receivable_installment_allocations",
+    "column_name": "allocation_id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "finance_private.receivable_installment_allocations",
+    "column_name": "source_event_id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "finance_private.receivable_installment_allocations",
+    "column_name": "amount_cents",
+    "type": "bigint"
+  },
+  {
+    "table_name": "finance_private.receivable_installment_allocations",
+    "column_name": "created_at",
+    "type": "timestamp with time zone"
+  },
+  {
+    "table_name": "finance_private.unloading_origin_amendments",
+    "column_name": "id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "finance_private.unloading_origin_amendments",
+    "column_name": "tenant_id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "finance_private.unloading_origin_amendments",
+    "column_name": "charge_id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "finance_private.unloading_origin_amendments",
+    "column_name": "receivable_id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "finance_private.unloading_origin_amendments",
+    "column_name": "ordinal",
+    "type": "integer"
+  },
+  {
+    "table_name": "finance_private.unloading_origin_amendments",
+    "column_name": "previous_id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "finance_private.unloading_origin_amendments",
+    "column_name": "request_id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "finance_private.unloading_origin_amendments",
+    "column_name": "operation",
+    "type": "text"
+  },
+  {
+    "table_name": "finance_private.unloading_origin_amendments",
+    "column_name": "revision_before",
+    "type": "text"
+  },
+  {
+    "table_name": "finance_private.unloading_origin_amendments",
+    "column_name": "before_state",
+    "type": "jsonb"
+  },
+  {
+    "table_name": "finance_private.unloading_origin_amendments",
+    "column_name": "after_state",
+    "type": "jsonb"
+  },
+  {
+    "table_name": "finance_private.unloading_origin_amendments",
+    "column_name": "effective_on",
+    "type": "date"
+  },
+  {
+    "table_name": "finance_private.unloading_origin_amendments",
+    "column_name": "actor_id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "finance_private.unloading_origin_amendments",
+    "column_name": "actor_name",
+    "type": "text"
+  },
+  {
+    "table_name": "finance_private.unloading_origin_amendments",
+    "column_name": "reason",
+    "type": "text"
+  },
+  {
+    "table_name": "finance_private.unloading_origin_amendments",
+    "column_name": "evidence",
+    "type": "jsonb"
+  },
+  {
+    "table_name": "finance_private.unloading_origin_amendments",
+    "column_name": "created_at",
+    "type": "timestamp with time zone"
+  },
+  {
+    "table_name": "public.bank_accounts",
+    "column_name": "id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "public.bank_accounts",
+    "column_name": "tenant_id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "public.bank_accounts",
+    "column_name": "name",
+    "type": "text"
+  },
+  {
+    "table_name": "public.bank_accounts",
+    "column_name": "bank_name",
+    "type": "text"
+  },
+  {
+    "table_name": "public.bank_accounts",
+    "column_name": "bank_code",
+    "type": "text"
+  },
+  {
+    "table_name": "public.bank_accounts",
+    "column_name": "branch_number",
+    "type": "text"
+  },
+  {
+    "table_name": "public.bank_accounts",
+    "column_name": "account_number",
+    "type": "text"
+  },
+  {
+    "table_name": "public.bank_accounts",
+    "column_name": "account_type",
+    "type": "text"
+  },
+  {
+    "table_name": "public.bank_accounts",
+    "column_name": "pix_key",
+    "type": "text"
+  },
+  {
+    "table_name": "public.bank_accounts",
+    "column_name": "initial_balance",
+    "type": "numeric(14,2)"
+  },
+  {
+    "table_name": "public.bank_accounts",
+    "column_name": "active",
+    "type": "boolean"
+  },
+  {
+    "table_name": "public.bank_accounts",
+    "column_name": "created_by",
+    "type": "uuid"
+  },
+  {
+    "table_name": "public.bank_accounts",
+    "column_name": "created_at",
+    "type": "timestamp with time zone"
+  },
+  {
+    "table_name": "public.bank_accounts",
+    "column_name": "updated_at",
+    "type": "timestamp with time zone"
+  },
+  {
+    "table_name": "public.bank_transactions",
+    "column_name": "id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "public.bank_transactions",
+    "column_name": "tenant_id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "public.bank_transactions",
+    "column_name": "bank_account_id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "public.bank_transactions",
+    "column_name": "import_id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "public.bank_transactions",
+    "column_name": "posted_at",
+    "type": "timestamp with time zone"
+  },
+  {
+    "table_name": "public.bank_transactions",
+    "column_name": "description",
+    "type": "text"
+  },
+  {
+    "table_name": "public.bank_transactions",
+    "column_name": "normalized_description",
+    "type": "text"
+  },
+  {
+    "table_name": "public.bank_transactions",
+    "column_name": "amount",
+    "type": "numeric(14,2)"
+  },
+  {
+    "table_name": "public.bank_transactions",
+    "column_name": "transaction_type",
+    "type": "text"
+  },
+  {
+    "table_name": "public.bank_transactions",
+    "column_name": "external_id",
+    "type": "text"
+  },
+  {
+    "table_name": "public.bank_transactions",
+    "column_name": "document_number",
+    "type": "text"
+  },
+  {
+    "table_name": "public.bank_transactions",
+    "column_name": "counterparty_name",
+    "type": "text"
+  },
+  {
+    "table_name": "public.bank_transactions",
+    "column_name": "balance_after",
+    "type": "numeric(14,2)"
+  },
+  {
+    "table_name": "public.bank_transactions",
+    "column_name": "raw_payload",
+    "type": "jsonb"
+  },
+  {
+    "table_name": "public.bank_transactions",
+    "column_name": "normalized_key",
+    "type": "text"
+  },
+  {
+    "table_name": "public.bank_transactions",
+    "column_name": "reconciliation_status",
+    "type": "text"
+  },
+  {
+    "table_name": "public.bank_transactions",
+    "column_name": "created_at",
+    "type": "timestamp with time zone"
+  },
+  {
+    "table_name": "public.bank_transactions",
+    "column_name": "updated_at",
+    "type": "timestamp with time zone"
+  },
+  {
+    "table_name": "public.bank_transactions",
+    "column_name": "cost_center",
+    "type": "text"
+  },
+  {
+    "table_name": "public.client_invoices",
+    "column_name": "id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "public.client_invoices",
+    "column_name": "tenant_id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "public.client_invoices",
+    "column_name": "client_id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "public.client_invoices",
+    "column_name": "invoice_number",
+    "type": "text"
+  },
+  {
+    "table_name": "public.client_invoices",
+    "column_name": "sequence_number",
+    "type": "integer"
+  },
+  {
+    "table_name": "public.client_invoices",
+    "column_name": "installment_number",
+    "type": "integer"
+  },
+  {
+    "table_name": "public.client_invoices",
+    "column_name": "issue_date",
+    "type": "date"
+  },
+  {
+    "table_name": "public.client_invoices",
+    "column_name": "due_date",
+    "type": "date"
+  },
+  {
+    "table_name": "public.client_invoices",
+    "column_name": "gross_amount",
+    "type": "numeric(14,2)"
+  },
+  {
+    "table_name": "public.client_invoices",
+    "column_name": "discount_amount",
+    "type": "numeric(14,2)"
+  },
+  {
+    "table_name": "public.client_invoices",
+    "column_name": "interest_amount",
+    "type": "numeric(14,2)"
+  },
+  {
+    "table_name": "public.client_invoices",
+    "column_name": "total_amount",
+    "type": "numeric(14,2)"
+  },
+  {
+    "table_name": "public.client_invoices",
+    "column_name": "status",
+    "type": "text"
+  },
+  {
+    "table_name": "public.client_invoices",
+    "column_name": "notes",
+    "type": "text"
+  },
+  {
+    "table_name": "public.client_invoices",
+    "column_name": "payer_snapshot",
+    "type": "jsonb"
+  },
+  {
+    "table_name": "public.client_invoices",
+    "column_name": "company_snapshot",
+    "type": "jsonb"
+  },
+  {
+    "table_name": "public.client_invoices",
+    "column_name": "pdf_url",
+    "type": "text"
+  },
+  {
+    "table_name": "public.client_invoices",
+    "column_name": "sent_at",
+    "type": "timestamp with time zone"
+  },
+  {
+    "table_name": "public.client_invoices",
+    "column_name": "sent_channel",
+    "type": "text"
+  },
+  {
+    "table_name": "public.client_invoices",
+    "column_name": "sent_to",
+    "type": "text"
+  },
+  {
+    "table_name": "public.client_invoices",
+    "column_name": "receivable_id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "public.client_invoices",
+    "column_name": "cancelled_at",
+    "type": "timestamp with time zone"
+  },
+  {
+    "table_name": "public.client_invoices",
+    "column_name": "cancellation_reason",
+    "type": "text"
+  },
+  {
+    "table_name": "public.client_invoices",
+    "column_name": "created_at",
+    "type": "timestamp with time zone"
+  },
+  {
+    "table_name": "public.client_invoices",
+    "column_name": "updated_at",
+    "type": "timestamp with time zone"
+  },
+  {
+    "table_name": "public.client_invoices",
+    "column_name": "created_by",
+    "type": "uuid"
+  },
+  {
+    "table_name": "public.client_invoices",
+    "column_name": "updated_by",
+    "type": "uuid"
+  },
+  {
+    "table_name": "public.client_invoices",
+    "column_name": "edi_status",
+    "type": "text"
+  },
+  {
+    "table_name": "public.client_invoices",
+    "column_name": "last_edi_export_id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "public.client_invoices",
+    "column_name": "edi_generated_at",
+    "type": "timestamp with time zone"
+  },
+  {
+    "table_name": "public.client_invoices",
+    "column_name": "edi_sent_at",
+    "type": "timestamp with time zone"
+  },
+  {
+    "table_name": "public.client_invoices",
+    "column_name": "lifecycle_command_id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "public.client_invoices",
+    "column_name": "lifecycle_revision",
+    "type": "bigint"
+  },
+  {
+    "table_name": "public.clients",
+    "column_name": "id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "public.clients",
+    "column_name": "tenant_id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "public.clients",
+    "column_name": "company_name",
+    "type": "text"
+  },
+  {
+    "table_name": "public.clients",
+    "column_name": "legal_name",
+    "type": "text"
+  },
+  {
+    "table_name": "public.clients",
+    "column_name": "tax_id",
+    "type": "text"
+  },
+  {
+    "table_name": "public.clients",
+    "column_name": "contacts",
+    "type": "jsonb"
+  },
+  {
+    "table_name": "public.clients",
+    "column_name": "addresses",
+    "type": "jsonb"
+  },
+  {
+    "table_name": "public.clients",
+    "column_name": "service_notes",
+    "type": "text"
+  },
+  {
+    "table_name": "public.clients",
+    "column_name": "payment_notes",
+    "type": "text"
+  },
+  {
+    "table_name": "public.clients",
+    "column_name": "active",
+    "type": "boolean"
+  },
+  {
+    "table_name": "public.clients",
+    "column_name": "created_at",
+    "type": "timestamp with time zone"
+  },
+  {
+    "table_name": "public.clients",
+    "column_name": "updated_at",
+    "type": "timestamp with time zone"
+  },
+  {
+    "table_name": "public.clients",
+    "column_name": "created_by",
+    "type": "uuid"
+  },
+  {
+    "table_name": "public.clients",
+    "column_name": "updated_by",
+    "type": "uuid"
+  },
+  {
+    "table_name": "public.clients",
+    "column_name": "trade_name",
+    "type": "text"
+  },
+  {
+    "table_name": "public.clients",
+    "column_name": "person_type",
+    "type": "text"
+  },
+  {
+    "table_name": "public.clients",
+    "column_name": "state_registration",
+    "type": "text"
+  },
+  {
+    "table_name": "public.clients",
+    "column_name": "municipal_registration",
+    "type": "text"
+  },
+  {
+    "table_name": "public.clients",
+    "column_name": "ie_indicator",
+    "type": "text"
+  },
+  {
+    "table_name": "public.clients",
+    "column_name": "internal_code",
+    "type": "text"
+  },
+  {
+    "table_name": "public.clients",
+    "column_name": "sigla",
+    "type": "text"
+  },
+  {
+    "table_name": "public.clients",
+    "column_name": "category",
+    "type": "text"
+  },
+  {
+    "table_name": "public.clients",
+    "column_name": "cfop_client_type",
+    "type": "text"
+  },
+  {
+    "table_name": "public.clients",
+    "column_name": "tax_regime",
+    "type": "text"
+  },
+  {
+    "table_name": "public.clients",
+    "column_name": "payer_group",
+    "type": "text"
+  },
+  {
+    "table_name": "public.clients",
+    "column_name": "payer",
+    "type": "text"
+  },
+  {
+    "table_name": "public.clients",
+    "column_name": "freight_calc_type",
+    "type": "text"
+  },
+  {
+    "table_name": "public.clients",
+    "column_name": "cubage_factor",
+    "type": "numeric"
+  },
+  {
+    "table_name": "public.clients",
+    "column_name": "accounting_code_client",
+    "type": "text"
+  },
+  {
+    "table_name": "public.clients",
+    "column_name": "accounting_code_supplier",
+    "type": "text"
+  },
+  {
+    "table_name": "public.clients",
+    "column_name": "budget_group_client",
+    "type": "text"
+  },
+  {
+    "table_name": "public.clients",
+    "column_name": "budget_group_supplier",
+    "type": "text"
+  },
+  {
+    "table_name": "public.clients",
+    "column_name": "client_type",
+    "type": "text"
+  },
+  {
+    "table_name": "public.clients",
+    "column_name": "country_code",
+    "type": "text"
+  },
+  {
+    "table_name": "public.clients",
+    "column_name": "country_name",
+    "type": "text"
+  },
+  {
+    "table_name": "public.clients",
+    "column_name": "address_street",
+    "type": "text"
+  },
+  {
+    "table_name": "public.clients",
+    "column_name": "address_number",
+    "type": "text"
+  },
+  {
+    "table_name": "public.clients",
+    "column_name": "address_complement",
+    "type": "text"
+  },
+  {
+    "table_name": "public.clients",
+    "column_name": "address_neighborhood",
+    "type": "text"
+  },
+  {
+    "table_name": "public.clients",
+    "column_name": "address_city",
+    "type": "text"
+  },
+  {
+    "table_name": "public.clients",
+    "column_name": "address_state",
+    "type": "text"
+  },
+  {
+    "table_name": "public.clients",
+    "column_name": "address_zip",
+    "type": "text"
+  },
+  {
+    "table_name": "public.clients",
+    "column_name": "contact_name",
+    "type": "text"
+  },
+  {
+    "table_name": "public.clients",
+    "column_name": "email",
+    "type": "text"
+  },
+  {
+    "table_name": "public.clients",
+    "column_name": "phone",
+    "type": "text"
+  },
+  {
+    "table_name": "public.clients",
+    "column_name": "mobile",
+    "type": "text"
+  },
+  {
+    "table_name": "public.clients",
+    "column_name": "fax",
+    "type": "text"
+  },
+  {
+    "table_name": "public.clients",
+    "column_name": "blocked",
+    "type": "boolean"
+  },
+  {
+    "table_name": "public.clients",
+    "column_name": "billed",
+    "type": "boolean"
+  },
+  {
+    "table_name": "public.clients",
+    "column_name": "taxes_enabled",
+    "type": "boolean"
+  },
+  {
+    "table_name": "public.clients",
+    "column_name": "tax_code",
+    "type": "text"
+  },
+  {
+    "table_name": "public.clients",
+    "column_name": "tax_description",
+    "type": "text"
+  },
+  {
+    "table_name": "public.clients",
+    "column_name": "notes",
+    "type": "text"
+  },
+  {
+    "table_name": "public.clients",
+    "column_name": "address_city_ibge_code",
+    "type": "text"
+  },
+  {
+    "table_name": "public.clients",
+    "column_name": "address_country_code",
+    "type": "text"
+  },
+  {
+    "table_name": "public.clients",
+    "column_name": "address_country_name",
+    "type": "text"
+  },
+  {
+    "table_name": "public.clients",
+    "column_name": "provider_person_id",
+    "type": "text"
+  },
+  {
+    "table_name": "public.clients",
+    "column_name": "provider_person_sync_status",
+    "type": "text"
+  },
+  {
+    "table_name": "public.clients",
+    "column_name": "provider_person_synced_at",
+    "type": "timestamp with time zone"
+  },
+  {
+    "table_name": "public.clients",
+    "column_name": "provider_person_integration_account_id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "public.clients",
+    "column_name": "is_rural",
+    "type": "boolean"
+  },
+  {
+    "table_name": "public.clients",
+    "column_name": "rural_notes",
+    "type": "text"
+  },
+  {
+    "table_name": "public.clients",
+    "column_name": "rural_driver_instructions",
+    "type": "text"
+  },
+  {
+    "table_name": "public.clients",
+    "column_name": "rural_requires_contact",
+    "type": "boolean"
+  },
+  {
+    "table_name": "public.clients",
+    "column_name": "rural_contact_name",
+    "type": "text"
+  },
+  {
+    "table_name": "public.clients",
+    "column_name": "rural_contact_phone",
+    "type": "text"
+  },
+  {
+    "table_name": "public.clients",
+    "column_name": "rural_access_type",
+    "type": "text"
+  },
+  {
+    "table_name": "public.clients",
+    "column_name": "rural_delivery_difficulty",
+    "type": "text"
+  },
+  {
+    "table_name": "public.clients",
+    "column_name": "rural_updated_at",
+    "type": "timestamp with time zone"
+  },
+  {
+    "table_name": "public.clients",
+    "column_name": "is_client",
+    "type": "boolean"
+  },
+  {
+    "table_name": "public.clients",
+    "column_name": "is_supplier",
+    "type": "boolean"
+  },
+  {
+    "table_name": "public.clients",
+    "column_name": "registry_verified_at",
+    "type": "timestamp with time zone"
+  },
+  {
+    "table_name": "public.clients",
+    "column_name": "registry_source",
+    "type": "text"
+  },
+  {
+    "table_name": "public.clients",
+    "column_name": "registry_status",
+    "type": "text"
+  },
+  {
+    "table_name": "public.clients",
+    "column_name": "registry_profile_id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "public.clients",
+    "column_name": "workspace_id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "public.clients",
+    "column_name": "address_geocode_status",
+    "type": "text"
+  },
+  {
+    "table_name": "public.clients",
+    "column_name": "address_lat",
+    "type": "double precision"
+  },
+  {
+    "table_name": "public.clients",
+    "column_name": "address_lng",
+    "type": "double precision"
+  },
+  {
+    "table_name": "public.clients",
+    "column_name": "address_geocode_hash",
+    "type": "text"
+  },
+  {
+    "table_name": "public.clients",
+    "column_name": "address_geocode_provider",
+    "type": "text"
+  },
+  {
+    "table_name": "public.clients",
+    "column_name": "address_geocode_accuracy_m",
+    "type": "double precision"
+  },
+  {
+    "table_name": "public.clients",
+    "column_name": "address_geocode_confidence",
+    "type": "double precision"
+  },
+  {
+    "table_name": "public.clients",
+    "column_name": "address_geocoded_at",
+    "type": "timestamp with time zone"
+  },
+  {
+    "table_name": "public.clients",
+    "column_name": "address_geocoded_by",
+    "type": "uuid"
+  },
+  {
+    "table_name": "public.clients",
+    "column_name": "address_geocode_audit",
+    "type": "jsonb"
+  },
+  {
+    "table_name": "public.clients",
+    "column_name": "canonical_address_id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "public.closing_reports",
+    "column_name": "id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "public.closing_reports",
+    "column_name": "tenant_id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "public.closing_reports",
+    "column_name": "client_id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "public.closing_reports",
+    "column_name": "payer_client_id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "public.closing_reports",
+    "column_name": "closing_number",
+    "type": "text"
+  },
+  {
+    "table_name": "public.closing_reports",
+    "column_name": "title",
+    "type": "text"
+  },
+  {
+    "table_name": "public.closing_reports",
+    "column_name": "report_type",
+    "type": "text"
+  },
+  {
+    "table_name": "public.closing_reports",
+    "column_name": "report_model",
+    "type": "text"
+  },
+  {
+    "table_name": "public.closing_reports",
+    "column_name": "period_start",
+    "type": "date"
+  },
+  {
+    "table_name": "public.closing_reports",
+    "column_name": "period_end",
+    "type": "date"
+  },
+  {
+    "table_name": "public.closing_reports",
+    "column_name": "issue_date_start",
+    "type": "date"
+  },
+  {
+    "table_name": "public.closing_reports",
+    "column_name": "issue_date_end",
+    "type": "date"
+  },
+  {
+    "table_name": "public.closing_reports",
+    "column_name": "arrival_date_start",
+    "type": "date"
+  },
+  {
+    "table_name": "public.closing_reports",
+    "column_name": "arrival_date_end",
+    "type": "date"
+  },
+  {
+    "table_name": "public.closing_reports",
+    "column_name": "delivery_date_start",
+    "type": "date"
+  },
+  {
+    "table_name": "public.closing_reports",
+    "column_name": "delivery_date_end",
+    "type": "date"
+  },
+  {
+    "table_name": "public.closing_reports",
+    "column_name": "status",
+    "type": "text"
+  },
+  {
+    "table_name": "public.closing_reports",
+    "column_name": "payment_status",
+    "type": "text"
+  },
+  {
+    "table_name": "public.closing_reports",
+    "column_name": "invoice_status",
+    "type": "text"
+  },
+  {
+    "table_name": "public.closing_reports",
+    "column_name": "total_invoice_value",
+    "type": "numeric(14,2)"
+  },
+  {
+    "table_name": "public.closing_reports",
+    "column_name": "total_freight_value",
+    "type": "numeric(14,2)"
+  },
+  {
+    "table_name": "public.closing_reports",
+    "column_name": "total_weight_kg",
+    "type": "numeric(14,3)"
+  },
+  {
+    "table_name": "public.closing_reports",
+    "column_name": "total_volume",
+    "type": "numeric(14,3)"
+  },
+  {
+    "table_name": "public.closing_reports",
+    "column_name": "load_count",
+    "type": "integer"
+  },
+  {
+    "table_name": "public.closing_reports",
+    "column_name": "fiscal_document_count",
+    "type": "integer"
+  },
+  {
+    "table_name": "public.closing_reports",
+    "column_name": "cte_count",
+    "type": "integer"
+  },
+  {
+    "table_name": "public.closing_reports",
+    "column_name": "gross_amount",
+    "type": "numeric(14,2)"
+  },
+  {
+    "table_name": "public.closing_reports",
+    "column_name": "discount_amount",
+    "type": "numeric(14,2)"
+  },
+  {
+    "table_name": "public.closing_reports",
+    "column_name": "interest_amount",
+    "type": "numeric(14,2)"
+  },
+  {
+    "table_name": "public.closing_reports",
+    "column_name": "total_amount",
+    "type": "numeric(14,2)"
+  },
+  {
+    "table_name": "public.closing_reports",
+    "column_name": "expected_payment_date",
+    "type": "date"
+  },
+  {
+    "table_name": "public.closing_reports",
+    "column_name": "payment_date",
+    "type": "date"
+  },
+  {
+    "table_name": "public.closing_reports",
+    "column_name": "received_amount",
+    "type": "numeric(14,2)"
+  },
+  {
+    "table_name": "public.closing_reports",
+    "column_name": "open_amount",
+    "type": "numeric(14,2)"
+  },
+  {
+    "table_name": "public.closing_reports",
+    "column_name": "notes",
+    "type": "text"
+  },
+  {
+    "table_name": "public.closing_reports",
+    "column_name": "filters_snapshot",
+    "type": "jsonb"
+  },
+  {
+    "table_name": "public.closing_reports",
+    "column_name": "totals_snapshot",
+    "type": "jsonb"
+  },
+  {
+    "table_name": "public.closing_reports",
+    "column_name": "client_snapshot",
+    "type": "jsonb"
+  },
+  {
+    "table_name": "public.closing_reports",
+    "column_name": "company_snapshot",
+    "type": "jsonb"
+  },
+  {
+    "table_name": "public.closing_reports",
+    "column_name": "pdf_url",
+    "type": "text"
+  },
+  {
+    "table_name": "public.closing_reports",
+    "column_name": "excel_url",
+    "type": "text"
+  },
+  {
+    "table_name": "public.closing_reports",
+    "column_name": "csv_url",
+    "type": "text"
+  },
+  {
+    "table_name": "public.closing_reports",
+    "column_name": "client_invoice_id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "public.closing_reports",
+    "column_name": "receivable_id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "public.closing_reports",
+    "column_name": "doccob_export_id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "public.closing_reports",
+    "column_name": "sent_at",
+    "type": "timestamp with time zone"
+  },
+  {
+    "table_name": "public.closing_reports",
+    "column_name": "sent_to",
+    "type": "text"
+  },
+  {
+    "table_name": "public.closing_reports",
+    "column_name": "sent_channel",
+    "type": "text"
+  },
+  {
+    "table_name": "public.closing_reports",
+    "column_name": "closed_at",
+    "type": "timestamp with time zone"
+  },
+  {
+    "table_name": "public.closing_reports",
+    "column_name": "closed_by",
+    "type": "uuid"
+  },
+  {
+    "table_name": "public.closing_reports",
+    "column_name": "cancelled_at",
+    "type": "timestamp with time zone"
+  },
+  {
+    "table_name": "public.closing_reports",
+    "column_name": "cancellation_reason",
+    "type": "text"
+  },
+  {
+    "table_name": "public.closing_reports",
+    "column_name": "created_at",
+    "type": "timestamp with time zone"
+  },
+  {
+    "table_name": "public.closing_reports",
+    "column_name": "updated_at",
+    "type": "timestamp with time zone"
+  },
+  {
+    "table_name": "public.closing_reports",
+    "column_name": "created_by",
+    "type": "uuid"
+  },
+  {
+    "table_name": "public.closing_reports",
+    "column_name": "updated_by",
+    "type": "uuid"
+  },
+  {
+    "table_name": "public.closing_reports",
+    "column_name": "vehicle_plates_snapshot",
+    "type": "text[]"
+  },
+  {
+    "table_name": "public.closing_reports",
+    "column_name": "driver_names_snapshot",
+    "type": "text[]"
+  },
+  {
+    "table_name": "public.closing_reports",
+    "column_name": "total_km_driven",
+    "type": "numeric"
+  },
+  {
+    "table_name": "public.closing_reports",
+    "column_name": "total_liters",
+    "type": "numeric"
+  },
+  {
+    "table_name": "public.closing_reports",
+    "column_name": "total_fuel_cost",
+    "type": "numeric"
+  },
+  {
+    "table_name": "public.closing_reports",
+    "column_name": "avg_consumption_km_l",
+    "type": "numeric"
+  },
+  {
+    "table_name": "public.closing_reports",
+    "column_name": "lifecycle_revision",
+    "type": "bigint"
+  },
+  {
+    "table_name": "public.drivers",
+    "column_name": "id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "public.drivers",
+    "column_name": "tenant_id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "public.drivers",
+    "column_name": "name",
+    "type": "text"
+  },
+  {
+    "table_name": "public.drivers",
+    "column_name": "doc",
+    "type": "text"
+  },
+  {
+    "table_name": "public.drivers",
+    "column_name": "phone",
+    "type": "text"
+  },
+  {
+    "table_name": "public.drivers",
+    "column_name": "provider_person_id",
+    "type": "text"
+  },
+  {
+    "table_name": "public.drivers",
+    "column_name": "provider_person_sync_status",
+    "type": "text"
+  },
+  {
+    "table_name": "public.drivers",
+    "column_name": "active",
+    "type": "boolean"
+  },
+  {
+    "table_name": "public.drivers",
+    "column_name": "created_at",
+    "type": "timestamp with time zone"
+  },
+  {
+    "table_name": "public.drivers",
+    "column_name": "updated_at",
+    "type": "timestamp with time zone"
+  },
+  {
+    "table_name": "public.drivers",
+    "column_name": "created_by",
+    "type": "uuid"
+  },
+  {
+    "table_name": "public.drivers",
+    "column_name": "updated_by",
+    "type": "uuid"
+  },
+  {
+    "table_name": "public.drivers",
+    "column_name": "current_vehicle_id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "public.drivers",
+    "column_name": "driver_type",
+    "type": "text"
+  },
+  {
+    "table_name": "public.drivers",
+    "column_name": "sigla",
+    "type": "text"
+  },
+  {
+    "table_name": "public.drivers",
+    "column_name": "registration_date",
+    "type": "date"
+  },
+  {
+    "table_name": "public.drivers",
+    "column_name": "email",
+    "type": "text"
+  },
+  {
+    "table_name": "public.drivers",
+    "column_name": "supplier",
+    "type": "text"
+  },
+  {
+    "table_name": "public.drivers",
+    "column_name": "contact",
+    "type": "text"
+  },
+  {
+    "table_name": "public.drivers",
+    "column_name": "cpf",
+    "type": "text"
+  },
+  {
+    "table_name": "public.drivers",
+    "column_name": "cnh_number",
+    "type": "text"
+  },
+  {
+    "table_name": "public.drivers",
+    "column_name": "cnh_category",
+    "type": "text"
+  },
+  {
+    "table_name": "public.drivers",
+    "column_name": "cnh_expiry",
+    "type": "date"
+  },
+  {
+    "table_name": "public.drivers",
+    "column_name": "birth_date",
+    "type": "date"
+  },
+  {
+    "table_name": "public.drivers",
+    "column_name": "naturalidade",
+    "type": "text"
+  },
+  {
+    "table_name": "public.drivers",
+    "column_name": "naturalidade_uf",
+    "type": "text"
+  },
+  {
+    "table_name": "public.drivers",
+    "column_name": "nacionalidade",
+    "type": "text"
+  },
+  {
+    "table_name": "public.drivers",
+    "column_name": "sex",
+    "type": "text"
+  },
+  {
+    "table_name": "public.drivers",
+    "column_name": "skin_color",
+    "type": "text"
+  },
+  {
+    "table_name": "public.drivers",
+    "column_name": "eye_color",
+    "type": "text"
+  },
+  {
+    "table_name": "public.drivers",
+    "column_name": "hair_color",
+    "type": "text"
+  },
+  {
+    "table_name": "public.drivers",
+    "column_name": "distinguishing_marks",
+    "type": "text"
+  },
+  {
+    "table_name": "public.drivers",
+    "column_name": "weight_kg",
+    "type": "numeric"
+  },
+  {
+    "table_name": "public.drivers",
+    "column_name": "height_m",
+    "type": "numeric"
+  },
+  {
+    "table_name": "public.drivers",
+    "column_name": "marital_status",
+    "type": "text"
+  },
+  {
+    "table_name": "public.drivers",
+    "column_name": "spouse_name",
+    "type": "text"
+  },
+  {
+    "table_name": "public.drivers",
+    "column_name": "education",
+    "type": "text"
+  },
+  {
+    "table_name": "public.drivers",
+    "column_name": "father_name",
+    "type": "text"
+  },
+  {
+    "table_name": "public.drivers",
+    "column_name": "mother_name",
+    "type": "text"
+  },
+  {
+    "table_name": "public.drivers",
+    "column_name": "phone_secondary",
+    "type": "text"
+  },
+  {
+    "table_name": "public.drivers",
+    "column_name": "mobile",
+    "type": "text"
+  },
+  {
+    "table_name": "public.drivers",
+    "column_name": "fleet_type",
+    "type": "text"
+  },
+  {
+    "table_name": "public.drivers",
+    "column_name": "driver_kind_code",
+    "type": "text"
+  },
+  {
+    "table_name": "public.drivers",
+    "column_name": "address_street",
+    "type": "text"
+  },
+  {
+    "table_name": "public.drivers",
+    "column_name": "address_number",
+    "type": "text"
+  },
+  {
+    "table_name": "public.drivers",
+    "column_name": "address_complement",
+    "type": "text"
+  },
+  {
+    "table_name": "public.drivers",
+    "column_name": "address_neighborhood",
+    "type": "text"
+  },
+  {
+    "table_name": "public.drivers",
+    "column_name": "address_city",
+    "type": "text"
+  },
+  {
+    "table_name": "public.drivers",
+    "column_name": "address_state",
+    "type": "text"
+  },
+  {
+    "table_name": "public.drivers",
+    "column_name": "address_zip",
+    "type": "text"
+  },
+  {
+    "table_name": "public.drivers",
+    "column_name": "residence_type",
+    "type": "text"
+  },
+  {
+    "table_name": "public.drivers",
+    "column_name": "residence_since",
+    "type": "date"
+  },
+  {
+    "table_name": "public.drivers",
+    "column_name": "prev_address_street",
+    "type": "text"
+  },
+  {
+    "table_name": "public.drivers",
+    "column_name": "prev_address_number",
+    "type": "text"
+  },
+  {
+    "table_name": "public.drivers",
+    "column_name": "prev_address_complement",
+    "type": "text"
+  },
+  {
+    "table_name": "public.drivers",
+    "column_name": "prev_address_neighborhood",
+    "type": "text"
+  },
+  {
+    "table_name": "public.drivers",
+    "column_name": "prev_address_city",
+    "type": "text"
+  },
+  {
+    "table_name": "public.drivers",
+    "column_name": "prev_address_state",
+    "type": "text"
+  },
+  {
+    "table_name": "public.drivers",
+    "column_name": "prev_address_zip",
+    "type": "text"
+  },
+  {
+    "table_name": "public.drivers",
+    "column_name": "prev_residence_type",
+    "type": "text"
+  },
+  {
+    "table_name": "public.drivers",
+    "column_name": "prev_residence_duration",
+    "type": "text"
+  },
+  {
+    "table_name": "public.drivers",
+    "column_name": "emit_contract",
+    "type": "boolean"
+  },
+  {
+    "table_name": "public.drivers",
+    "column_name": "blocked",
+    "type": "boolean"
+  },
+  {
+    "table_name": "public.drivers",
+    "column_name": "commissioned",
+    "type": "boolean"
+  },
+  {
+    "table_name": "public.drivers",
+    "column_name": "mechanic",
+    "type": "boolean"
+  },
+  {
+    "table_name": "public.drivers",
+    "column_name": "romaneio_monitor_responsible",
+    "type": "boolean"
+  },
+  {
+    "table_name": "public.drivers",
+    "column_name": "notes",
+    "type": "text"
+  },
+  {
+    "table_name": "public.drivers",
+    "column_name": "rg",
+    "type": "text"
+  },
+  {
+    "table_name": "public.drivers",
+    "column_name": "rg_issuer",
+    "type": "text"
+  },
+  {
+    "table_name": "public.drivers",
+    "column_name": "rg_uf",
+    "type": "text"
+  },
+  {
+    "table_name": "public.drivers",
+    "column_name": "cnh_uf",
+    "type": "text"
+  },
+  {
+    "table_name": "public.drivers",
+    "column_name": "cnh_security_code",
+    "type": "text"
+  },
+  {
+    "table_name": "public.drivers",
+    "column_name": "renach",
+    "type": "text"
+  },
+  {
+    "table_name": "public.drivers",
+    "column_name": "cnh_issued_at",
+    "type": "date"
+  },
+  {
+    "table_name": "public.drivers",
+    "column_name": "first_license_date",
+    "type": "date"
+  },
+  {
+    "table_name": "public.drivers",
+    "column_name": "mope_expiry",
+    "type": "date"
+  },
+  {
+    "table_name": "public.drivers",
+    "column_name": "ctps",
+    "type": "text"
+  },
+  {
+    "table_name": "public.drivers",
+    "column_name": "ctps_series",
+    "type": "text"
+  },
+  {
+    "table_name": "public.drivers",
+    "column_name": "inps",
+    "type": "text"
+  },
+  {
+    "table_name": "public.drivers",
+    "column_name": "insc",
+    "type": "text"
+  },
+  {
+    "table_name": "public.drivers",
+    "column_name": "pis",
+    "type": "text"
+  },
+  {
+    "table_name": "public.drivers",
+    "column_name": "inss",
+    "type": "text"
+  },
+  {
+    "table_name": "public.drivers",
+    "column_name": "card_number",
+    "type": "text"
+  },
+  {
+    "table_name": "public.drivers",
+    "column_name": "pamcary_number",
+    "type": "text"
+  },
+  {
+    "table_name": "public.drivers",
+    "column_name": "pamcary_expiry",
+    "type": "date"
+  },
+  {
+    "table_name": "public.drivers",
+    "column_name": "served_region",
+    "type": "text"
+  },
+  {
+    "table_name": "public.drivers",
+    "column_name": "coop_number",
+    "type": "text"
+  },
+  {
+    "table_name": "public.drivers",
+    "column_name": "user_id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "public.drivers",
+    "column_name": "workspace_id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "public.finance_commands",
+    "column_name": "tenant_id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "public.finance_commands",
+    "column_name": "request_id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "public.finance_commands",
+    "column_name": "actor_id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "public.finance_commands",
+    "column_name": "action",
+    "type": "text"
+  },
+  {
+    "table_name": "public.finance_commands",
+    "column_name": "payload",
+    "type": "jsonb"
+  },
+  {
+    "table_name": "public.finance_commands",
+    "column_name": "result",
+    "type": "jsonb"
+  },
+  {
+    "table_name": "public.finance_commands",
+    "column_name": "created_at",
+    "type": "timestamp with time zone"
+  },
+  {
+    "table_name": "public.finance_customer_credits",
+    "column_name": "id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "public.finance_customer_credits",
+    "column_name": "tenant_id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "public.finance_customer_credits",
+    "column_name": "payer_id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "public.finance_customer_credits",
+    "column_name": "origin_id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "public.finance_customer_credits",
+    "column_name": "receivable_id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "public.finance_customer_credits",
+    "column_name": "payment_id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "public.finance_customer_credits",
+    "column_name": "bank_transaction_id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "public.finance_customer_credits",
+    "column_name": "observation_id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "public.finance_customer_credits",
+    "column_name": "amount_cents",
+    "type": "bigint"
+  },
+  {
+    "table_name": "public.finance_customer_credits",
+    "column_name": "evidence_level",
+    "type": "text"
+  },
+  {
+    "table_name": "public.finance_customer_credits",
+    "column_name": "receipt_snapshot",
+    "type": "jsonb"
+  },
+  {
+    "table_name": "public.finance_customer_credits",
+    "column_name": "created_by",
+    "type": "uuid"
+  },
+  {
+    "table_name": "public.finance_customer_credits",
+    "column_name": "created_at",
+    "type": "timestamp with time zone"
+  },
+  {
+    "table_name": "public.finance_events",
+    "column_name": "id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "public.finance_events",
+    "column_name": "tenant_id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "public.finance_events",
+    "column_name": "entity_type",
+    "type": "text"
+  },
+  {
+    "table_name": "public.finance_events",
+    "column_name": "entity_id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "public.finance_events",
+    "column_name": "action",
+    "type": "text"
+  },
+  {
+    "table_name": "public.finance_events",
+    "column_name": "actor_id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "public.finance_events",
+    "column_name": "actor_name",
+    "type": "text"
+  },
+  {
+    "table_name": "public.finance_events",
+    "column_name": "reason",
+    "type": "text"
+  },
+  {
+    "table_name": "public.finance_events",
+    "column_name": "before_data",
+    "type": "jsonb"
+  },
+  {
+    "table_name": "public.finance_events",
+    "column_name": "after_data",
+    "type": "jsonb"
+  },
+  {
+    "table_name": "public.finance_events",
+    "column_name": "created_at",
+    "type": "timestamp with time zone"
+  },
+  {
+    "table_name": "public.finance_expense_allocations",
+    "column_name": "id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "public.finance_expense_allocations",
+    "column_name": "tenant_id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "public.finance_expense_allocations",
+    "column_name": "expense_id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "public.finance_expense_allocations",
+    "column_name": "movement_id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "public.finance_expense_allocations",
+    "column_name": "amount_cents",
+    "type": "bigint"
+  },
+  {
+    "table_name": "public.finance_expense_allocations",
+    "column_name": "created_by",
+    "type": "uuid"
+  },
+  {
+    "table_name": "public.finance_expense_allocations",
+    "column_name": "created_at",
+    "type": "timestamp with time zone"
+  },
+  {
+    "table_name": "public.finance_fiscal_observations",
+    "column_name": "id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "public.finance_fiscal_observations",
+    "column_name": "tenant_id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "public.finance_fiscal_observations",
+    "column_name": "observed_order",
+    "type": "bigint"
+  },
+  {
+    "table_name": "public.finance_fiscal_observations",
+    "column_name": "emission_id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "public.finance_fiscal_observations",
+    "column_name": "snapshot_hash",
+    "type": "text"
+  },
+  {
+    "table_name": "public.finance_fiscal_observations",
+    "column_name": "snapshot",
+    "type": "jsonb"
+  },
+  {
+    "table_name": "public.finance_fiscal_observations",
+    "column_name": "observed_by",
+    "type": "uuid"
+  },
+  {
+    "table_name": "public.finance_fiscal_observations",
+    "column_name": "created_at",
+    "type": "timestamp with time zone"
+  },
+  {
+    "table_name": "public.finance_fiscal_receivable_origins",
+    "column_name": "id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "public.finance_fiscal_receivable_origins",
+    "column_name": "tenant_id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "public.finance_fiscal_receivable_origins",
+    "column_name": "doc_type",
+    "type": "text"
+  },
+  {
+    "table_name": "public.finance_fiscal_receivable_origins",
+    "column_name": "source_id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "public.finance_fiscal_receivable_origins",
+    "column_name": "fiscal_identity",
+    "type": "text"
+  },
+  {
+    "table_name": "public.finance_fiscal_receivable_origins",
+    "column_name": "emission_id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "public.finance_fiscal_receivable_origins",
+    "column_name": "receivable_id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "public.finance_fiscal_receivable_origins",
+    "column_name": "observation_id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "public.finance_fiscal_receivable_origins",
+    "column_name": "state",
+    "type": "text"
+  },
+  {
+    "table_name": "public.finance_fiscal_receivable_origins",
+    "column_name": "basis",
+    "type": "jsonb"
+  },
+  {
+    "table_name": "public.finance_fiscal_receivable_origins",
+    "column_name": "created_at",
+    "type": "timestamp with time zone"
+  },
+  {
+    "table_name": "public.finance_fiscal_receivable_origins",
+    "column_name": "updated_at",
+    "type": "timestamp with time zone"
+  },
+  {
+    "table_name": "public.finance_movements",
+    "column_name": "id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "public.finance_movements",
+    "column_name": "tenant_id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "public.finance_movements",
+    "column_name": "bank_account_id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "public.finance_movements",
+    "column_name": "direction",
+    "type": "text"
+  },
+  {
+    "table_name": "public.finance_movements",
+    "column_name": "nature",
+    "type": "text"
+  },
+  {
+    "table_name": "public.finance_movements",
+    "column_name": "amount_cents",
+    "type": "bigint"
+  },
+  {
+    "table_name": "public.finance_movements",
+    "column_name": "occurred_on",
+    "type": "date"
+  },
+  {
+    "table_name": "public.finance_movements",
+    "column_name": "description",
+    "type": "text"
+  },
+  {
+    "table_name": "public.finance_movements",
+    "column_name": "beneficiary_name",
+    "type": "text"
+  },
+  {
+    "table_name": "public.finance_movements",
+    "column_name": "beneficiary_document",
+    "type": "text"
+  },
+  {
+    "table_name": "public.finance_movements",
+    "column_name": "driver_id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "public.finance_movements",
+    "column_name": "bank_reference",
+    "type": "text"
+  },
+  {
+    "table_name": "public.finance_movements",
+    "column_name": "receipt_path",
+    "type": "text"
+  },
+  {
+    "table_name": "public.finance_movements",
+    "column_name": "created_by",
+    "type": "uuid"
+  },
+  {
+    "table_name": "public.finance_movements",
+    "column_name": "created_at",
+    "type": "timestamp with time zone"
+  },
+  {
+    "table_name": "public.finance_movements",
+    "column_name": "receipt_evidence",
+    "type": "jsonb"
+  },
+  {
+    "table_name": "public.finance_movements",
+    "column_name": "cost_center_id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "public.finance_movements",
+    "column_name": "cost_center_name",
+    "type": "text"
+  },
+  {
+    "table_name": "public.finance_payable_link_reversals",
+    "column_name": "id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "public.finance_payable_link_reversals",
+    "column_name": "tenant_id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "public.finance_payable_link_reversals",
+    "column_name": "link_id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "public.finance_payable_link_reversals",
+    "column_name": "created_by",
+    "type": "uuid"
+  },
+  {
+    "table_name": "public.finance_payable_link_reversals",
+    "column_name": "actor_name",
+    "type": "text"
+  },
+  {
+    "table_name": "public.finance_payable_link_reversals",
+    "column_name": "reason",
+    "type": "text"
+  },
+  {
+    "table_name": "public.finance_payable_link_reversals",
+    "column_name": "created_at",
+    "type": "timestamp with time zone"
+  },
+  {
+    "table_name": "public.finance_payable_movement_links",
+    "column_name": "id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "public.finance_payable_movement_links",
+    "column_name": "tenant_id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "public.finance_payable_movement_links",
+    "column_name": "movement_id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "public.finance_payable_movement_links",
+    "column_name": "payable_id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "public.finance_payable_movement_links",
+    "column_name": "payment_id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "public.finance_payable_movement_links",
+    "column_name": "amount_cents",
+    "type": "bigint"
+  },
+  {
+    "table_name": "public.finance_payable_movement_links",
+    "column_name": "created_by",
+    "type": "uuid"
+  },
+  {
+    "table_name": "public.finance_payable_movement_links",
+    "column_name": "created_at",
+    "type": "timestamp with time zone"
+  },
+  {
+    "table_name": "public.finance_payable_movement_links",
+    "column_name": "origin",
+    "type": "text"
+  },
+  {
+    "table_name": "public.finance_payable_movement_links",
+    "column_name": "reason",
+    "type": "text"
+  },
+  {
+    "table_name": "public.finance_payable_movement_links",
+    "column_name": "actor_name",
+    "type": "text"
+  },
+  {
+    "table_name": "public.finance_payable_movement_links",
+    "column_name": "source_snapshot",
+    "type": "jsonb"
+  },
+  {
+    "table_name": "public.finance_receipt_allocation_corrections",
+    "column_name": "id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "public.finance_receipt_allocation_corrections",
+    "column_name": "tenant_id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "public.finance_receipt_allocation_corrections",
+    "column_name": "payment_id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "public.finance_receipt_allocation_corrections",
+    "column_name": "receivable_id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "public.finance_receipt_allocation_corrections",
+    "column_name": "movement_id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "public.finance_receipt_allocation_corrections",
+    "column_name": "request_id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "public.finance_receipt_allocation_corrections",
+    "column_name": "actor_id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "public.finance_receipt_allocation_corrections",
+    "column_name": "actor_name",
+    "type": "text"
+  },
+  {
+    "table_name": "public.finance_receipt_allocation_corrections",
+    "column_name": "reason",
+    "type": "text"
+  },
+  {
+    "table_name": "public.finance_receipt_allocation_corrections",
+    "column_name": "created_at",
+    "type": "timestamp with time zone"
+  },
+  {
+    "table_name": "public.finance_settlement_link_reversals",
+    "column_name": "id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "public.finance_settlement_link_reversals",
+    "column_name": "tenant_id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "public.finance_settlement_link_reversals",
+    "column_name": "link_id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "public.finance_settlement_link_reversals",
+    "column_name": "created_by",
+    "type": "uuid"
+  },
+  {
+    "table_name": "public.finance_settlement_link_reversals",
+    "column_name": "actor_name",
+    "type": "text"
+  },
+  {
+    "table_name": "public.finance_settlement_link_reversals",
+    "column_name": "reason",
+    "type": "text"
+  },
+  {
+    "table_name": "public.finance_settlement_link_reversals",
+    "column_name": "created_at",
+    "type": "timestamp with time zone"
+  },
+  {
+    "table_name": "public.finance_settlement_movement_links",
+    "column_name": "id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "public.finance_settlement_movement_links",
+    "column_name": "tenant_id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "public.finance_settlement_movement_links",
+    "column_name": "settlement_id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "public.finance_settlement_movement_links",
+    "column_name": "payment_id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "public.finance_settlement_movement_links",
+    "column_name": "movement_id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "public.finance_settlement_movement_links",
+    "column_name": "amount_cents",
+    "type": "bigint"
+  },
+  {
+    "table_name": "public.finance_settlement_movement_links",
+    "column_name": "created_by",
+    "type": "uuid"
+  },
+  {
+    "table_name": "public.finance_settlement_movement_links",
+    "column_name": "created_at",
+    "type": "timestamp with time zone"
+  },
+  {
+    "table_name": "public.finance_unloading_charges",
+    "column_name": "id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "public.finance_unloading_charges",
+    "column_name": "tenant_id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "public.finance_unloading_charges",
+    "column_name": "delivery_stop_id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "public.finance_unloading_charges",
+    "column_name": "recorded_stop_id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "public.finance_unloading_charges",
+    "column_name": "supplier_id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "public.finance_unloading_charges",
+    "column_name": "amount_cents",
+    "type": "bigint"
+  },
+  {
+    "table_name": "public.finance_unloading_charges",
+    "column_name": "occurred_on",
+    "type": "date"
+  },
+  {
+    "table_name": "public.finance_unloading_charges",
+    "column_name": "receipt_path",
+    "type": "text"
+  },
+  {
+    "table_name": "public.finance_unloading_charges",
+    "column_name": "receivable_id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "public.finance_unloading_charges",
+    "column_name": "source_snapshot",
+    "type": "jsonb"
+  },
+  {
+    "table_name": "public.finance_unloading_charges",
+    "column_name": "created_by",
+    "type": "uuid"
+  },
+  {
+    "table_name": "public.finance_unloading_charges",
+    "column_name": "created_at",
+    "type": "timestamp with time zone"
+  },
+  {
+    "table_name": "public.finance_unloading_charges",
+    "column_name": "receipt_evidence",
+    "type": "jsonb"
+  },
+  {
+    "table_name": "public.hub_fiscal_emissions",
+    "column_name": "id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "public.hub_fiscal_emissions",
+    "column_name": "tenant_id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "public.hub_fiscal_emissions",
+    "column_name": "doc_type",
+    "type": "text"
+  },
+  {
+    "table_name": "public.hub_fiscal_emissions",
+    "column_name": "environment",
+    "type": "text"
+  },
+  {
+    "table_name": "public.hub_fiscal_emissions",
+    "column_name": "emitter_cnpj",
+    "type": "text"
+  },
+  {
+    "table_name": "public.hub_fiscal_emissions",
+    "column_name": "external_id",
+    "type": "text"
+  },
+  {
+    "table_name": "public.hub_fiscal_emissions",
+    "column_name": "id_integracao",
+    "type": "text"
+  },
+  {
+    "table_name": "public.hub_fiscal_emissions",
+    "column_name": "hub_document_id",
+    "type": "text"
+  },
+  {
+    "table_name": "public.hub_fiscal_emissions",
+    "column_name": "plugnotas_id",
+    "type": "text"
+  },
+  {
+    "table_name": "public.hub_fiscal_emissions",
+    "column_name": "status",
+    "type": "text"
+  },
+  {
+    "table_name": "public.hub_fiscal_emissions",
+    "column_name": "plugnotas_status",
+    "type": "text"
+  },
+  {
+    "table_name": "public.hub_fiscal_emissions",
+    "column_name": "access_key",
+    "type": "text"
+  },
+  {
+    "table_name": "public.hub_fiscal_emissions",
+    "column_name": "authorization_protocol",
+    "type": "text"
+  },
+  {
+    "table_name": "public.hub_fiscal_emissions",
+    "column_name": "number",
+    "type": "text"
+  },
+  {
+    "table_name": "public.hub_fiscal_emissions",
+    "column_name": "series",
+    "type": "text"
+  },
+  {
+    "table_name": "public.hub_fiscal_emissions",
+    "column_name": "c_stat",
+    "type": "integer"
+  },
+  {
+    "table_name": "public.hub_fiscal_emissions",
+    "column_name": "message",
+    "type": "text"
+  },
+  {
+    "table_name": "public.hub_fiscal_emissions",
+    "column_name": "pdf_url",
+    "type": "text"
+  },
+  {
+    "table_name": "public.hub_fiscal_emissions",
+    "column_name": "xml_url",
+    "type": "text"
+  },
+  {
+    "table_name": "public.hub_fiscal_emissions",
+    "column_name": "fiscal_document_id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "public.hub_fiscal_emissions",
+    "column_name": "cte_document_id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "public.hub_fiscal_emissions",
+    "column_name": "nfse_document_id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "public.hub_fiscal_emissions",
+    "column_name": "request_payload",
+    "type": "jsonb"
+  },
+  {
+    "table_name": "public.hub_fiscal_emissions",
+    "column_name": "last_response",
+    "type": "jsonb"
+  },
+  {
+    "table_name": "public.hub_fiscal_emissions",
+    "column_name": "last_callback",
+    "type": "jsonb"
+  },
+  {
+    "table_name": "public.hub_fiscal_emissions",
+    "column_name": "cancel_reason",
+    "type": "text"
+  },
+  {
+    "table_name": "public.hub_fiscal_emissions",
+    "column_name": "cancelled_at",
+    "type": "timestamp with time zone"
+  },
+  {
+    "table_name": "public.hub_fiscal_emissions",
+    "column_name": "sync_attempts",
+    "type": "integer"
+  },
+  {
+    "table_name": "public.hub_fiscal_emissions",
+    "column_name": "last_synced_at",
+    "type": "timestamp with time zone"
+  },
+  {
+    "table_name": "public.hub_fiscal_emissions",
+    "column_name": "created_by",
+    "type": "uuid"
+  },
+  {
+    "table_name": "public.hub_fiscal_emissions",
+    "column_name": "created_at",
+    "type": "timestamp with time zone"
+  },
+  {
+    "table_name": "public.hub_fiscal_emissions",
+    "column_name": "updated_at",
+    "type": "timestamp with time zone"
+  },
+  {
+    "table_name": "public.hub_fiscal_emissions",
+    "column_name": "emitter_id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "public.hub_fiscal_emissions",
+    "column_name": "insurer_name",
+    "type": "text"
+  },
+  {
+    "table_name": "public.hub_fiscal_emissions",
+    "column_name": "insurer_cnpj",
+    "type": "text"
+  },
+  {
+    "table_name": "public.hub_fiscal_emissions",
+    "column_name": "insurer_policy",
+    "type": "text"
+  },
+  {
+    "table_name": "public.hub_fiscal_emissions",
+    "column_name": "insurer_endorsement",
+    "type": "text"
+  },
+  {
+    "table_name": "public.hub_fiscal_emissions",
+    "column_name": "insured_amount",
+    "type": "numeric"
+  },
+  {
+    "table_name": "public.hub_fiscal_emissions",
+    "column_name": "insurance_premium",
+    "type": "numeric"
+  },
+  {
+    "table_name": "public.hub_fiscal_emissions",
+    "column_name": "dispatch_key",
+    "type": "text"
+  },
+  {
+    "table_name": "public.hub_fiscal_emissions",
+    "column_name": "dispatch_state",
+    "type": "text"
+  },
+  {
+    "table_name": "public.hub_fiscal_emissions",
+    "column_name": "dispatch_reconciliation",
+    "type": "jsonb"
+  },
+  {
+    "table_name": "public.hub_fiscal_emissions",
+    "column_name": "provider_document_version",
+    "type": "bigint"
+  },
+  {
+    "table_name": "public.hub_fiscal_emissions",
+    "column_name": "provider_occurred_at",
+    "type": "timestamp with time zone"
+  },
+  {
+    "table_name": "public.hub_fiscal_emissions",
+    "column_name": "provider_effect_id",
+    "type": "text"
+  },
+  {
+    "table_name": "public.hub_fiscal_emissions",
+    "column_name": "load_manifest_id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "public.hub_fiscal_emissions",
+    "column_name": "archived_cte_document_id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "public.receivable_payment_reversals",
+    "column_name": "id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "public.receivable_payment_reversals",
+    "column_name": "tenant_id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "public.receivable_payment_reversals",
+    "column_name": "receivable_id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "public.receivable_payment_reversals",
+    "column_name": "payment_id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "public.receivable_payment_reversals",
+    "column_name": "bank_transaction_id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "public.receivable_payment_reversals",
+    "column_name": "financial_command_id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "public.receivable_payment_reversals",
+    "column_name": "amount",
+    "type": "numeric(14,2)"
+  },
+  {
+    "table_name": "public.receivable_payment_reversals",
+    "column_name": "effective_at",
+    "type": "timestamp with time zone"
+  },
+  {
+    "table_name": "public.receivable_payment_reversals",
+    "column_name": "reason",
+    "type": "text"
+  },
+  {
+    "table_name": "public.receivable_payment_reversals",
+    "column_name": "created_by",
+    "type": "uuid"
+  },
+  {
+    "table_name": "public.receivable_payment_reversals",
+    "column_name": "created_at",
+    "type": "timestamp with time zone"
+  },
+  {
+    "table_name": "public.receivables",
+    "column_name": "id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "public.receivables",
+    "column_name": "tenant_id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "public.receivables",
+    "column_name": "order_id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "public.receivables",
+    "column_name": "fiscal_document_id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "public.receivables",
+    "column_name": "load_id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "public.receivables",
+    "column_name": "client_id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "public.receivables",
+    "column_name": "description",
+    "type": "text"
+  },
+  {
+    "table_name": "public.receivables",
+    "column_name": "amount",
+    "type": "numeric"
+  },
+  {
+    "table_name": "public.receivables",
+    "column_name": "status",
+    "type": "text"
+  },
+  {
+    "table_name": "public.receivables",
+    "column_name": "due_date",
+    "type": "date"
+  },
+  {
+    "table_name": "public.receivables",
+    "column_name": "received_at",
+    "type": "timestamp with time zone"
+  },
+  {
+    "table_name": "public.receivables",
+    "column_name": "received_amount",
+    "type": "numeric"
+  },
+  {
+    "table_name": "public.receivables",
+    "column_name": "invoice_number",
+    "type": "text"
+  },
+  {
+    "table_name": "public.receivables",
+    "column_name": "notes",
+    "type": "text"
+  },
+  {
+    "table_name": "public.receivables",
+    "column_name": "created_at",
+    "type": "timestamp with time zone"
+  },
+  {
+    "table_name": "public.receivables",
+    "column_name": "updated_at",
+    "type": "timestamp with time zone"
+  },
+  {
+    "table_name": "public.receivables",
+    "column_name": "created_by",
+    "type": "uuid"
+  },
+  {
+    "table_name": "public.receivables",
+    "column_name": "updated_by",
+    "type": "uuid"
+  },
+  {
+    "table_name": "public.receivables",
+    "column_name": "client_invoice_id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "public.receivables",
+    "column_name": "closing_report_id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "public.receivables",
+    "column_name": "cost_center",
+    "type": "text"
+  },
+  {
+    "table_name": "public.receivables",
+    "column_name": "cte_document_id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "public.receivables_payments",
+    "column_name": "id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "public.receivables_payments",
+    "column_name": "tenant_id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "public.receivables_payments",
+    "column_name": "receivable_id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "public.receivables_payments",
+    "column_name": "amount",
+    "type": "numeric"
+  },
+  {
+    "table_name": "public.receivables_payments",
+    "column_name": "received_at",
+    "type": "timestamp with time zone"
+  },
+  {
+    "table_name": "public.receivables_payments",
+    "column_name": "bank_account_id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "public.receivables_payments",
+    "column_name": "method",
+    "type": "text"
+  },
+  {
+    "table_name": "public.receivables_payments",
+    "column_name": "notes",
+    "type": "text"
+  },
+  {
+    "table_name": "public.receivables_payments",
+    "column_name": "attachment_url",
+    "type": "text"
+  },
+  {
+    "table_name": "public.receivables_payments",
+    "column_name": "bank_transaction_id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "public.receivables_payments",
+    "column_name": "created_by",
+    "type": "uuid"
+  },
+  {
+    "table_name": "public.receivables_payments",
+    "column_name": "created_at",
+    "type": "timestamp with time zone"
+  },
+  {
+    "table_name": "public.receivables_payments",
+    "column_name": "cost_center",
+    "type": "text"
+  },
+  {
+    "table_name": "public.receivables_payments",
+    "column_name": "financial_command_id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "public.tenant_memberships",
+    "column_name": "id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "public.tenant_memberships",
+    "column_name": "tenant_id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "public.tenant_memberships",
+    "column_name": "user_id",
+    "type": "uuid"
+  },
+  {
+    "table_name": "public.tenant_memberships",
+    "column_name": "role",
+    "type": "app_role"
+  },
+  {
+    "table_name": "public.tenant_memberships",
+    "column_name": "active",
+    "type": "boolean"
+  },
+  {
+    "table_name": "public.tenant_memberships",
+    "column_name": "created_at",
+    "type": "timestamp with time zone"
+  },
+  {
+    "table_name": "public.tenant_memberships",
+    "column_name": "updated_at",
+    "type": "timestamp with time zone"
+  }
+]

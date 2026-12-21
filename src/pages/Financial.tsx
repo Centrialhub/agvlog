@@ -15,7 +15,8 @@ import { Input } from '@/components/ui/input';
 import { SearchableSelect } from '@/components/ui/searchable-select';
 import { useTenant } from '@/hooks/useTenant';
 import { useAuth } from '@/hooks/useAuth';
-import { useClients } from '@/hooks/useClients';
+import { useFinanceContractors } from '@/hooks/useFinanceContractors';
+import { FinanceContractorsPanel } from '@/components/financial/FinanceContractorsPanel';
 import { useCostCenters } from '@/hooks/useCostCenters';
 import { useReceivablePortfolio } from '@/hooks/useReceivablePortfolio';
 import { useRecordedCostSummary } from '@/hooks/useRecordedCostSummary';
@@ -54,7 +55,7 @@ function FinancialWorkspace() {
   const { currentTenant } = useTenant();
   const { user } = useAuth();
   const navigate = useNavigate();
-  const { data: clients = [] } = useClients();
+  const { data: clients = [] } = useFinanceContractors();
   const { fullData: centers = [] } = useCostCenters();
   const [draft, setDraft] = useState<Filters>(initial);
   const [filters, setFilters] = useState<Filters>(initial);
@@ -144,9 +145,9 @@ function FinancialWorkspace() {
             <Input className="min-h-10 min-w-0" type="date" min={draft.from || undefined} value={draft.to} onChange={event => setDraft({ ...draft, to: event.target.value })} />
           </label>
           <div className="min-w-0 space-y-1 text-sm font-medium">
-            <span className="text-sm font-medium">Cliente — carteira e fiscal</span>
+            <span className="text-sm font-medium">Cliente contratante — carteira e fiscal</span>
             <SearchableSelect
-              ariaLabel="Cliente — carteira e fiscal"
+              ariaLabel="Cliente contratante — carteira e fiscal"
               options={clientOptions}
               value={draft.client}
               onChange={client => setDraft({ ...draft, client })}
@@ -199,6 +200,9 @@ function FinancialWorkspace() {
           <Button className="min-h-11" type="button" variant="outline" onClick={() => { setDraft(initial); setFilters(initial); }}>Limpar filtros</Button>
         </div>
       </form>
+
+      {currentTenant && user && <FinanceContractorsPanel key={`contractors:${currentTenant.id}:${user.id}`} tenant={currentTenant.id} actor={user.id} from={bounds.from} to={bounds.to}
+        onSelect={client => { setDraft(value => ({ ...value, client })); setFilters(value => ({ ...value, client })); }} />}
 
       {currentTenant && user && <FinanceManagementDashboard key={`${currentTenant.id}:${user.id}`} tenant={currentTenant.id} actor={user.id} company={currentTenant.name} from={bounds.from} to={bounds.to} client={bounds.client} clientLabel={clients.find(client => client.id === bounds.client)?.company_name} costCenterLabel={filters.costCenter === 'unassigned' ? 'Sem centro de custo' : filters.costCenter === 'all' ? 'Todos' : centers.find(center => center.id === filters.costCenter)?.name || 'Centro selecionado'} portfolio={portfolio} costs={costs} fiscal={fiscal} />}
       <FinanceSection title="Cruzamento por viagem e faturamento" description="Confira CT-es, títulos, despesas e acertos vinculados às viagens, incluindo vínculos que precisam de revisão.">
