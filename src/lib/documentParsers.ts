@@ -17,10 +17,12 @@ import { normalizeNfeAccessKey } from './fiscalDocuments/nfeAccessKey';
  * Para adicionar/ajustar padrões, basta editar este array.
  */
 export const CLIENT_LOAD_OBSERVATION_RULES: Array<{ id: string; label: string; pattern: RegExp }> = [
+  // Número explicitamente identificado como carga, inclusive "NroCarga".
+  { id: 'numero_carga', label: 'Número da carga', pattern: /\b(?:nro\.?|nr\.?|n[úu]mero|n[º°o.]?)\s*(?:da\s+)?carga\b[:\s#nº°.-]*([A-Za-z0-9][A-Za-z0-9/-]{0,30})/i },
   // "Pedido de Carga: 12345" / "Ped. Carga 12345"
   { id: 'pedido_carga',  label: 'Pedido de Carga',     pattern: /(?:pedido|ped\.?)\s*(?:de\s*)?carga[:\s#nº°.-]*([A-Za-z0-9][A-Za-z0-9/-]{0,30})/i },
   // "Nº Carga 12345" / "Carga: 12345" / "CARGA Nº 12345"
-  { id: 'carga',         label: 'Carga (genérico)',    pattern: /(?:n[ºo°.]?\s*)?carga[:\s#nº°.-]*([A-Za-z0-9][A-Za-z0-9/-]{0,30})/i },
+  { id: 'carga',         label: 'Carga (genérico)',    pattern: /\b(?:n[ºo°.]?\s*)?carga\b[:\s#nº°.-]*([A-Za-z0-9][A-Za-z0-9/-]{0,30})/i },
   // "OC 12345" / "OC: 12345" / "Ordem de Coleta 12345"
   { id: 'oc',            label: 'Ordem de Coleta (OC)',pattern: /\b(?:oc|ordem\s+de\s+coleta)[:\s#nº°.-]*([A-Za-z0-9][A-Za-z0-9/-]{0,30})/i },
   // "OS 12345" / "Ordem de Serviço 12345"
@@ -248,8 +250,11 @@ function extractClientLoad(
   // Source 2: observação livre via regras configuráveis
   const obsExtraction = extractClientLoadFromObservation(observation);
   const obsCandidate = obsExtraction.value;
-  // Prefere o mais específico (mais longo); empate vai para observação.
-  if (obsCandidate && obsCandidate.length >= xPedCandidate.length) {
+  // xPed identifies a purchase order, not necessarily the shipper's load.
+  // An explicitly labelled load wins by meaning, never by string length.
+  const explicitLoad = ['numero_carga', 'pedido_carga', 'carga', 'romaneio', 'manifesto'].includes(obsExtraction.ruleId || '')
+    && /[0-9]/.test(obsCandidate);
+  if (obsCandidate && (explicitLoad || !xPedCandidate)) {
     return {
       clientLoadNumber: obsCandidate,
       clientLoadSource: 'observation',
