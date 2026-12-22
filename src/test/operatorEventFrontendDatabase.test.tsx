@@ -62,6 +62,17 @@ const values=()=>({event_type:'other',severity:'medium',description:'Ocorrência
  visible_to_client:true,client_action_required:true,...defaultEventBindings(trip,stop)});
 
 describe('operator occurrence frontend backed by the real SQL commands',{timeout:20000},()=>{
+ it('persists an invoice occurrence with the form bindings without changing the document or inventing an outcome',async()=>{
+  const before=(await db.query('select to_jsonb(f) data from fiscal_documents f where id=$1',[i.doc])).rows[0];
+  const hook=renderHook(()=>useCreateOperationalEvent(),{wrapper});let created:Record<string,unknown>={};
+  await act(async()=>{created=await hook.result.current.mutateAsync({event_type:'missing_goods',severity:'medium',
+   description:'Conferir mercadoria da nota selecionada',financial_impact:0,
+   fiscal_document_id:i.doc,load_id:i.load,client_id:i.client,driver_id:i.driver});});
+  expect((await db.query('select fiscal_document_id,load_id,client_id,driver_id from operational_events where id=$1',[created.event_id])).rows[0])
+   .toEqual({fiscal_document_id:i.doc,load_id:i.load,client_id:i.client,driver_id:i.driver});
+  expect((await db.query('select to_jsonb(f) data from fiscal_documents f where id=$1',[i.doc])).rows[0]).toEqual(before);
+  expect((await db.query('select count(*)::int n from delivery_document_outcomes')).rows[0]).toEqual({n:0});
+ });
  it('creates and resolves through context/revision RPCs without direct table writes',async()=>{
   const hook=renderHook(()=>({create:useCreateOperationalEvent(),resolve:useUpdateOperationalEvent()}),{wrapper});let created:Record<string,unknown>={};
   await act(async()=>{created=await hook.result.current.create.mutateAsync(values());});
