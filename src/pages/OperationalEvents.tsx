@@ -53,6 +53,7 @@ import {
 import { fetchAllPostgrestPages } from '@/lib/supabase/fetchAllPages';
 import { validateOperationalEventFilterDraft } from '@/lib/operationalEvents/filterValidation';
 import { TYPE_COLORS, reportDetail, KpiCard, EventDetailDrawer, DriverChatDrawer } from '@/components/operational-events/OperationalEventDrawers';
+import { OccurrenceInvoiceLookup, type OccurrenceInvoice } from '@/components/operational-events/OccurrenceInvoiceLookup';
 
 
 
@@ -624,8 +625,13 @@ export default function OperationalEvents() {
   }, [currentTenant?.id,user?.id, qc]);
 
   const [form, setForm] = useState({ ...EMPTY_OPERATIONAL_EVENT_FORM });
-
+  const [occurrenceInvoice, setOccurrenceInvoice] = useState<OccurrenceInvoice | null>(null);
+  const selectOccurrenceInvoice = (note: OccurrenceInvoice | null) => {
+    setOccurrenceInvoice(note);
+    setForm(current => ({ ...current, client_id: note?.client_id || '', load_id: note?.load_id || '', driver_id: note?.loads?.driver_id || '' }));
+  };
   useEffect(() => {
+    setOccurrenceInvoice(null);
     setSelectedEvent(null); setDialogOpen(false); setForm({ ...EMPTY_OPERATIONAL_EVENT_FORM }); setChatDriver(null);
     setOccurrenceCategory('occurrences');
     setResolveTarget(null); setResolutionText('');
@@ -836,10 +842,12 @@ export default function OperationalEvents() {
         load_id: form.load_id || null,
         client_id: form.client_id || null,
         driver_id: form.driver_id || null,
+        fiscal_document_id: occurrenceInvoice?.id || null,
       });
       toast({ title: 'Ocorrência registrada' });
       setDialogOpen(false);
       setForm({ ...EMPTY_OPERATIONAL_EVENT_FORM });
+      setOccurrenceInvoice(null);
     } catch (e: unknown) {
       toast({ title: 'Erro', description: getErrorMessage(e), variant: 'destructive' });
     }
@@ -871,6 +879,7 @@ export default function OperationalEvents() {
       if (result.action === 'create') {
         setDialogOpen(false);
         setForm({ ...EMPTY_OPERATIONAL_EVENT_FORM });
+        setOccurrenceInvoice(null);
       }
     } catch (error) {
       toast({ title: 'Recuperação pendente', description: getErrorMessage(error), variant: 'destructive' });
@@ -927,12 +936,13 @@ export default function OperationalEvents() {
           <DialogTrigger asChild>
             <Button disabled={!!pendingCommand}><Plus className="h-4 w-4 mr-2" /> Nova Ocorrência</Button>
           </DialogTrigger>
-          <DialogContent className="max-w-lg">
+          <DialogContent className="max-w-lg max-h-[90dvh] overflow-y-auto">
             <DialogHeader>
               <DialogTitle>Registrar Ocorrência</DialogTitle>
               <DialogDescription>Registre o tipo, a severidade, os vínculos operacionais e o impacto da ocorrência.</DialogDescription>
             </DialogHeader>
             <div className="space-y-4">
+              {dialogOpen && currentTenant && <OccurrenceInvoiceLookup key={currentTenant.id} tenantId={currentTenant.id} value={occurrenceInvoice} onChange={selectOccurrenceInvoice} disabled={createEvent.isPending} />}
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <Label>Tipo</Label>
@@ -956,23 +966,23 @@ export default function OperationalEvents() {
               <div className="grid grid-cols-3 gap-3">
                 <div>
                   <Label>Carga</Label>
-                  <Select value={form.load_id} onValueChange={v => setForm(f => ({ ...f, load_id: v }))}>
+                  <Select disabled={!!occurrenceInvoice || createEvent.isPending} value={form.load_id} onValueChange={v => setForm(f => ({ ...f, load_id: v }))}>
                     <SelectTrigger><SelectValue placeholder="—" /></SelectTrigger>
-                    <SelectContent>{loads.map(l => <SelectItem key={l.id} value={l.id}>{l.load_number}</SelectItem>)}</SelectContent>
+                    <SelectContent>{occurrenceInvoice?.load_id && !loads.some(l => l.id === occurrenceInvoice.load_id) && <SelectItem value={occurrenceInvoice.load_id}>{occurrenceInvoice.loads?.load_number || 'Carga da nota'}</SelectItem>}{loads.map(l => <SelectItem key={l.id} value={l.id}>{l.load_number}</SelectItem>)}</SelectContent>
                   </Select>
                 </div>
                 <div>
                   <Label>Cliente</Label>
-                  <Select value={form.client_id} onValueChange={v => setForm(f => ({ ...f, client_id: v }))}>
+                  <Select disabled={!!occurrenceInvoice || createEvent.isPending} value={form.client_id} onValueChange={v => setForm(f => ({ ...f, client_id: v }))}>
                     <SelectTrigger><SelectValue placeholder="—" /></SelectTrigger>
-                    <SelectContent>{clients.map(c => <SelectItem key={c.id} value={c.id}>{c.company_name}</SelectItem>)}</SelectContent>
+                    <SelectContent>{occurrenceInvoice?.client_id && !clients.some(c => c.id === occurrenceInvoice.client_id) && <SelectItem value={occurrenceInvoice.client_id}>{occurrenceInvoice.clients?.company_name || occurrenceInvoice.recipient || 'Cliente da nota'}</SelectItem>}{clients.map(c => <SelectItem key={c.id} value={c.id}>{c.company_name}</SelectItem>)}</SelectContent>
                   </Select>
                 </div>
                 <div>
                   <Label>Motorista</Label>
-                  <Select value={form.driver_id} onValueChange={v => setForm(f => ({ ...f, driver_id: v }))}>
+                  <Select disabled={!!occurrenceInvoice || createEvent.isPending} value={form.driver_id} onValueChange={v => setForm(f => ({ ...f, driver_id: v }))}>
                     <SelectTrigger><SelectValue placeholder="—" /></SelectTrigger>
-                    <SelectContent>{drivers.map(d => <SelectItem key={d.id} value={d.id}>{d.name}</SelectItem>)}</SelectContent>
+                    <SelectContent>{occurrenceInvoice?.loads?.driver_id && !drivers.some(d => d.id === occurrenceInvoice.loads?.driver_id) && <SelectItem value={occurrenceInvoice.loads.driver_id}>{occurrenceInvoice.loads.drivers?.name || 'Motorista da carga'}</SelectItem>}{drivers.map(d => <SelectItem key={d.id} value={d.id}>{d.name}</SelectItem>)}</SelectContent>
                   </Select>
                 </div>
               </div>
