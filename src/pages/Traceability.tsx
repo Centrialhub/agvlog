@@ -28,6 +28,7 @@ import { useSortableData } from '@/hooks/useSortableData';
 import { useCreateOperationalEvent } from '@/hooks/useOperationalEvents';
 import { getErrorMessage } from '@/lib/errors';
 import { csvSafeCell } from '@/lib/csvSafety';
+import { formatCnpj } from '@/lib/fiscal/insuranceValidation';
 import type { Tables } from '@/integrations/supabase/types';
 
 type SiatStatus = 'pending' | 'in_transit' | 'delivered' | 'deleted';
@@ -55,6 +56,7 @@ type TraceDocument = {
   load_id: string | null;
   client_id: string | null;
   remitter: string | null;
+  remitter_cnpj: string | null;
   order_id: string | null;
   client_load_number: string | null;
   client_load_source: {
@@ -271,7 +273,7 @@ export default function Traceability() {
       if (!currentTenant) return { docs: [], events: [], trips: [], stops: [], proofs: [], hasNext: false };
       let documentsQuery = supabase
           .from('fiscal_documents')
-          .select('id, invoice_number, access_key, document_type, issue_date, created_at, created_by, import_batch_id, recipient, remitter, recipient_city, recipient_state, product_summary, pallet_count, volume_count, weight_kg, value, freight_value, status, deleted_at, load_id, client_id, order_id, client_load_number, client_load_source, clients!fiscal_documents_client_id_fkey(company_name, address_street, address_number, address_complement, address_neighborhood, address_city, address_state, address_zip), orders(order_number, payment_plan), loads!fiscal_documents_load_id_fkey(id, load_number, status, origin, destination, trip_id, vehicles(plate, nickname), drivers(name))')
+          .select('id, invoice_number, access_key, document_type, issue_date, created_at, created_by, import_batch_id, recipient, remitter, remitter_cnpj, recipient_city, recipient_state, product_summary, pallet_count, volume_count, weight_kg, value, freight_value, status, deleted_at, load_id, client_id, order_id, client_load_number, client_load_source, clients!fiscal_documents_client_id_fkey(company_name, address_street, address_number, address_complement, address_neighborhood, address_city, address_state, address_zip), orders(order_number, payment_plan), loads!fiscal_documents_load_id_fkey(id, load_number, status, origin, destination, trip_id, vehicles(plate, nickname), drivers(name))')
           .eq('tenant_id', currentTenant.id)
           .order('created_at', { ascending: false })
           .order('id', { ascending: false });
@@ -1219,6 +1221,7 @@ export default function Traceability() {
                   <p className="text-sm"><span className="text-muted-foreground">Cliente:</span> {selectedRow.doc.clients?.company_name || selectedRow.doc.recipient || '—'}</p>
                   <p className="text-sm break-words"><span className="text-muted-foreground">Endereço do cliente (cadastro):</span> {formatClientAddress(selectedRow.doc.clients) || 'Endereço não informado'}</p>
                   <p className="text-sm"><span className="text-muted-foreground">Fornecedor / Remetente:</span> {selectedRow.doc.remitter || '—'}</p>
+                  <p className="text-sm"><span className="text-muted-foreground">CNPJ do fornecedor:</span> {formatCnpj(selectedRow.doc.remitter_cnpj) || 'Não informado'}</p>
                   <p className="text-sm"><span className="text-muted-foreground">Data Emissão:</span> {fmtDate(selectedRow.doc.issue_date)}</p>
                   <p className="text-sm"><span className="text-muted-foreground">Importada em:</span> <span className="font-medium">{fmtDate(selectedRow.doc.created_at)} {fmtTime(selectedRow.doc.created_at)}</span> <span className="text-xs text-muted-foreground">(base do prazo de romaneio)</span></p>
                   <p className="text-sm"><span className="text-muted-foreground">Forma de pagamento:</span> {selectedRow.doc.orders?.payment_plan || '—'}</p>
