@@ -30,7 +30,7 @@ import { getErrorMessage } from '@/lib/errors';
 import { csvSafeCell } from '@/lib/csvSafety';
 import type { Tables } from '@/integrations/supabase/types';
 
-type SiatStatus = 'pending' | 'in_transit' | 'delivered';
+type SiatStatus = 'pending' | 'in_transit' | 'delivered' | 'deleted';
 
 type TraceDocument = {
   id: string;
@@ -51,6 +51,7 @@ type TraceDocument = {
   value: number | null;
   freight_value: number | null;
   status: string;
+  deleted_at: string | null;
   load_id: string | null;
   client_id: string | null;
   remitter: string | null;
@@ -149,6 +150,7 @@ const siatLabels: Record<SiatStatus | 'all', string> = {
   pending: 'Pendente',
   in_transit: 'Em trânsito',
   delivered: 'Entregue',
+  deleted: 'Excluída',
 };
 
 const sourceLabel = (source?: string | null) => {
@@ -181,6 +183,7 @@ const extractionLabel: Record<ExtractionStatus, string> = {
 };
 
 const loadStatusToSiat = (doc: TraceDocument): SiatStatus => {
+  if (doc.deleted_at || doc.status === 'deleted') return 'deleted';
   const loadStatus = doc.loads?.status;
   if (loadStatus === 'delivered' || doc.status === 'delivered') return 'delivered';
   if (['loaded', 'in_transit'].includes(loadStatus || '')) return 'in_transit';
@@ -188,6 +191,7 @@ const loadStatusToSiat = (doc: TraceDocument): SiatStatus => {
 };
 
 const statusBadgeClass = (status: SiatStatus) => {
+  if (status === 'deleted') return 'bg-muted/40 text-muted-foreground border-border';
   if (status === 'delivered') return 'bg-success/10 text-success border-success/20';
   if (status === 'in_transit') return 'bg-info/10 text-info border-info/20';
   return 'bg-warning/10 text-warning border-warning/20';
@@ -267,7 +271,7 @@ export default function Traceability() {
       if (!currentTenant) return { docs: [], events: [], trips: [], stops: [], proofs: [], hasNext: false };
       let documentsQuery = supabase
           .from('fiscal_documents')
-          .select('id, invoice_number, access_key, document_type, issue_date, created_at, created_by, import_batch_id, recipient, remitter, recipient_city, recipient_state, product_summary, pallet_count, volume_count, weight_kg, value, freight_value, status, load_id, client_id, order_id, client_load_number, client_load_source, clients!fiscal_documents_client_id_fkey(company_name, address_street, address_number, address_complement, address_neighborhood, address_city, address_state, address_zip), orders(order_number, payment_plan), loads!fiscal_documents_load_id_fkey(id, load_number, status, origin, destination, trip_id, vehicles(plate, nickname), drivers(name))')
+          .select('id, invoice_number, access_key, document_type, issue_date, created_at, created_by, import_batch_id, recipient, remitter, recipient_city, recipient_state, product_summary, pallet_count, volume_count, weight_kg, value, freight_value, status, deleted_at, load_id, client_id, order_id, client_load_number, client_load_source, clients!fiscal_documents_client_id_fkey(company_name, address_street, address_number, address_complement, address_neighborhood, address_city, address_state, address_zip), orders(order_number, payment_plan), loads!fiscal_documents_load_id_fkey(id, load_number, status, origin, destination, trip_id, vehicles(plate, nickname), drivers(name))')
           .eq('tenant_id', currentTenant.id)
           .order('created_at', { ascending: false })
           .order('id', { ascending: false });
