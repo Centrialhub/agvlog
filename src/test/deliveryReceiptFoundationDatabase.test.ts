@@ -95,6 +95,7 @@ beforeAll(async () => {
   await db.exec(filtersMigration);
   await db.exec(nfseOnlyMigration);
   await db.exec(emailFilenameMigration);await db.exec(emailHistoryMigration);
+  await db.exec(sql('20261223233242_admin_receipt_replacement_document_links'));
   await db.query('select set_config($1,$2,false)', ['request.jwt.claim.sub', ids.user]);
   await db.query('insert into tenants values($1)', [ids.tenant]);
   await db.query("insert into clients(id,tenant_id,company_name,trade_name,address_city,address_state) values($1,$2,'Cliente QA','Destino QA','Campinas','SP')", [ids.supplier,ids.tenant]);
@@ -126,6 +127,63 @@ beforeAll(async () => {
 afterAll(async () => db?.close());
 
 describe('canonical delivery receipt foundation', () => {
+  it.each(['image/jpeg','application/pdf'])('replaces %s as admin after completion, replays a lost reply and preserves delivery records',async mime=>{
+    await db.exec('begin');
+    try {
+      await db.query("update dispatch_trips set status='completed' where id=$1",[ids.trip]);
+      await db.query("update dispatch_stops set status='delivered' where id=$1",[ids.stop]);
+      await db.exec('alter table loads add column status text');
+      await db.query("insert into loads values($1,$2,'delivered')",[ids.load,ids.tenant]);
+      // The fixture authorization function now distinguishes the synthetic admin
+      // and tenant instead of granting every identity used by this test.
+      await db.exec(`create or replace function public.is_tenant_operator_or_admin(t uuid) returns boolean
+        language sql stable as $$select auth.uid()='${ids.user}'::uuid and t='${ids.tenant}'::uuid$$`);
+      const event=crypto.randomUUID();
+      await db.query("insert into dispatch_events values($1,$2,$3,$4,'delivery_delivered',now(),$5)",[event,ids.tenant,ids.trip,ids.stop,ids.user]);
+      await db.query(`insert into proof_of_delivery(id,tenant_id,fiscal_document_id,dispatch_trip_id,dispatch_stop_id,
+        status,storage_bucket,storage_path,receiver_name,received_at,metadata,created_by)
+        values(gen_random_uuid(),$1,$2,$3,$4,'uploaded','receipts','tenant/signature.png','Recebedor original',now(),$5,$6)`,
+        [ids.tenant,ids.fiscal,ids.trip,ids.stop,{event_id:event,receipt_original_path:'tenant/old.jpg',receipt_processed_path:'tenant/old.jpg'},ids.user]);
+      const receipt=(await db.query<{id:string;updated_at:string}>(`update delivery_receipts set digital_status='validated',
+        physical_status='received' where delivery_event_id=$1 returning id,updated_at`,[event])).rows[0];
+      const protectedTables=['proof_of_delivery','dispatch_events','dispatch_trips','dispatch_stops','fiscal_documents','loads'];
+      const snapshot=async()=>Promise.all(protectedTables.map(async table=>(await db.query(`select to_jsonb(t) value from ${table} t order by id`)).rows));
+      const before=await snapshot();
+      await db.query("update delivery_receipt_documents set document_snapshot=document_snapshot||'{\"audit_marker\":\"original immutable snapshot\"}'::jsonb where receipt_id=$1",[receipt.id]);
+      const oldLinks=(await db.query('select document_reference_id,document_snapshot from delivery_receipt_documents where receipt_id=$1 order by document_reference_id',[receipt.id])).rows;
+      expect(oldLinks.length).toBeGreaterThan(0);
+      const request=crypto.randomUUID(),path=`${ids.tenant}/delivery-replacements/${receipt.id}/${request}/new`;
+      await db.query("insert into storage.objects(bucket_id,name,metadata) values('receipts',$1,$2)",[path,{mimetype:mime,size:10000}]);
+      const args=[ids.tenant,receipt.id,request,path,receipt.updated_at];
+      const command="select replace_delivery_receipt_v1($1,$2,$3,$4,'Troca administrativa da foto',$5) result";
+      await db.exec('set local role authenticated');
+      // A stale tab cannot overwrite another administrator's edit.
+      await db.exec('savepoint stale');
+      await expect(db.query(command,[...args.slice(0,4),'2000-01-01T00:00:00Z'])).rejects.toThrow(/delivery_receipt_changed/);
+      await db.exec('rollback to savepoint stale');
+      const result=(await db.query<{result:{replacement_receipt_id:string}}>(command,args)).rows[0].result;
+      expect((await db.query(command,args)).rows[0]).toEqual({result});
+      await db.exec('reset role');
+      expect(await snapshot()).toEqual(before);
+      expect((await db.query('select is_active,digital_status from delivery_receipts where id=$1',[receipt.id])).rows)
+        .toEqual([{is_active:false,digital_status:'superseded'}]);
+      expect((await db.query(`select version,receiver_name,physical_status,digital_status,previous_receipt_id,
+        original_path,processed_path,pdf_path from delivery_receipts where id=$1`,[result.replacement_receipt_id])).rows)
+        .toEqual([{version:2,receiver_name:'Recebedor original',physical_status:'received',digital_status:'pending_validation',
+          previous_receipt_id:receipt.id,original_path:mime==='image/jpeg'?path:null,processed_path:mime==='image/jpeg'?path:null,
+          pdf_path:mime==='application/pdf'?path:null}]);
+      expect((await db.query('select count(*)::int n from delivery_receipt_replacements where request_id=$1',[request])).rows).toEqual([{n:1}]);
+      expect((await db.query('select document_reference_id,document_snapshot from delivery_receipt_documents where receipt_id=$1 order by document_reference_id',[result.replacement_receipt_id])).rows).toEqual(oldLinks);
+      for(const [tenant,actor] of [[ids.tenant,ids.driver],[crypto.randomUUID(),ids.user]]){
+        await db.query("select set_config('request.jwt.claim.sub',$1,true)",[actor]);
+        await db.exec('set local role authenticated; savepoint denied');
+        await expect(db.query(command,[tenant,...args.slice(1)])).rejects.toThrow(/not_authorized/);
+        await db.exec('rollback to savepoint denied; reset role');
+      }
+      expect(await snapshot()).toEqual(before);
+    } finally {await db.exec('rollback');}
+  });
+
   it('creates one receipt for the delivery and links NF-e, NFS-e and CT-e as peers', async () => {
     await db.query(`insert into proof_of_delivery(id,tenant_id,fiscal_document_id,dispatch_trip_id,
         dispatch_stop_id,status,storage_bucket,storage_path,receiver_name,received_at,metadata,created_by)

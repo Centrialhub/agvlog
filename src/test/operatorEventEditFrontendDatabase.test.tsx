@@ -59,7 +59,10 @@ async function twoNoteEvent(){const event=randomUUID();await db.query("update fi
  values($1,$2,$3,$4,'delivered','low','Entrega do motorista',now(),now(),false,false)`,[event,i.tenant,i.load,i.client]);return event;}
 it('requires explicit NF selection for a multi-note client and routes only that note to the audited correction',async()=>{
  show(await twoNoteEvent());const d=await open();const button=within(d).getByRole('button',{name:'Corrigir resultado'});expect(button).toBeDisabled();
- fireEvent.change(within(d).getByLabelText('Nota fiscal'),{target:{value:i.doc2}});await waitFor(()=>expect(button).toBeEnabled());fireEvent.click(button);
+ expect(within(d).queryByRole('link',{name:'Corrigir foto do canhoto'})).toBeNull();
+ fireEvent.change(within(d).getByLabelText('Nota fiscal'),{target:{value:i.doc2}});await waitFor(()=>expect(button).toBeEnabled());
+ expect(within(d).getByRole('link',{name:'Corrigir foto do canhoto'})).toHaveAttribute('href',`/delivery-receipts?nf=222&load_id=${i.load}`);
+ fireEvent.click(button);
  expect(await screen.findByText(`Correção auditada: ${i.doc2}`)).toBeVisible();expect(mock.rpc.mock.calls.filter(([name])=>name==='amend_operator_event_v1')).toHaveLength(0);
 });
 it('routes reentrega separately, without changing a report label into an authorization',async()=>{
