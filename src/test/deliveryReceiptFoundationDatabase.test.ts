@@ -130,6 +130,7 @@ describe('canonical delivery receipt foundation', () => {
   it.each(['image/jpeg','application/pdf'])('replaces %s as admin after completion, replays a lost reply and preserves delivery records',async mime=>{
     await db.exec('begin');
     try {
+      const admin='10000000-0000-4000-8000-000000000099';
       await db.query("update dispatch_trips set status='completed' where id=$1",[ids.trip]);
       await db.query("update dispatch_stops set status='delivered' where id=$1",[ids.stop]);
       await db.exec('alter table loads add column status text');
@@ -137,7 +138,7 @@ describe('canonical delivery receipt foundation', () => {
       // The fixture authorization function now distinguishes the synthetic admin
       // and tenant instead of granting every identity used by this test.
       await db.exec(`create or replace function public.is_tenant_operator_or_admin(t uuid) returns boolean
-        language sql stable as $$select auth.uid()='${ids.user}'::uuid and t='${ids.tenant}'::uuid$$`);
+        language sql stable as $$select auth.uid()='${admin}'::uuid and t='${ids.tenant}'::uuid$$`);
       const event=crypto.randomUUID();
       await db.query("insert into dispatch_events values($1,$2,$3,$4,'delivery_delivered',now(),$5)",[event,ids.tenant,ids.trip,ids.stop,ids.user]);
       await db.query(`insert into proof_of_delivery(id,tenant_id,fiscal_document_id,dispatch_trip_id,dispatch_stop_id,
@@ -156,12 +157,14 @@ describe('canonical delivery receipt foundation', () => {
       await db.query("insert into storage.objects(bucket_id,name,metadata) values('receipts',$1,$2)",[path,{mimetype:mime,size:10000}]);
       const args=[ids.tenant,receipt.id,request,path,receipt.updated_at];
       const command="select replace_delivery_receipt_v1($1,$2,$3,$4,'Troca administrativa da foto',$5) result";
+      await db.query("select set_config('request.jwt.claim.sub',$1,true)",[admin]);
       await db.exec('set local role authenticated');
       // A stale tab cannot overwrite another administrator's edit.
       await db.exec('savepoint stale');
       await expect(db.query(command,[...args.slice(0,4),'2000-01-01T00:00:00Z'])).rejects.toThrow(/delivery_receipt_changed/);
       await db.exec('rollback to savepoint stale');
-      const result=(await db.query<{result:{replacement_receipt_id:string}}>(command,args)).rows[0].result;
+      const result=(await db.query<{result:{replacement_receipt_id:string;actor_id:string}}>(command,args)).rows[0].result;
+      expect(result.actor_id).toBe(admin);
       expect((await db.query(command,args)).rows[0]).toEqual({result});
       await db.exec('reset role');
       expect(await snapshot()).toEqual(before);
@@ -174,7 +177,7 @@ describe('canonical delivery receipt foundation', () => {
           pdf_path:mime==='application/pdf'?path:null}]);
       expect((await db.query('select count(*)::int n from delivery_receipt_replacements where request_id=$1',[request])).rows).toEqual([{n:1}]);
       expect((await db.query('select document_reference_id,document_snapshot from delivery_receipt_documents where receipt_id=$1 order by document_reference_id',[result.replacement_receipt_id])).rows).toEqual(oldLinks);
-      for(const [tenant,actor] of [[ids.tenant,ids.driver],[crypto.randomUUID(),ids.user]]){
+      for(const [tenant,actor] of [[ids.tenant,ids.user],[crypto.randomUUID(),admin]]){
         await db.query("select set_config('request.jwt.claim.sub',$1,true)",[actor]);
         await db.exec('set local role authenticated; savepoint denied');
         await expect(db.query(command,[tenant,...args.slice(1)])).rejects.toThrow(/not_authorized/);
