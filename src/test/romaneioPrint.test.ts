@@ -21,6 +21,11 @@ const dangerousDoc: RomaneioDoc = {
 };
 
 describe('romaneio print renderer', () => {
+  it('rebuilds a saved load heading from current notes instead of stale destinations', () => {
+    const html=renderRomaneioRoutes([{routeName:'CARBONITA - FELIXLÂNDIA',loadNumber:'1043',docs:[{...dangerousDoc,city:'Carbonita',state:'MG'}]}]);
+    expect(html).toContain('<h1>ROTA: CARBONITA</h1>');
+    expect(html).not.toContain('FELIXLÂNDIA');
+  });
   it('includes the real load number in the printed body, separately from the batch index',()=>{
     const html=renderRomaneioRoutes([{routeName:'JANAÚBA',loadNumber:'20261002',docs:[dangerousDoc]}]);
     expect(html).toContain('Nº da carga: 20261002');expect(html).toContain('Carga 1 de 1');

@@ -3,9 +3,9 @@ vi.mock('@/components/driver/LoadPhotoSupplements',()=>({LoadPhotoSupplements:()
 import {cleanup,fireEvent,render,screen,waitFor,within} from '@testing-library/react';
 import {QueryClient,QueryClientProvider,useQuery} from '@tanstack/react-query';
 import type {PGlite} from '@electric-sql/pglite';
-import type {ComponentProps} from 'react';
+import {useRef, type ComponentProps} from 'react';
 import {afterAll,afterEach,beforeAll,beforeEach,describe,expect,it,vi} from 'vitest';
-import LoadNotesPanel from '@/components/loads/LoadNotesPanel';
+import LoadNotesPanel, {type LoadNotesPanelHandle} from '@/components/loads/LoadNotesPanel';
 import {DocumentMetadataRecoveryPanel} from '@/components/loads/DocumentMetadataRecoveryPanel';
 import {createDocumentMetadataDatabase,updateMetadata,metadataPayload} from './helpers/documentMetadataDatabase';
 import {seedUndelivered} from './helpers/deliveryAttemptDatabase';
@@ -47,11 +47,12 @@ beforeEach(async()=>{
 });
 afterEach(async()=>{cleanup();client.clear();await transport;await db.exec('rollback');});
 function Panel(){
+ const panel=useRef<LoadNotesPanelHandle>(null);
  const rows=useQuery({queryKey:['load_documents',i.load,mock.tenant,mock.actor],queryFn:async()=>{
   const response=await mock.rpc('get_load_operational_documents',{_tenant_id:mock.tenant,_load_id:i.load}).abortSignal();if(response.error)throw response.error;return response.data.documents;
  }});
  const props={load:{id:i.load,load_number:'1003'},documents:rows.data||[]} as ComponentProps<typeof LoadNotesPanel>;
- return rows.data?<LoadNotesPanel {...props}/>:null;
+ return rows.data?<><button onClick={()=>panel.current?.reviewPending()}>Salvar pela barra da carga QA</button><LoadNotesPanel ref={panel} {...props}/></>:null;
 }
 const show=(panel=true)=>render(<QueryClientProvider client={client}><DocumentMetadataRecoveryPanel/>{panel?<Panel/>:null}</QueryClientProvider>);
 const writes=()=>mock.rpc.mock.calls.filter(([name])=>name==='update_load_document_metadata');
@@ -135,9 +136,12 @@ describe('real metadata conference frontend against local PostgreSQL',{timeout:1
 it('keeps both independent checkboxes checked after receipt confirmation and reopening the load',async()=>{
  await seedUndelivered(db,stop);const view=show();const check=await screen.findByLabelText('Nota 111 conferida antes do despacho');
  await waitFor(()=>expect(check).toBeEnabled());fireEvent.click(check);await waitFor(()=>expect(check).toBeChecked());
+ const photoLink=screen.getByRole('link',{name:'Corrigir foto do canhoto da nota 111'});
+ expect(photoLink).toHaveAttribute('href','/delivery-receipts?nf=111&load_id='+i.load);
+ expect(photoLink).toHaveAttribute('target','_blank');
  const receipt=screen.getByLabelText('Canhoto recebido da nota 111');fireEvent.click(receipt);expect(writes()).toHaveLength(0);
  expect(screen.getByRole('button',{name:'Revisar e salvar notas (1)'})).toBeEnabled();
- fireEvent.click(screen.getByRole('button',{name:'Revisar e salvar notas (1)'}));const dialog=await screen.findByRole('dialog');
+ fireEvent.click(screen.getByRole('button',{name:'Salvar pela barra da carga QA'}));const dialog=await screen.findByRole('dialog');
  fireEvent.change(within(dialog).getByLabelText('Motivo e fonte da conferência'),{target:{value:'Canhoto físico conferido pela operação QA'}});
  fireEvent.click(within(dialog).getByRole('button',{name:'Salvar conferência'}));await waitFor(()=>expect(mock.success).toHaveBeenCalledTimes(1));
  expect((await db.query("select delivery_meta->'rec_canhoto' receipt from fiscal_documents where id=$1",[i.doc])).rows[0]).toEqual({receipt:true});
