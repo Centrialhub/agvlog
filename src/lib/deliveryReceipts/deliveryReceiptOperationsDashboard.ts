@@ -80,16 +80,28 @@ export async function saveDeliveryReceiptEmailTemplate(tenant:string,actor:strin
 
 const replacementSchema=z.object({version:z.literal(1),tenant_id:id,actor_id:id,request_id:id,previous_receipt_id:id,
   replacement_receipt_id:id,digital_status:z.literal('pending_validation'),updated_at:timestamp,confirmed:z.literal(true)}).strict();
-export async function replaceDeliveryReceipt(tenant:string,actor:string,row:DeliveryReceiptRow,file:File,reason:string){
-  const requestId=crypto.randomUUID();const path=await uploadSecureFile({tenantId:tenant,bucket:'receipts',
-    folder:`delivery-replacements/${row.id}/${requestId}`,file,kind:'proof'});
-  const {data,error}=await rpc('replace_delivery_receipt_v1',{_tenant_id:tenant,_receipt_id:row.id,_request_id:requestId,
-    _path:path,_reason:reason.trim(),_expected_updated_at:row.updated_at});
+// Keep this command while the form is open: a lost RPC response must replay the
+// same request and uploaded object, rather than upload a second replacement.
+export function createDeliveryReceiptReplacement(tenant:string,actor:string,row:DeliveryReceiptRow,file:File,reason:string){
+  const requestId=crypto.randomUUID(),receiptId=row.id,updatedAt=row.updated_at,justification=reason.trim();
+  let uploaded:Promise<string>|undefined;
+  let confirmed:z.infer<typeof replacementSchema>|undefined;
+  return async()=>{
+  if(confirmed)return confirmed;
+  uploaded??=uploadSecureFile({tenantId:tenant,bucket:'receipts',
+    folder:`delivery-replacements/${receiptId}/${requestId}`,file,kind:'proof'}).catch(error=>{uploaded=undefined;throw error;});
+  const path=await uploaded;
+  const {data,error}=await rpc('replace_delivery_receipt_v1',{_tenant_id:tenant,_receipt_id:receiptId,_request_id:requestId,
+    _path:path,_reason:justification,_expected_updated_at:updatedAt});
   if(error)throw error;const parsed=replacementSchema.parse(data);
-  if(parsed.tenant_id!==tenant||parsed.actor_id!==actor||parsed.request_id!==requestId||parsed.previous_receipt_id!==row.id){
+  if(parsed.tenant_id!==tenant||parsed.actor_id!==actor||parsed.request_id!==requestId||parsed.previous_receipt_id!==receiptId){
     throw new Error('Substituição não confirmada para esta sessão.');
   }
-  return parsed;
+  confirmed=parsed;return parsed;
+  };
+}
+export async function replaceDeliveryReceipt(tenant:string,actor:string,row:DeliveryReceiptRow,file:File,reason:string){
+  return createDeliveryReceiptReplacement(tenant,actor,row,file,reason)();
 }
 
 const batchSendResult=z.object({batch_id:id,status:z.literal('sent'),provider_message_id:z.string().min(5),replayed:z.boolean()}).strict();

@@ -33,7 +33,7 @@ import {
   getDeliveryReceiptOcrHealth,
   listDeliveryReceiptEmailHistory,
   queueAndSendDeliveryReceiptEmailBatches,
-  replaceDeliveryReceipt,
+  createDeliveryReceiptReplacement,
   retryDeliveryReceiptEmailBatch,
   saveDeliveryReceiptEmailTemplate,
   searchDeliveryReceiptOcr,
@@ -152,9 +152,15 @@ export default function DeliveryReceipts(){
       subject:draft.subject.trim(),body:draft.body.trim(),cover:draft.cover,expectedUpdatedAt:existing?.updated_at});
   },onSuccess:async()=>{toast({title:'Modelo do fornecedor salvo'});await client.invalidateQueries({queryKey:['delivery-receipt-operations']});},
   onError:error=>toast({title:'Não foi possível salvar o modelo',description:deliveryReceiptError(error),variant:'destructive'})});
-  const replacementMutation=useMutation({mutationFn:async()=>{if(!tenant||!actor||!replacing||!replacementFile)throw new Error('Selecione o arquivo substituto.');
-    return replaceDeliveryReceipt(tenant,actor,replacing,replacementFile,replacementReason);},onSuccess:async()=>{setReplacing(null);setReplacementFile(null);setReplacementReason('');setSelected([]);
-      toast({title:'Substituição registrada para nova validação'});await Promise.all([client.invalidateQueries({queryKey:['delivery-receipts']}),client.invalidateQueries({queryKey:['delivery-receipt-operations']})]);},
+  const replacementCommand=useMemo(()=>tenant&&actor&&replacing&&replacementFile
+    ?createDeliveryReceiptReplacement(tenant,actor,replacing,replacementFile,replacementReason):null,
+    [tenant,actor,replacing,replacementFile,replacementReason]);
+  const replacementMutation=useMutation({mutationFn:async()=>{if(!replacementCommand)throw new Error('Selecione o arquivo substituto.');
+    return replacementCommand();},onSuccess:async()=>{setReplacing(null);setReplacementFile(null);setReplacementReason('');setSelected([]);
+      // A replacement is awaiting validation and may not have a PDF yet. Keep
+      // the note/load scope, but don't hide it behind its predecessor's queue.
+      setFilters(current=>({...current,digital_status:undefined,email_status:undefined,scan_mode:undefined,has_pdf:undefined}));
+      toast({title:'Canhoto substituído. Baixa preservada.',description:'O arquivo anterior permanece no histórico. O novo aguarda validação.'});await Promise.all([client.invalidateQueries({queryKey:['delivery-receipts']}),client.invalidateQueries({queryKey:['delivery-receipt-operations']})]);},
     onError:error=>toast({title:'Não foi possível substituir o canhoto',description:deliveryReceiptError(error),variant:'destructive'})});
   const retryMutation=useMutation({mutationFn:(batchId:string)=>retryDeliveryReceiptEmailBatch(tenant!,batchId),onSuccess:async()=>{
     toast({title:'Lote reenviado com confirmação'});await Promise.all([client.invalidateQueries({queryKey:['delivery-receipt-operations']}),
@@ -293,7 +299,7 @@ export default function DeliveryReceipts(){
             {canWaivePhysical&&['pending_return','missing'].includes(row.physical_status)?<Button size="sm" variant="outline" disabled={mutation.isPending}
               onClick={()=>{setPhysicalReview({row,status:'waived'});setPhysicalReason('');}}>Dispensar devolução</Button>:null}
             <Button size="sm" variant="outline" disabled={replacementMutation.isPending} onClick={()=>{setReplacing(row);setReplacementFile(null);setReplacementReason('');}}>
-              <Upload className="mr-1 h-4 w-4"/>Substituir arquivo</Button>
+              <Upload className="mr-1 h-4 w-4"/>Corrigir foto / arquivo</Button>
           </div>
           {rejecting?.id===row.id?<div className="space-y-2 rounded-md border p-3"><Label htmlFor={`receipt-reason-${row.id}`}>Motivo da rejeição</Label>
             <Textarea id={`receipt-reason-${row.id}`} value={reason} onChange={event=>setReason(event.target.value)} maxLength={1000}/>
@@ -311,12 +317,14 @@ export default function DeliveryReceipts(){
               onClick={()=>mutation.mutate({type:'physical',row,physicalStatus:physicalReview.status,reason:physicalReason})}>
               {physicalReview.status==='missing'?'Confirmar ausência':'Confirmar dispensa'}</Button>
               <Button size="sm" variant="ghost" onClick={()=>setPhysicalReview(null)}>Cancelar</Button></div></div>:null}
-          {replacing?.id===row.id?<div className="space-y-2 rounded-md border p-3"><Label htmlFor={`receipt-replacement-${row.id}`}>Novo scan ou PDF</Label>
+          {replacing?.id===row.id?<div className="space-y-2 rounded-md border p-3">
+            <p className="text-sm">Substitua o canhoto mesmo com a carga finalizada. A baixa, o recebedor e a data da entrega permanecem iguais; o arquivo anterior fica no histórico.</p>
+            <Label htmlFor={`receipt-replacement-${row.id}`}>Nova foto ou PDF</Label>
             <Input id={`receipt-replacement-${row.id}`} type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,application/pdf"
-              onChange={event=>setReplacementFile(event.target.files?.[0]??null)}/><Label htmlFor={`receipt-replacement-reason-${row.id}`}>Motivo da substituição</Label>
-            <Textarea id={`receipt-replacement-reason-${row.id}`} value={replacementReason} onChange={event=>setReplacementReason(event.target.value)} maxLength={1000}/>
+              disabled={replacementMutation.isPending} onChange={event=>setReplacementFile(event.target.files?.[0]??null)}/><Label htmlFor={`receipt-replacement-reason-${row.id}`}>Motivo da substituição</Label>
+            <Textarea id={`receipt-replacement-reason-${row.id}`} disabled={replacementMutation.isPending} value={replacementReason} onChange={event=>setReplacementReason(event.target.value)} maxLength={1000}/>
             <div className="flex gap-2"><Button size="sm" disabled={!replacementFile||replacementReason.trim().length<5||replacementMutation.isPending}
-              onClick={()=>replacementMutation.mutate()}>Registrar substituição</Button><Button size="sm" variant="ghost" onClick={()=>setReplacing(null)}>Cancelar</Button></div></div>:null}
+              onClick={()=>replacementMutation.mutate()}>{replacementMutation.isPending?'Salvando canhoto…':'Salvar novo canhoto'}</Button><Button size="sm" variant="ghost" disabled={replacementMutation.isPending} onClick={()=>setReplacing(null)}>Cancelar</Button></div></div>:null}
         </CardContent></Card>)}
     </section>})}
     {email?<Card className="border-primary/40"><CardHeader className="pb-2"><CardTitle className="text-base">Prévia do envio — {email.supplier}</CardTitle></CardHeader>

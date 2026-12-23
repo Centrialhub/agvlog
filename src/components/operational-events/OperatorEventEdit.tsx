@@ -85,6 +85,9 @@ function ScopedEventEdit({event,tenant,actor,onConfirmed}:{event:OperationalEven
      {docReady&&!documentContext.data?.current_outcome_id&&<div><Label htmlFor="event-new-result">Resultado a registrar</Label><select id="event-new-result" className="w-full rounded border bg-background p-2" value={outcome} onChange={e=>setOutcome(e.target.value as OperationOutcome)}>{Object.entries(OPERATION_OUTCOME_LABELS).filter(([value])=>value!=='partial_delivery').map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></div>}
      <Button variant="outline" disabled={!docReady||busy||!!pending||!!recoveryError} onClick={()=>setMode(documentContext.data?.current_outcome_id?'correction':'outcome')}>Corrigir resultado</Button>
      <Button variant="outline" disabled={!docReady||busy||!!pending||!!recoveryError} onClick={()=>setMode('redelivery')}>Reentrega</Button>
+     {selectedDocument?.invoice_number&&data.event.load_id?<Button variant="outline" asChild><a target="_blank" rel="noopener noreferrer"
+      href={`/delivery-receipts?${new URLSearchParams({nf:selectedDocument.invoice_number,load_id:data.event.load_id})}`}>Corrigir foto do canhoto</a></Button>:null}
+     <p className="text-xs text-muted-foreground">Para trocar somente a foto, use Corrigir foto do canhoto. Não é necessário corrigir o resultado nem reabrir a carga.</p>
     </section>
     {data.history.length>0&&<details><summary>Histórico das edições</summary>{data.history.map(row=><div key={row.id} className="my-2 rounded border p-2 text-xs"><p>{new Date(row.created_at).toLocaleString('pt-BR')} · {row.reason}</p><p className="whitespace-pre-wrap">Relato anterior: {row.previous_description||'—'}</p></div>)}</details>}
    </>}

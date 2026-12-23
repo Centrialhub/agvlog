@@ -5,6 +5,7 @@ import {
   listDeliveryReceiptEmailHistory,
   queueAndSendDeliveryReceiptEmailBatches,
   replaceDeliveryReceipt,
+  createDeliveryReceiptReplacement,
   retryDeliveryReceiptEmailBatch,
   saveDeliveryReceiptEmailTemplate,
   searchDeliveryReceiptOcr,
@@ -110,6 +111,21 @@ describe('delivery receipt operational completion',()=>{
     await replaceDeliveryReceipt(tenant,actor,row,new File(['%PDF'], 'replacement.pdf',{type:'application/pdf'}),'Documento corrigido');
     expect(mocks.upload).toHaveBeenCalledWith(expect.objectContaining({tenantId:tenant,bucket:'receipts',kind:'proof'}));
     expect(mocks.rpc).toHaveBeenCalledWith('replace_delivery_receipt_v1',expect.objectContaining({_path:requestPath,_reason:'Documento corrigido'}));
+  });
+
+  it('reuses the uploaded file and request after a lost response',async()=>{
+    const row=receiptRow(),file=new File(['photo'],'new.jpg',{type:'image/jpeg'});
+    mocks.upload.mockResolvedValue(`${tenant}/delivery-replacements/new.jpg`);
+    const command=createDeliveryReceiptReplacement(tenant,actor,row,file,'Foto corrigida');
+    let calls=0;
+    mocks.rpc.mockImplementation((_name:string,args:Record<string,unknown>)=>Promise.resolve(++calls===1?{data:null,error:new Error('Resposta perdida')}:{
+      data:{version:1,tenant_id:tenant,actor_id:actor,request_id:args._request_id,previous_receipt_id:row.id,
+        replacement_receipt_id:receipts[0],digital_status:'pending_validation',updated_at:now,confirmed:true},error:null}));
+    await expect(command()).rejects.toThrow('Resposta perdida');
+    await command();await command();
+    expect(mocks.upload).toHaveBeenCalledTimes(1);
+    expect(mocks.rpc).toHaveBeenCalledTimes(2);
+    expect(mocks.rpc.mock.calls[1]).toEqual(mocks.rpc.mock.calls[0]);
   });
 
   it('parses the consolidated receipt, email and expense health snapshot',async()=>{
