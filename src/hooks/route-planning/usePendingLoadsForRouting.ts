@@ -18,6 +18,7 @@ export interface RoutingLoadItem {
     volume_count?: number | null;
     remitter: string | null;
     recipient: string | null;
+    recipient_cnpj?: string | null;
     recipient_city: string | null;
     recipient_state: string | null;
     recipient_neighborhood: string | null;
@@ -100,7 +101,7 @@ export function usePendingLoadsForRouting() {
         const loadIdChunk = loadIds.slice(index, index + IN_FILTER_CHUNK);
         items.push(...await fetchAllPostgrestPages<RoutingLoadItemRow>((from, to) => supabase
           .from('load_items')
-          .select(`*, ${selectLoadItemFiscalDocument('invoice_number, remitter, recipient, recipient_city, recipient_state, recipient_neighborhood, client_id, supplier_id, value, weight_kg, issue_date, volume_count')}`)
+          .select(`*, ${selectLoadItemFiscalDocument('invoice_number, remitter, recipient, recipient_cnpj, recipient_city, recipient_state, recipient_neighborhood, client_id, supplier_id, value, weight_kg, issue_date, volume_count')}`)
           .in('load_id', loadIdChunk)
           .order('created_at', { ascending: true })
           .order('id', { ascending: true })

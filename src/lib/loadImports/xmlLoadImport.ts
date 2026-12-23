@@ -1,5 +1,6 @@
 // Client-side parsers for NF-e (mod 55) and CT-e (mod 57).
 // Fully DOM-based (uses browser DOMParser). Tests can inject a parser via `parseXmlString`.
+import {extractNFeTransportTotals} from '@/lib/documentParsers';
 
 function firstEl(root: Element | Document | null, tag: string): Element | null {
   if (!root) return null;
@@ -84,6 +85,7 @@ function parseNfe(doc: Document): ParsedNfe {
   const enderEmit = firstEl(emit, 'enderEmit');
   const enderDest = firstEl(dest, 'enderDest');
   const total = firstEl(doc, 'ICMSTot');
+  const transport = extractNFeTransportTotals(firstEl(doc, 'infNFe') || doc.documentElement);
   return {
     kind: 'nfe',
     access_key: extractAccessKey(doc),
@@ -99,8 +101,8 @@ function parseNfe(doc: Document): ParsedNfe {
     destination_city: textOf(enderDest, 'xMun'),
     destination_state: textOf(enderDest, 'UF'),
     total_value: num(textOf(total, 'vNF')),
-    weight_kg: num(textOf(doc, 'pesoB') || textOf(doc, 'pesoL')),
-    volume_count: num(textOf(doc, 'qVol')),
+    weight_kg: transport.totalWeight,
+    volume_count: transport.totalVolume,
     info: textOf(doc, 'infCpl'),
     reference: textOf(doc, 'xPed') || textOf(doc, 'refNFe'),
   };

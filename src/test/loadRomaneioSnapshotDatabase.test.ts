@@ -23,10 +23,13 @@ it('executes the print snapshot under RLS, totals products once and rejects cros
  update fiscal_documents set volume_count=47;
  `);
  await db.exec(readFileSync('supabase/migrations/20261215112847_romaneio_fiscal_volumes.sql','utf8'));
+ await db.exec(`alter table fiscal_documents add column recipient_cnpj text;alter table fiscal_documents add column client_id uuid;
+ update fiscal_documents set recipient_cnpj='12345678000199',client_id='00000000-0000-4000-8000-000000000005';`);
+ await db.exec(readFileSync('supabase/migrations/20261223201039_romaneio_recipient_delivery_identity.sql','utf8'));
  await db.exec(`set role authenticated;set test.actor='00000000-0000-4000-8000-000000000004';set test.tenant='00000000-0000-4000-8000-000000000001';`);
  const call="select get_load_romaneio_items_v1($1,array['00000000-0000-4000-8000-000000000002']::uuid[]) result";
  const result=await db.query<{result:Array<{weight_kg:number;pallet_count:number;fiscal_documents:{value:number}}> }>(call,['00000000-0000-4000-8000-000000000001']);
- expect(result.rows[0].result).toHaveLength(1);expect(result.rows[0].result[0]).toMatchObject({weight_kg:6000,pallet_count:3000,fiscal_documents:{value:100,volume_count:47}});
+ expect(result.rows[0].result).toHaveLength(1);expect(result.rows[0].result[0]).toMatchObject({weight_kg:6000,pallet_count:3000,fiscal_documents:{value:100,volume_count:47,recipient_cnpj:'12345678000199',client_id:'00000000-0000-4000-8000-000000000005'}});
  expect((await db.query(call,['00000000-0000-4000-8000-000000000001'])).rows).toEqual(result.rows);
  await expect(db.query("select get_load_romaneio_items_v1($1,'{}'::uuid[])",['00000000-0000-4000-8000-000000000001'])).rejects.toMatchObject({code:'22023'});
  await expect(db.query(call,['00000000-0000-4000-8000-000000000009'])).rejects.toMatchObject({code:'42501'});

@@ -220,7 +220,7 @@ function extractItems(detElements: Element[]): ParsedNFeItem[] {
   return items;
 }
 
-function extractTransportTotals(infNFe: Element): { totalWeight: number; totalVolume: number } {
+export function extractNFeTransportTotals(infNFe: Element): { totalWeight: number; totalVolume: number } {
   const transp = firstByLocalName(infNFe, 'transp');
   const volElements = transp ? elementsByLocalName(transp, 'vol') : [];
   let totalWeight = 0;
@@ -403,7 +403,7 @@ export function parseNFeXml(xmlString: string): ParsedNFe {
 
   const total = firstByLocalName(infNFe, 'ICMSTot');
   const totalValue = parseFloat(getTagText(total || infNFe, 'vNF')) || 0;
-  const { totalWeight, totalVolume } = extractTransportTotals(infNFe);
+  const { totalWeight, totalVolume } = extractNFeTransportTotals(infNFe);
   const estimatedPallets = totalWeight > 0 ? Math.ceil(totalWeight / 800) : 0;
 
   const payment = extractPayment(infNFe, ide, observation, issueDate);

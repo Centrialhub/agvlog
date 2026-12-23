@@ -21,6 +21,15 @@ const dangerousDoc: RomaneioDoc = {
 };
 
 describe('romaneio print renderer', () => {
+  it('counts branches with the same trade name separately and merges supplier notes for the same branch', () => {
+    const base={...dangerousDoc,city:'Aracuai',state:'MG',destinatario:'Comercial QA',bairro:'Centro',recipientTaxId:'12345678000199'};
+    const totals=buildRomaneioCityBlocks([base,{...base,nfNumber:'456',remetente:'Outro fornecedor',destinatario:'COMERCIAL QA'},
+      {...base,nfNumber:'789',recipientTaxId:'12345678000270'},
+      {...base,nfNumber:'321',bairro:'Fazenda QA'}]);
+    expect(totals).toMatchObject({totalNotas:4,totalEntregas:3});
+    expect(totals.html).toContain('Qtd Entregas: 3');
+    expect(totals.html).not.toContain('12345678000199');
+  });
   it('rebuilds a saved load heading from current notes instead of stale destinations', () => {
     const html=renderRomaneioRoutes([{routeName:'CARBONITA - FELIXLÂNDIA',loadNumber:'1043',docs:[{...dangerousDoc,city:'Carbonita',state:'MG'}]}]);
     expect(html).toContain('<h1>ROTA: CARBONITA</h1>');
