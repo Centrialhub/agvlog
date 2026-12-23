@@ -1,6 +1,6 @@
 import { LoadPhotoSupplements } from '@/components/driver/LoadPhotoSupplements';
 import {loadNoteOutcomeDate} from '@/lib/loads/loadNoteOutcomeDate';
-import { useMemo, useState, useEffect } from 'react';
+import { useMemo, useState, useEffect, forwardRef, useImperativeHandle } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -119,7 +119,8 @@ const jsonObject = (value: Json): JsonObject =>
   typeof value === 'object' && value !== null && !Array.isArray(value) ? value : {};
 const docMeta = (value: Json): DocMeta => jsonObject(value) as unknown as DocMeta;
 
-export default function LoadNotesPanel({ load, documents, onSaved, onLoadRemoved }: Props) {
+export interface LoadNotesPanelHandle { reviewPending: () => boolean }
+const LoadNotesPanel = forwardRef<LoadNotesPanelHandle, Props>(function LoadNotesPanel({ load, documents, onSaved, onLoadRemoved }, ref) {
   const documentChanges = useLoadDocumentChanges();
   const [removal, setRemoval] = useState<DocumentChangeSelection | null>(null);
   const toast = useSonnerToast();
@@ -249,6 +250,12 @@ export default function LoadNotesPanel({ load, documents, onSaved, onLoadRemoved
       document.id,[document.invoice_number||document.id.slice(0,8),document.recipient].filter(Boolean).join(' — '),
     ]))});
   };
+  useImperativeHandle(ref, () => ({ reviewPending: () => {
+    if (!dirty.size) return false;
+    if (outcomeBlocked || drafts.stale.length) toast.error('Há conferência pendente. Revise os rascunhos ou recupere o pedido antes de salvar.');
+    else saveAll();
+    return true;
+  } }));
 
   return (
     <div className="border rounded-md"><LoadPhotoSupplements loadId={load.id} readOnly />
@@ -271,7 +278,7 @@ export default function LoadNotesPanel({ load, documents, onSaved, onLoadRemoved
       {/* TOTAIS DE FECHAMENTO (entrada manual) */}
       <section aria-label="Conferência antes do despacho" className="px-3 py-2 border-b text-xs space-y-1">
         <p>Conferência antes do despacho: {noteChecks.error?'indisponível':noteChecks.loading?'carregando…':`${inboundDocs.filter(d=>noteChecks.rows.get(d.id)?.checked).length} de ${inboundDocs.length} notas conferidas`}.</p>
-        <p className="text-muted-foreground">Pesquise a nota e marque Conferida. Cada marcação é salva automaticamente nesta carga; não registra entrega, canhoto ou reentrega. Para o canhoto, marque “Rec. Canhoto” e confirme em “Salvar Notas”.</p>
+        <p className="text-muted-foreground">Pesquise a nota e marque Conferida. Cada marcação é salva automaticamente nesta carga; não registra entrega, canhoto ou reentrega. Para o canhoto, marque “Rec. Canhoto” e confirme a conferência. Salvar Notas e Salvar cabeçalho abrem essa revisão quando há marcações pendentes.</p>
         {noteChecks.saving?<p role="status">Salvando conferência…</p>:null}
         {noteChecks.error?<p role="alert">Não foi possível consultar as conferências. <Button size="sm" variant="outline" onClick={noteChecks.refresh}>Atualizar conferências</Button></p>:null}
       </section>
@@ -374,7 +381,7 @@ export default function LoadNotesPanel({ load, documents, onSaved, onLoadRemoved
       </p>:null}
       {dirty.size>0?<section aria-label="Rascunhos de conferência" className="space-y-2 border-b p-3 text-sm">
         <p>Há {dirty.size} nota(s) com rascunhos ainda não salvos. As ações de baixa e reentrega dessas notas aguardam salvar ou descartar o rascunho.</p>
-        <p className="text-muted-foreground">Marcação de canhoto pendente só fica registrada após Salvar Notas → Salvar conferência. O botão Salvar cabeçalho não grava estas marcações.</p>
+        <p className="text-muted-foreground">Marcação de canhoto pendente só fica registrada após Salvar conferência. Salvar cabeçalho também encaminha esta revisão; as alterações do cabeçalho continuam no formulário até serem salvas separadamente.</p>
         <Button size="sm" onClick={saveAll} disabled={outcomeBlocked||drafts.stale.length>0}>Revisar e salvar notas ({dirty.size})</Button>
         {drafts.stale.length>0?<>
           <p role="alert">As notas mudaram desde a edição. A tabela mostra os dados atuais; revise os rascunhos abaixo antes de reaplicá-los. Uma nova tentativa ou resultado exige descartar e conferir novamente.</p>
@@ -584,6 +591,11 @@ export default function LoadNotesPanel({ load, documents, onSaved, onLoadRemoved
                   </TableCell>
                   <TableCell className="p-1">
                     <div className="flex items-center gap-1 justify-center">
+                      {isFinal && d.invoice_number && <a className="inline-flex h-7 items-center rounded-md border px-2 text-[10px] whitespace-nowrap hover:bg-muted"
+                        href={'/delivery-receipts?'+new URLSearchParams({nf:d.invoice_number,load_id:load.id}).toString()}
+                        target="_blank" rel="noopener noreferrer" aria-label={`Corrigir foto do canhoto da nota ${d.invoice_number}`}>
+                        Corrigir foto do canhoto
+                      </a>}
                       <Button size="sm" variant="outline" className="h-7 text-[10px]" aria-label={`Retirar nota ${d.invoice_number} da carga`}
                         disabled={outcomeBlocked || dirty.has(d.id)}
                         onClick={() => setRemoval({ action: 'detach', documentIds: [d.id] })}>Retirar da carga</Button>
@@ -685,4 +697,5 @@ export default function LoadNotesPanel({ load, documents, onSaved, onLoadRemoved
         }}/>:null}
     </div>
   );
-}
+});
+export default LoadNotesPanel;

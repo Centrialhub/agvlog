@@ -30,3 +30,15 @@ it('separates loads visually on screen and hides the guidance and card decoratio
   expect(await page.locator('.city-section').first().evaluate(el=>getComputedStyle(el).breakInside)).toBe('auto');
  }finally{await page.close();}
 });
+it('aligns columns across cities with different text lengths and aligns the final totals below the numeric columns',async()=>{
+ const page=await browser.newPage();try{
+  await page.setContent(renderRomaneioRoutes([{routeName:'CIDADE A - RETIRADA',loadNumber:'1001',docs:[doc,{...doc,city:'CIDADE B',destinatario:'Um destinatário com um nome comercial muito longo para verificar a quebra correta',remetente:'Outro fornecedor muito longo',nfNumber:'2'}]}]));
+  await page.emulateMedia({media:'print'});
+  const positions=await page.locator('.city-section table').evaluateAll(tables=>tables.map(table=>Array.from(table.querySelectorAll('thead th')).map(cell=>cell.getBoundingClientRect().x)));
+  expect(positions).toHaveLength(2);
+  positions[0].forEach((left,index)=>expect(Math.abs(left-positions[1][index])).toBeLessThan(1));
+  const numeric=await page.locator('.grand-totals td:not([colspan])').evaluateAll(cells=>cells.map(cell=>cell.getBoundingClientRect().x));
+  numeric.forEach((left,index)=>expect(Math.abs(left-positions[0][index+6])).toBeLessThan(1));
+  expect(await page.locator('h1').textContent()).not.toContain('RETIRADA');
+ }finally{await page.close();}
+});

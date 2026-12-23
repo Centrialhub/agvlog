@@ -35,15 +35,16 @@ const printStyles = `
   .city-section { margin-bottom: 6px; break-inside: auto; }
   .city-header { background: #d9d9d9; padding: 5px 8px; font-size: 12px; font-weight: 900; color: #000; border: 2px solid #000; display: flex; justify-content: space-between; align-items: center; }
   .city-meta { display: flex; gap: 20px; padding: 3px 8px; background: #eee; border: 1px solid #000; border-top: none; font-size: 10px; font-weight: 700; }
-  table { width: 100%; border-collapse: collapse; font-size: 9px; }
+  table { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 9px; }
   th { text-align: left; background: #e0e0e0; padding: 4px 5px; border: 1.5px solid #000; font-weight: 900; font-size: 9px; white-space: nowrap; color: #000; text-transform: uppercase; }
-  td { padding: 3px 5px; border: 1px solid #000; color: #000; font-weight: 600; }
+  td { padding: 3px 5px; border: 1px solid #000; color: #000; font-weight: 600; overflow-wrap: anywhere; }
   tr:nth-child(even) td { background: #f5f5f5; }
   .right { text-align: right; }
   .center { text-align: center; }
   .total-row td { background: #d9d9d9 !important; font-weight: 900; font-size: 10px; border-top: 2.5px solid #000; }
-  .grand-totals { margin-top: 14px; padding: 8px 10px; background: #000; color: #fff; font-size: 12px; font-weight: 900; border: 3px solid #000; display: flex; gap: 20px; flex-wrap: wrap; }
-  .grand-totals span { white-space: nowrap; }
+  .grand-totals { margin-top: 8px; background: #000; color: #fff; font-size: 10px; font-weight: 900; }
+  .grand-totals td { background: #000 !important; color: #fff; font-weight: 900; padding: 5px; }
+  .grand-totals .totals-label span { display: inline-block; margin-right: 12px; }
   .footer { margin-top: 10px; text-align: center; font-size: 8px; color: #666; border-top: 1px solid #999; padding-top: 4px; }
   .route-break { break-before: page; page-break-before: always; margin-top: 12px; padding-top: 8px; border-top: 2px solid #000; }
   .assign-info { font-size: 11px; color: #000; background: #e8f5e9; padding: 4px 8px; border: 1px solid #000; margin-bottom: 8px; font-weight: 700; }
@@ -72,7 +73,7 @@ const printStyles = `
     td { padding: 2px 4px; }
     .city-header { padding: 3px 6px; }
     .city-meta { padding: 2px 6px; }
-    .grand-totals { margin-top: 5px; padding: 4px 6px; font-size: 10px; gap: 12px; }
+    .grand-totals { margin-top: 5px; font-size: 9px; }
     .footer { margin-top: 4px; padding-top: 2px; }
   }
 `;
@@ -80,6 +81,8 @@ const printStyles = `
 const fmt = (v: number) => `R$ ${v.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`;
 const fmtN = (v: number) => v.toLocaleString('pt-BR', { minimumFractionDigits: 2 });
 const collator = new Intl.Collator('pt-BR', { sensitivity: 'base', numeric: true });
+// One column grid shared by every municipality and the final totals.
+const romaneioColumns = '<colgroup><col style="width:18%"><col style="width:25%"><col style="width:12%"><col style="width:10%"><col style="width:7%"><col style="width:7%"><col style="width:10%"><col style="width:6%"><col style="width:5%"></colgroup>';
 
 /** Remove an explicitly repeated neighbourhood and UF, never infer a municipality from a bairro. */
 export function romaneioCityName(city:string|null|undefined,state:string|null|undefined,neighborhood:string|null|undefined):string{
@@ -159,7 +162,7 @@ export function buildRomaneioCityBlocks(docs: RomaneioDoc[]) {
           <span>Qtd Entregas: ${entregas}</span>
           <span>Qtd Notas: ${notas}</span>
         </div>
-        <table>
+        <table>${romaneioColumns}
           <thead><tr>
             <th>Remetente</th><th>Destinatário</th><th>Cidade</th><th class="center">Bairro</th>
             <th class="center">Nº Nota</th><th class="center">Emissão</th>
@@ -190,14 +193,14 @@ type OverviewOptions = {
 };
 
 function totalsHtml(label: string, totals: ReturnType<typeof buildRomaneioCityBlocks>) {
-  return `<div class="grand-totals">
-    <span>${escapePrintHtml(label)}</span>
+  return `<table class="grand-totals" aria-label="Totais da carga">${romaneioColumns}<tbody><tr>
+    <td colspan="6" class="totals-label"><span>${escapePrintHtml(label)}</span>
     <span>Qtd Total Entregas: ${totals.totalEntregas}</span>
-    <span>Qtd Total Notas: ${totals.totalNotas}</span>
-    <span>Valor: ${fmt(totals.totalValor)}</span>
-    <span>Peso: ${fmtN(totals.totalPeso)}</span>
-    <span>Volumes${totals.missingVolumeNotes?' informados':''}: ${totals.missingVolumeNotes&&totals.missingVolumeNotes===totals.totalNotas?'Não informado':totals.totalVolumes}</span>
-  </div>${totals.missingVolumeNotes?`<p class="volume-warning">${totals.missingVolumeNotes} nota(s)/item(ns) sem quantidade de volumes informada. Paletes não são volumes; o total acima considera apenas valores informados.</p>`:''}`;
+    <span>Qtd Total Notas: ${totals.totalNotas}</span></td>
+    <td class="right">${fmt(totals.totalValor)}</td>
+    <td class="right">${fmtN(totals.totalPeso)}</td>
+    <td class="center">${totals.missingVolumeNotes&&totals.missingVolumeNotes===totals.totalNotas?'Não inf.':totals.totalVolumes}</td>
+  </tr></tbody></table>${totals.missingVolumeNotes?`<p class="volume-warning">${totals.missingVolumeNotes} nota(s)/item(ns) sem quantidade de volumes informada. Paletes não são volumes; o total acima considera apenas valores informados.</p>`:''}`;
 }
 
 function wrapDocument(title: string, body: string) {
@@ -236,12 +239,19 @@ export function renderRomaneioRoutes(routes: RomaneioRoute[], title = 'Romaneio'
   const printableRoutes=routes.filter(route=>route.docs.length>0);
   printableRoutes.forEach((route, index) => {
     const totals = buildRomaneioCityBlocks(route.docs);
+    const currentCities = new Map(route.docs.map(doc => {
+      const city = romaneioCityName(doc.city, doc.state, doc.bairro);
+      return [normalizeCityKey(city), city] as const;
+    }));
+    const heading = route.loadNumber
+      ? [...currentCities.values()].sort(collator.compare).join(' - ')
+      : route.routeName;
     const assignment = [route.vehicleInfo, route.driverInfo].filter(Boolean).map(escapePrintHtml).join(' | ');
     const assignLine = assignment ? `<div class="assign-info">${assignment}</div>` : '';
 
     pages.push(`
       <div class="romaneio-route${index > 0 ? ' route-break' : ''}">
-        <h1>ROTA: ${escapePrintHtml((route.routeName || '—').toUpperCase())}</h1>
+        <h1>ROTA: ${escapePrintHtml((heading || '—').toUpperCase())}</h1>
         <div class="subtitle">${new Date().toLocaleDateString('pt-BR')}${route.loadNumber?` | Nº da carga: ${escapePrintHtml(route.loadNumber)}`:''} | Carga ${index + 1} de ${printableRoutes.length}</div>
         ${assignLine}
         ${totals.html}

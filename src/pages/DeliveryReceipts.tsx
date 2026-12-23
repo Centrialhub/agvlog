@@ -44,6 +44,7 @@ import {DeliveryReceiptSupplierChannels} from '@/components/delivery-receipts/De
 import { DeliveryReceiptQualityPolicyPanel } from '@/components/delivery-receipts/DeliveryReceiptQualityPolicyPanel';
 import {ReceiptRecognitionPanel} from '@/components/delivery-receipts/ReceiptRecognitionPanel';
 import {readReceiptRecognitions} from '@/lib/deliveryReceipts/receiptRecognition';
+import {receiptDeepLinkFilters} from '@/lib/deliveryReceipts/receiptDeepLink';
 
 const digitalLabels:Record<string,string>={pending_upload:'Aguardando envio',uploaded:'Enviado',pending_validation:'Aguardando validação',
   validated:'Validado',rejected:'Rejeitado',superseded:'Substituído'};
@@ -97,7 +98,7 @@ function ReceiptFilterPicker({tenant,actor,kind,label,allLabel,value,onChange}:{
 
 export default function DeliveryReceipts(){
   const {currentTenant,currentRole}=useTenant();const {user}=useAuth();const {toast}=useToast();const client=useQueryClient();
-  const [filters,setFilters]=useState<DeliveryReceiptFilters>({});
+  const [filters,setFilters]=useState<DeliveryReceiptFilters>(()=>receiptDeepLinkFilters(window.location.search));
   const [page,setPage]=useState(1);
   const [historyPage,setHistoryPage]=useState(1);const [historySearch,setHistorySearch]=useState('');const [historyStatus,setHistoryStatus]=useState('');
   const [rejecting,setRejecting]=useState<DeliveryReceiptRow|null>(null);const [reason,setReason]=useState('');

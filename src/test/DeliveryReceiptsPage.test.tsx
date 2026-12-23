@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import {QueryClient,QueryClientProvider} from '@tanstack/react-query';
 import {beforeEach,expect,it,vi} from 'vitest';
 import DeliveryReceipts from '@/pages/DeliveryReceipts';
+import {receiptDeepLinkFilters} from '@/lib/deliveryReceipts/receiptDeepLink';
 
 const mocks=vi.hoisted(()=>({list:vi.fn(),all:vi.fn(),summary:vi.fn(),options:vi.fn(),operations:vi.fn(),history:vi.fn(),ocrHealth:vi.fn(),ocrSearch:vi.fn()}));
 vi.mock('@/hooks/useTenant',()=>({useTenant:()=>({currentTenant:{id:'20000000-0000-4000-8000-000000000001'},currentRole:'operator'})}));
@@ -36,6 +37,17 @@ beforeEach(()=>{
   mocks.history.mockResolvedValue({rows:[],total:0,limit:25,offset:0});
   mocks.ocrHealth.mockResolvedValue({queued:0,processing:0,completed:0,unavailable:0,low_confidence:0});
   mocks.ocrSearch.mockResolvedValue([]);
+});
+
+it('opens the administrator receipt page with the invoice and load from the load-note shortcut',async()=>{
+ const load='30000000-0000-4000-8000-000000000001';
+ history.replaceState(null,'','/delivery-receipts?nf=123&load_id='+load);
+ const client=new QueryClient({defaultOptions:{queries:{retry:false}}});
+ try {
+  render(<QueryClientProvider client={client}><DeliveryReceipts/></QueryClientProvider>);
+  await waitFor(()=>expect(mocks.list).toHaveBeenCalledWith(expect.any(String),expect.any(String),{search:'123',load_id:load},expect.any(Object),expect.anything()));
+  expect(receiptDeepLinkFilters('?nf=bad&load_id=bad')).toEqual({});
+ } finally {history.replaceState(null,'','/');client.clear();}
 });
 
 it('shows the eight operational queues, bounded searchable filters and server pagination',async()=>{

@@ -1,5 +1,5 @@
 import { useScopedAlerts } from '@/hooks/useAlertStore';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, useRef } from 'react';
 import { isBillableFiscalDoc } from '@/lib/fiscal/documentStatus';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
@@ -23,7 +23,7 @@ import LoadItemsPanel from './LoadItemsPanel';
 import CTeWorkbench from './CTeWorkbench';
 import NFSePanel from './NFSePanel';
 import ManifestPanel from './ManifestPanel';
-import LoadNotesPanel from './LoadNotesPanel';
+import LoadNotesPanel, { type LoadNotesPanelHandle } from './LoadNotesPanel';
 import LoadAggregateRecoveryAlert from './LoadAggregateRecoveryAlert';
 import { LoadRemovalAction } from './LoadRemovalAction';
 import {
@@ -92,6 +92,7 @@ const fmtMoney = (n?: number | null) =>
   n == null ? 'R$ 0,00' : Number(n).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 
 export default function LoadRomaneioTabs({ load, documents, onSaved }: Props) {
+  const notesPanel = useRef<LoadNotesPanelHandle>(null);
   const { promptAction } = useScopedAlerts();
   const toast = useSonnerToast();
   const currentDocuments = documents.filter(document => !document.is_historical);
@@ -245,6 +246,7 @@ export default function LoadRomaneioTabs({ load, documents, onSaved }: Props) {
   }, [cteTotal, totalExpenses]);
 
   const handleSave = async () => {
+    if (notesPanel.current?.reviewPending()) return;
     try {
       const changes:Partial<Load>={
         driver_id: form.driver_id !== '__none__' ? form.driver_id : null,
@@ -575,7 +577,7 @@ export default function LoadRomaneioTabs({ load, documents, onSaved }: Props) {
           </div>
 
           {/* Painel de Notas Fiscais (POPUP_LG_ROMEXP_CLI) */}
-          <LoadNotesPanel load={load} documents={documents} onSaved={onSaved} onLoadRemoved={() => navigate('/loads')} />
+          <LoadNotesPanel ref={notesPanel} load={load} documents={documents} onSaved={onSaved} onLoadRemoved={() => navigate('/loads')} />
 
           <div className="flex justify-end">
             <Button onClick={handleSave} disabled={updateLoad.isPending}>
