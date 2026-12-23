@@ -16,6 +16,8 @@ export type RomaneioDoc = {
   valor: number;
   peso: number;
   volumes: number | null;
+  recipientTaxId?: string | null;
+  recipientId?: string | null;
 };
 
 export type RomaneioRoute = {
@@ -94,6 +96,14 @@ export function romaneioCityName(city:string|null|undefined,state:string|null|un
 }
 const knownVolumes=(value:number|null)=>typeof value==='number'&&Number.isFinite(value)&&value>=0;
 const volumeText=(value:number|null)=>knownVolumes(value)?String(value):'Não inf.';
+const deliveryText=(value:string|null|undefined)=>(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().trim().replace(/\s+/g,' ');
+/** A trade name can belong to multiple branches. Supplier and invoice number are not delivery identities. */
+function deliveryIdentity(doc:RomaneioDoc,index:number):string {
+  const tax=(doc.recipientTaxId||'').replace(/\D/g,'');
+  const recipient=/^(\d{11}|\d{14})$/.test(tax)?`tax:${tax}`:doc.recipientId?`client:${doc.recipientId}`:`name:${deliveryText(doc.destinatario)}`;
+  if(recipient==='name:'||recipient==='name:—')return `unknown:${index}`;
+  return `${recipient}|neighborhood:${deliveryText(doc.bairro).replace(/^—$/,'')}`;
+}
 
 export function escapePrintHtml(value: unknown): string {
   return String(value ?? '').replace(/[&<>"']/g, (character) => ({
@@ -131,7 +141,7 @@ export function buildRomaneioCityBlocks(docs: RomaneioDoc[]) {
 
   Array.from(cityMap.entries()).sort(([a], [b]) => collator.compare(a, b)).forEach(([key, cityDocs]) => {
     const cityName = cityDisplay.get(key) || key;
-    const entregas = new Set(cityDocs.map(d => d.destinatario)).size;
+    const entregas = new Set(cityDocs.map(deliveryIdentity)).size;
     const notas = cityDocs.length;
     const valor = cityDocs.reduce((s, d) => s + d.valor, 0);
     const peso = cityDocs.reduce((s, d) => s + d.peso, 0);
