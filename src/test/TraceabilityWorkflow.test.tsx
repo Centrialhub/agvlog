@@ -10,7 +10,7 @@ vi.mock('@/hooks/useTenant',()=>({useTenant:()=>({currentTenant:{id:'10000000-00
 vi.mock('@/hooks/use-toast',()=>({useToast:()=>({toast:vi.fn()})}));
 vi.mock('@/hooks/useOperationalEvents',()=>({useCreateOperationalEvent:()=>({isPending:false,mutateAsync:vi.fn()})}));
 const documents=Array.from({length:1205},(_,index)=>({id:`note-${index}`,invoice_number:String(700000+index),issue_date:'2026-07-15',
-  created_at:'2026-12-24T12:00:00Z',document_type:'inbound',status:'confirmed',deleted_at:null,load_id:index===1000?loadId:null,
+  created_at:index===1204?'2026-07-16T12:00:00Z':'2026-12-24T12:00:00Z',document_type:'inbound',status:'confirmed',deleted_at:null,load_id:index===1000?loadId:null,
   client_id:clientId,recipient:index===1000?'Cliente especial':'Cliente QA',recipient_cnpj:'00123456000100',remitter:'Fornecedor QA',remitter_cnpj:'00987654000100',
   cte_emitted_outbound_id:index===1000?cteId:null,loads:index===1000?{id:loadId,load_number:'20261043',status:'planned'}:null,
   clients:index===1000?{company_name:'Cliente especial',tax_id:'11222333000199'}:null}));
@@ -79,4 +79,12 @@ it('never offers a complete CSV when a later query batch fails',async()=>{
   fireEvent.change(screen.getByLabelText('Mês de emissão'),{target:{value:'2026-07'}});
   await screen.findByText('Falha no lote seguinte');
   expect(screen.queryByRole('button',{name:'Exportar todos CSV'})).not.toBeInTheDocument();expect(m.blob).toBeNull();
+});
+
+it('preserves explicitly chosen import dates when combining them with an issue month',async()=>{
+  show();await screen.findByText('700000');
+  fireEvent.change(screen.getByLabelText('Importada de'),{target:{value:'2026-12-01'}});
+  fireEvent.change(screen.getByLabelText('Mês de emissão'),{target:{value:'2026-07'}});
+  await screen.findByText('Página 1 de 25 · 1204 notas no total · 50 nesta página');
+  expect(screen.getByLabelText('Importada de')).toHaveValue('2026-12-01');
 });
