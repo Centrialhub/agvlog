@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import {useTenant} from '@/hooks/useTenant';
 import {
   useClientCounts,
+  useClient,
   useClientsPage,
   useCreateClient,
   useUpdateClient,
@@ -25,6 +27,7 @@ const PAGE_SIZE = 50;
 const CLIENT_KINDS: readonly ClientKindFilter[] = ['all', 'client', 'supplier', 'both'];
 
 export default function Clients() {
+  const {currentTenant}=useTenant();
   const [searchParams, setSearchParams] = useSearchParams();
   const initialKind = searchParams.get('kind');
   const [search, setSearch] = useState(searchParams.get('q') || '');
@@ -51,6 +54,17 @@ export default function Clients() {
   const [editingClient, setEditingClient] = useState<Client | null>(null);
   const [defaultNewKind, setDefaultNewKind] = useState<'client' | 'supplier'>('client');
   const { toast } = useToast();
+  const [linkedClientId]=useState(()=>{
+    const id=searchParams.get('clientId');return id&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)?id:null;
+  });
+  const linkedClient=useClient(linkedClientId);
+  const [openedLink,setOpenedLink]=useState('');
+  useEffect(()=>{setEditingClient(null);setDialogOpen(false);},[currentTenant?.id]);
+  useEffect(()=>{
+    const client=linkedClient.data;if(!client||client.tenant_id!==currentTenant?.id)return;
+    const scope=`${client.tenant_id}:${client.id}`;if(openedLink===scope)return;
+    setEditingClient(client);setDialogOpen(true);setOpenedLink(scope);
+  },[linkedClient.data,openedLink,currentTenant?.id]);
 
   const pageCount = Math.max(1, Math.ceil(totalCount / PAGE_SIZE));
   const safePage = Math.min(page, pageCount);
@@ -103,6 +117,7 @@ export default function Clients() {
 
   return (
     <div className="animate-fade-in space-y-6">
+      {linkedClientId&&(linkedClient.isError||(!linkedClient.isLoading&&!linkedClient.data))?<p role="alert" className="text-destructive">Não foi possível abrir esse cadastro nesta empresa. Pesquise o cliente abaixo.</p>:null}
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-bold text-foreground flex items-center gap-2">

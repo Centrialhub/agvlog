@@ -1,5 +1,7 @@
-import { useEffect, useMemo, useState } from 'react';
+import { Children, type ComponentProps, useEffect, useMemo, useState } from 'react';
 import { hydrateTraceabilityEvidence } from '@/lib/traceabilityEvidence';
+import {readTraceabilityPages,readTraceabilityRelated} from '@/lib/traceabilityPages';
+import {CopyableValue} from '@/components/traceability/CopyableValue';
 import { useTraceInvoiceSearch } from '@/hooks/useTraceInvoiceSearch';
 import { dateOnlyUtcRange, localDateInputValue } from '@/lib/utils/formatDate';
 import { Link } from 'react-router-dom';
@@ -43,6 +45,9 @@ type TraceDocument = {
   created_by: string | null;
   import_batch_id: string | null;
   recipient: string | null;
+  recipient_cnpj?: string | null;
+  cte_emitted_outbound_id?: string | null;
+  emittedCte?: {id:string;invoice_number:string|null};
   recipient_city: string | null;
   recipient_state: string | null;
   product_summary: string | null;
@@ -66,7 +71,7 @@ type TraceDocument = {
     /** Snippet da observação salvo quando NENHUMA regra casou (ingestões pós-fix). */
     observationSnippet?: string | null;
   } | null;
-  clients?: Pick<Tables<'clients'>, 'company_name' | 'address_street' | 'address_number' | 'address_complement' |
+  clients?: Pick<Tables<'clients'>, 'company_name' | 'tax_id' | 'address_street' | 'address_number' | 'address_complement' |
     'address_neighborhood' | 'address_city' | 'address_state' | 'address_zip'> | null;
   orders?: { order_number: string | null; payment_plan: string | null } | null;
   loads?: {
@@ -238,6 +243,10 @@ const formatSla = (hours: number): string => {
 const SLA_THRESHOLD_KEY = 'traceability.slaThresholdHours';
 const DEFAULT_SLA_THRESHOLD_H = 72;
 const TRACE_PAGE_SIZE = 50;
+const complementaryColumns=new Set([2,3,4,8,11,12,13,14,16,18,19,21,22,24,25]);
+function TraceColumns({showComplementary,children,...props}:ComponentProps<typeof TableRow>&{showComplementary:boolean}){
+  return <TableRow {...props}>{Children.toArray(children).filter((_,index)=>showComplementary||!complementaryColumns.has(index+1))}</TableRow>;
+}
 
 const daysAgoDateInput = (days: number) => {
   const value = new Date();
@@ -253,8 +262,15 @@ export default function Traceability() {
     invoice: '', loadNumber: '', clientRef: '', client: '', supplier: '', plate: '', driver: '', start: '', end: '', deliveryStart: '', deliveryEnd: '', importStart: daysAgoDateInput(30), importEnd: '', status: 'all', pod: 'all', canhoto: 'all', occurrence: '', payment: '', importBatch: 'all',
   });
   const [page,setPage]=useState(1);
+  const [recentStart]=useState(()=>daysAgoDateInput(30));
+  const [fullQuery,setFullQuery]=useState(false);
+  const [loadedCount,setLoadedCount]=useState(0);
+  const [showComplementary,setShowComplementary]=useState(false);
   const invoiceSearch=useTraceInvoiceSearch(filters.invoice);
   const queryInvoice=invoiceSearch.value;
+  const completeSearch=fullQuery||!!queryInvoice||Object.entries(filters).some(([key,value])=>
+    key!=='invoice'&&key!=='importStart'&&value!==''&&value!=='all')||filters.importStart!==recentStart;
+  const remotePage=completeSearch?1:page;
   const [selectedRow, setSelectedRow] = useState<TraceRow | null>(null);
   const [eventForm, setEventForm] = useState({ type: 'other', severity: 'medium', description: '' });
   const [slaThresholdH, setSlaThresholdH] = useState<number>(() => {
@@ -268,12 +284,14 @@ export default function Traceability() {
 
   useEffect(()=>setPage(1),[filters]);
   const { data, isLoading: queryLoading, isError, error, refetch } = useQuery({
-    queryKey: ['traceability', currentTenant?.id, page, queryInvoice, filters.supplier, filters.start, filters.end, filters.importStart, filters.importEnd, filters.importBatch],
+    queryKey: ['traceability', currentTenant?.id, remotePage, completeSearch, queryInvoice, filters.supplier, filters.start, filters.end, filters.importStart, filters.importEnd, filters.importBatch],
     queryFn: async ({signal}) => {
       if (!currentTenant) return { docs: [], events: [], trips: [], stops: [], proofs: [], hasNext: false };
+      setLoadedCount(0);
+      const fetchDocuments=(from:number,to:number)=>{
       let documentsQuery = supabase
           .from('fiscal_documents')
-          .select('id, invoice_number, access_key, document_type, issue_date, created_at, created_by, import_batch_id, recipient, remitter, remitter_cnpj, recipient_city, recipient_state, product_summary, pallet_count, volume_count, weight_kg, value, freight_value, status, deleted_at, load_id, client_id, order_id, client_load_number, client_load_source, clients!fiscal_documents_client_id_fkey(company_name, address_street, address_number, address_complement, address_neighborhood, address_city, address_state, address_zip), orders(order_number, payment_plan), loads!fiscal_documents_load_id_fkey(id, load_number, status, origin, destination, trip_id, vehicles(plate, nickname), drivers(name))')
+          .select('id, invoice_number, access_key, document_type, issue_date, created_at, created_by, import_batch_id, recipient, recipient_cnpj, cte_emitted_outbound_id, remitter, remitter_cnpj, recipient_city, recipient_state, product_summary, pallet_count, volume_count, weight_kg, value, freight_value, status, deleted_at, load_id, client_id, order_id, client_load_number, client_load_source, clients!fiscal_documents_client_id_fkey(company_name, tax_id, address_street, address_number, address_complement, address_neighborhood, address_city, address_state, address_zip), orders(order_number, payment_plan), loads!fiscal_documents_load_id_fkey(id, load_number, status, origin, destination, trip_id, vehicles(plate, nickname), drivers(name))')
           .eq('tenant_id', currentTenant.id)
           .order('created_at', { ascending: false })
           .order('id', { ascending: false });
@@ -284,31 +302,34 @@ export default function Traceability() {
       if(filters.importStart)documentsQuery=documentsQuery.gte('created_at',dateOnlyUtcRange(filters.importStart).from);
       if(filters.importEnd)documentsQuery=documentsQuery.lt('created_at',dateOnlyUtcRange(filters.importEnd).toExclusive);
       if(filters.importBatch!=='all')documentsQuery=documentsQuery.eq('import_batch_id',filters.importBatch);
-      const {data:documentPage,error:documentsError}=await documentsQuery.range((page-1)*TRACE_PAGE_SIZE,page*TRACE_PAGE_SIZE).abortSignal(signal);
+      return documentsQuery.range(from,to).abortSignal(signal);
+      };
+      const {data:documentPage,error:documentsError}=completeSearch
+        ?{data:await readTraceabilityPages(fetchDocuments,signal,setLoadedCount),error:null}
+        :await fetchDocuments((remotePage-1)*TRACE_PAGE_SIZE,remotePage*TRACE_PAGE_SIZE);
       if(documentsError)throw documentsError;
-      const hasNext=(documentPage?.length??0)>TRACE_PAGE_SIZE;
-      const docs=(documentPage||[]).slice(0,TRACE_PAGE_SIZE) as unknown as TraceDocument[];
+      const hasNext=!completeSearch&&(documentPage?.length??0)>TRACE_PAGE_SIZE;
+      const docs=(completeSearch?documentPage||[]:(documentPage||[]).slice(0,TRACE_PAGE_SIZE)) as unknown as TraceDocument[];
+      const cteIds=[...new Set(docs.map(doc=>doc.cte_emitted_outbound_id).filter((id):id is string=>!!id))];
+      const emittedCtes=await readTraceabilityRelated(cteIds,(ids,from,to)=>supabase.from('fiscal_documents')
+        .select('id,invoice_number').eq('tenant_id',currentTenant.id).in('id',ids).order('id').range(from,to).abortSignal(signal),signal);
+      for(const doc of docs)doc.emittedCte=emittedCtes.find(cte=>cte.id===doc.cte_emitted_outbound_id);
 
       const loadIds = [...new Set(docs.map(doc=>doc.load_id).filter((id):id is string=>!!id))];
       const evidence=await hydrateTraceabilityEvidence({
         documentIds:docs.map(doc=>doc.id),loadIds,
-        proofs:async ids=>{const {data,error}=await supabase.from('proof_of_delivery')
+        proofs:ids=>readTraceabilityRelated(ids,(group,from,to)=>supabase.from('proof_of_delivery')
           .select('id, fiscal_document_id, proof_type, status, storage_path, photo_url, signature_url, received_at')
-          .eq('tenant_id',currentTenant.id).eq('is_active',true).in('fiscal_document_id',ids).limit(1000).abortSignal(signal);
-          if(error)throw error;return (data||[]) as DeliveryProof[];},
-        events:async ids=>{const {data,error}=await supabase.from('operational_events')
+          .eq('tenant_id',currentTenant.id).eq('is_active',true).in('fiscal_document_id',group).order('id').range(from,to).abortSignal(signal),signal),
+        events:ids=>readTraceabilityRelated(ids,(group,from,to)=>supabase.from('operational_events')
           .select('id, load_id, event_type, severity, description, resolved_at, created_at, drivers(name)')
-          .eq('tenant_id',currentTenant.id).in('load_id',ids).order('created_at',{ascending:false}).limit(1000).abortSignal(signal);
-          if(error)throw error;return (data||[]) as unknown as OperationalEvent[];},
-        trips:async ids=>{const {data,error}=await supabase.from('dispatch_trips')
+          .eq('tenant_id',currentTenant.id).in('load_id',group).order('created_at',{ascending:false}).order('id').range(from,to).abortSignal(signal),signal),
+        trips:ids=>readTraceabilityRelated(ids,(group,from,to)=>supabase.from('dispatch_trips')
           .select('id, load_id, actual_start_at, actual_end_at, planned_start_at, planned_end_at, status')
-          .eq('tenant_id',currentTenant.id).in('load_id',ids).order('planned_start_at',{ascending:false,nullsFirst:false}).order('id',{ascending:false}).limit(1000).abortSignal(signal);
-          if(error)throw error;return (data||[]) as DispatchTrip[];},
-        stops:async ids=>{const rows:DispatchStop[]=[];for(let index=0;index<ids.length;index+=200){
-          const {data,error}=await supabase.from('dispatch_stops')
+          .eq('tenant_id',currentTenant.id).in('load_id',group).order('planned_start_at',{ascending:false,nullsFirst:false}).order('id',{ascending:false}).range(from,to).abortSignal(signal),signal),
+        stops:ids=>readTraceabilityRelated(ids,(group,from,to)=>supabase.from('dispatch_stops')
             .select('id, dispatch_trip_id, destination, status, actual_arrival_at, actual_departure_at, planned_arrival_at, stop_order')
-            .eq('tenant_id',currentTenant.id).in('dispatch_trip_id',ids.slice(index,index+200)).order('stop_order').order('id').limit(1000).abortSignal(signal);
-          if(error)throw error;rows.push(...((data||[]) as DispatchStop[]));}return rows;},
+            .eq('tenant_id',currentTenant.id).in('dispatch_trip_id',group).order('stop_order').order('id').range(from,to).abortSignal(signal),signal),
       });
       return {docs,...evidence,hasNext};
     },
@@ -397,23 +418,22 @@ export default function Traceability() {
       if (filters.canhoto !== 'all' && (filters.canhoto === 'yes') !== row.hasCanhoto) return false;
       if (filters.start && (!doc.issue_date || doc.issue_date < filters.start)) return false;
       if (filters.end && (!doc.issue_date || doc.issue_date > filters.end)) return false;
-      if (filters.importStart || filters.importEnd) {
-        const imp = doc.created_at ? doc.created_at.slice(0, 10) : '';
-        if (filters.importStart && (!imp || imp < filters.importStart)) return false;
-        if (filters.importEnd && (!imp || imp > filters.importEnd)) return false;
-      }
+      // Import timestamp boundaries were already applied in the tenant timezone
+      // on the server. Repeating them with UTC slice(0,10) drops midnight rows.
       if (filters.importBatch !== 'all' && batchKeyOf(doc) !== filters.importBatch) return false;
       if (filters.deliveryStart || filters.deliveryEnd) {
         const arr = row.stops.at(-1)?.actual_arrival_at;
-        const arrDate = arr ? arr.slice(0, 10) : '';
-        if (filters.deliveryStart && (!arrDate || arrDate < filters.deliveryStart)) return false;
-        if (filters.deliveryEnd && (!arrDate || arrDate > filters.deliveryEnd)) return false;
+        if (filters.deliveryStart && (!arr || Date.parse(arr)<Date.parse(dateOnlyUtcRange(filters.deliveryStart).from))) return false;
+        if (filters.deliveryEnd && (!arr || Date.parse(arr)>=Date.parse(dateOnlyUtcRange(filters.deliveryEnd).toExclusive))) return false;
       }
       return true;
     });
   }, [filters, rows]);
 
   const { sortedItems: sortedFilteredRows, requestSort, sortConfig } = useSortableData(filteredRows);
+  const visibleRows=completeSearch?sortedFilteredRows.slice((page-1)*TRACE_PAGE_SIZE,page*TRACE_PAGE_SIZE):sortedFilteredRows;
+  const totalPages=Math.max(1,Math.ceil(filteredRows.length/TRACE_PAGE_SIZE));
+  useEffect(()=>{if(completeSearch&&!isLoading&&page>totalPages)setPage(totalPages);},[completeSearch,isLoading,page,totalPages]);
 
   const counts = useMemo(() => ({
     total: filteredRows.length,
@@ -541,7 +561,7 @@ export default function Traceability() {
       'Nº NF', 'Chave de Acesso', 'Tipo Documento', 'Status Documento', 'Data Emissão', 'Importada em', 'Data Entrega', 'Canhoto Recebido', 'Canhoto Recebido em',
       'Nº Carga', 'Status Carga', 'Trip ID', 'Origem', 'Destino Carga',
       'Carga Cliente (NF-e)', 'Status Extração', 'Origem Carga Cliente', 'Regra Aplicada', 'Ref. Cliente (Pedido)', 'Forma Pgto',
-      'Cliente', 'Endereço Cliente (cadastro)', 'Fornecedor / Remetente',
+      'Cliente', 'CNPJ Cliente', 'Endereço Cliente (cadastro)', 'Fornecedor / Remetente', 'CNPJ Fornecedor', 'CT-e emitido',
       'Cidade Destino', 'UF Destino',
       'Placa', 'Veículo', 'Motorista',
       'Situação SIAT', 'POD', 'Canhoto',
@@ -604,8 +624,11 @@ export default function Traceability() {
         doc.orders?.order_number || '',
         doc.orders?.payment_plan || '',
         doc.clients?.company_name || doc.recipient || '',
+        doc.recipient_cnpj || doc.clients?.tax_id || '',
         formatClientAddress(doc.clients),
         doc.remitter || '',
+        doc.remitter_cnpj || '',
+        doc.emittedCte?.invoice_number || '',
         doc.recipient_city || '',
         doc.recipient_state || '',
         doc.loads?.vehicles?.plate || '',
@@ -807,12 +830,13 @@ export default function Traceability() {
           <p className="text-sm text-muted-foreground">Consulta operacional de NF, carga, entrega, POD e ocorrências. Nº de CT-e/ORT é gerado apenas após emissão fiscal.</p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button variant="outline" onClick={exportCsv} disabled={isLoading||!filteredRows.length}><Download className="mr-2 h-4 w-4" /> Exportar página CSV</Button>
+          {!completeSearch?<Button variant="outline" onClick={()=>{setFullQuery(true);setPage(1);}}>Consultar todos os registros</Button>:null}
+          <Button variant="outline" onClick={exportCsv} disabled={isLoading||!filteredRows.length}><Download className="mr-2 h-4 w-4" />{completeSearch?'Exportar todos CSV':'Exportar página CSV'}</Button>
         </div>
       </div>
 
       <div className="grid gap-3 md:grid-cols-4">
-        <Card><CardContent className="p-4"><p className="text-xs text-muted-foreground">Registros nesta página</p><p className="text-xl font-semibold">{counts.total}</p></CardContent></Card>
+        <Card><CardContent className="p-4"><p className="text-xs text-muted-foreground">{completeSearch?'Total encontrado nos filtros':'Registros nesta página'}</p><p className="text-xl font-semibold">{isLoading?'…':counts.total}</p></CardContent></Card>
         <Card><CardContent className="p-4"><p className="text-xs text-muted-foreground">Pendente</p><p className="text-xl font-semibold text-warning">{counts.pending}</p></CardContent></Card>
         <Card><CardContent className="p-4"><p className="text-xs text-muted-foreground">Em trânsito</p><p className="text-xl font-semibold text-info">{counts.inTransit}</p></CardContent></Card>
         <Card><CardContent className="p-4"><p className="text-xs text-muted-foreground">Entregue</p><p className="text-xl font-semibold text-success">{counts.delivered}</p></CardContent></Card>
@@ -826,18 +850,21 @@ export default function Traceability() {
             <div><Label htmlFor="traceability-invoice">Nº NF</Label><Input id="traceability-invoice" value={filters.invoice} onKeyDown={e=>{if(e.key==='Enter')invoiceSearch.flush();}} onChange={e => setFilters(f => ({ ...f, invoice: e.target.value }))} /></div>
             <div><Label>Nº Carga (empresa)</Label><Input value={filters.loadNumber} onChange={e => setFilters(f => ({ ...f, loadNumber: e.target.value }))} /></div>
             <div><Label>Carga Cliente / Ref.</Label><Input value={filters.clientRef} onChange={e => setFilters(f => ({ ...f, clientRef: e.target.value }))} placeholder="Carga do cliente (NF-e) ou ref. pedido" /></div>
-            <div><Label>Cliente</Label><Input value={filters.client} onChange={e => setFilters(f => ({ ...f, client: e.target.value }))} /></div>
-            <div><Label>Fornecedor / Remetente</Label><Input value={filters.supplier} onChange={e => setFilters(f => ({ ...f, supplier: e.target.value }))} /></div>
+            <div><Label htmlFor="trace-client">Cliente</Label><Input id="trace-client" value={filters.client} onChange={e => setFilters(f => ({ ...f, client: e.target.value }))} /></div>
+            <div><Label htmlFor="trace-supplier">Fornecedor / Remetente</Label><Input id="trace-supplier" value={filters.supplier} onChange={e => setFilters(f => ({ ...f, supplier: e.target.value }))} /></div>
             <div><Label>Forma de pagamento</Label><Input value={filters.payment} onChange={e => setFilters(f => ({ ...f, payment: e.target.value }))} placeholder="Ex: CIF, FOB, à vista" /></div>
             <div><Label>Placa</Label><Input value={filters.plate} onChange={e => setFilters(f => ({ ...f, plate: e.target.value }))} /></div>
             <div><Label>Motorista</Label><Input value={filters.driver} onChange={e => setFilters(f => ({ ...f, driver: e.target.value }))} /></div>
             <div><Label>Ocorrência</Label><Input value={filters.occurrence} onChange={e => setFilters(f => ({ ...f, occurrence: e.target.value }))} /></div>
           </div>
           <div className="grid gap-3 md:grid-cols-4 xl:grid-cols-7">
-            <div><Label>Emissão de</Label><Input type="date" value={filters.start} onChange={e => setFilters(f => ({ ...f, start: e.target.value }))} /></div>
-            <div><Label>Emissão até</Label><Input type="date" value={filters.end} onChange={e => setFilters(f => ({ ...f, end: e.target.value }))} /></div>
-            <div><Label title="Filtra pela data em que a NF foi importada para o sistema">Importada de</Label><Input type="date" value={filters.importStart} onChange={e => setFilters(f => ({ ...f, importStart: e.target.value }))} /></div>
-            <div><Label>Importada até</Label><Input type="date" value={filters.importEnd} onChange={e => setFilters(f => ({ ...f, importEnd: e.target.value }))} /></div>
+            <div><Label htmlFor="trace-issue-month">Mês de emissão</Label><Input id="trace-issue-month" type="month" onChange={e=>{const value=e.target.value;if(!/^\d{4}-\d{2}$/.test(value))return;
+              const [year,month]=value.split('-').map(Number);const end=new Date(Date.UTC(year,month,0)).toISOString().slice(0,10);
+              setFilters(f=>({...f,start:value+'-01',end,...(f.importStart===recentStart&&!f.importEnd?{importStart:'',importEnd:''}:{})}));}}/></div>
+            <div><Label htmlFor="trace-issue-start">Emissão de</Label><Input id="trace-issue-start" type="date" value={filters.start} onChange={e => setFilters(f => ({ ...f, start: e.target.value,...(f.importStart===recentStart&&!f.importEnd?{importStart:'',importEnd:''}:{}) }))} /></div>
+            <div><Label htmlFor="trace-issue-end">Emissão até</Label><Input id="trace-issue-end" type="date" value={filters.end} onChange={e => setFilters(f => ({ ...f, end: e.target.value,...(f.importStart===recentStart&&!f.importEnd?{importStart:'',importEnd:''}:{}) }))} /></div>
+            <div><Label htmlFor="trace-import-start" title="Filtra pela data em que a NF foi importada para o sistema">Importada de</Label><Input id="trace-import-start" type="date" value={filters.importStart} onChange={e => setFilters(f => ({ ...f, importStart: e.target.value }))} /></div>
+            <div><Label htmlFor="trace-import-end">Importada até</Label><Input id="trace-import-end" type="date" value={filters.importEnd} onChange={e => setFilters(f => ({ ...f, importEnd: e.target.value }))} /></div>
             <div>
               <Label title="Agrupa NFs importadas no mesmo upload (mesmo usuário em janela de 60s)">Lote de importação</Label>
               <Select value={filters.importBatch} onValueChange={value => setFilters(f => ({ ...f, importBatch: value }))}>
@@ -876,6 +903,11 @@ export default function Traceability() {
         </CardContent>
       </Card>
 
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border bg-muted/20 p-3 text-sm">
+        <p>Links azuis abrem os cadastros. Selecione o texto ou use o ícone para copiar.</p>
+        <label className="flex cursor-pointer items-center gap-2"><input type="checkbox" checked={showComplementary} onChange={e=>setShowComplementary(e.target.checked)}/>Mostrar dados complementares: CNPJs, endereço, valores e transporte</label>
+      </div>
+      <p className="text-xs text-muted-foreground">A busca por emissão remove o período inicial de importação. Se preencher também “Importada de/até”, os períodos serão combinados. Consultas filtradas e CSV completo incluem todas as notas encontradas; a tabela mostra 50 por página.</p>
       <div
         id="trace-top-scroll"
         className="overflow-x-scroll overflow-y-hidden h-5 rounded-t-md border border-b-0 bg-muted/40 [scrollbar-width:auto] [&::-webkit-scrollbar]:h-4 [&::-webkit-scrollbar]:block [&::-webkit-scrollbar-thumb]:bg-primary/60 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb:hover]:bg-primary [&::-webkit-scrollbar-track]:bg-muted/60 [&::-webkit-scrollbar-track]:rounded-full"
@@ -899,9 +931,9 @@ export default function Traceability() {
               }
             }}
           >
-            <table className="min-w-max w-full caption-bottom text-sm">
+            <table className="min-w-max w-full caption-bottom text-sm select-text">
               <TableHeader className="sticky top-0 z-10 bg-background shadow-[0_1px_0_0_hsl(var(--border))]">
-                  <TableRow>
+                  <TraceColumns showComplementary={showComplementary}>
                     <TableHead className="w-10"></TableHead>
                     <TableHead sortKey="doc.pallet_count" sortConfig={sortConfig} onSort={requestSort}>Palete</TableHead>
                     <TableHead sortKey="doc.volume_count" sortConfig={sortConfig} onSort={requestSort} title="Quantidade de volumes da nota fiscal">Volumes</TableHead>
@@ -919,24 +951,25 @@ export default function Traceability() {
                     <TableHead sortKey="doc.recipient" sortConfig={sortConfig} onSort={requestSort}>Cliente</TableHead>
                     <TableHead title="Endereço cadastrado do cliente">Endereço do cliente</TableHead>
                     <TableHead sortKey="doc.remitter" sortConfig={sortConfig} onSort={requestSort}>Fornecedor</TableHead>
+                    <TableHead>CNPJ Fornecedor</TableHead><TableHead>CNPJ Cliente</TableHead><TableHead>CT-e emitido</TableHead>
                     <TableHead sortKey="doc.loads.vehicles.plate" sortConfig={sortConfig} onSort={requestSort}>Placa</TableHead>
                     <TableHead sortKey="doc.loads.drivers.name" sortConfig={sortConfig} onSort={requestSort}>Motorista</TableHead>
                     <TableHead title="Data/hora da entrega (última parada concluída)">Entrega</TableHead>
                     <TableHead title={`Lead-time da importação até a entrega. Vermelho se > ${slaThresholdH}h.`}>SLA Entrega</TableHead>
                     <TableHead>Ocorrência</TableHead>
                     <TableHead></TableHead>
-                  </TableRow>
+                  </TraceColumns>
               </TableHeader>
               <TableBody>
-                {isLoading ? <TableRow><TableCell colSpan={23} className="py-10 text-center text-muted-foreground">Carregando rastreabilidade...</TableCell></TableRow>
-                : sortedFilteredRows.length === 0 ? <TableRow><TableCell colSpan={23} className="py-10 text-center text-muted-foreground">Nenhum registro encontrado</TableCell></TableRow>
-                : sortedFilteredRows.map(row => {
+                {isLoading ? <TableRow><TableCell colSpan={26} className="py-10 text-center text-muted-foreground">{completeSearch?`Consultando todos os registros… ${loadedCount} notas lidas`:'Carregando rastreabilidade...'}</TableCell></TableRow>
+                : visibleRows.length === 0 ? <TableRow><TableCell colSpan={26} className="py-10 text-center text-muted-foreground">Nenhum registro encontrado</TableCell></TableRow>
+                : visibleRows.map(row => {
                   const lastStop = row.stops.at(-1);
                   const delivered = row.siatStatus === 'delivered';
                   const slaHours = delivered ? computeSlaHours(row.doc.created_at, lastStop?.actual_arrival_at) : null;
                   const slaBreached = slaHours !== null && slaHours > slaThresholdH;
                   return (
-                    <TableRow key={row.doc.id} className="cursor-pointer hover:bg-muted/50" onClick={() => setSelectedRow(row)}>
+                    <TraceColumns showComplementary={showComplementary} key={row.doc.id} className="cursor-pointer hover:bg-muted/50" onClick={() => {if(!window.getSelection()?.toString().trim())setSelectedRow(row);}}>
                       <TableCell><Search className="h-4 w-4 text-muted-foreground" /></TableCell>
                       <TableCell><Checkbox checked={(row.doc.pallet_count || 0) > 0} aria-label="Palete" /></TableCell>
                       <TableCell className="tabular-nums whitespace-nowrap">{row.doc.volume_count == null ? <span className="text-muted-foreground">Não inf.</span> : Number(row.doc.volume_count).toLocaleString('pt-BR')}</TableCell>
@@ -964,14 +997,14 @@ export default function Traceability() {
                         </Link>
                       </TableCell>
                       <TableCell><Badge variant="outline" className={statusBadgeClass(row.siatStatus)}>{siatLabels[row.siatStatus]}</Badge></TableCell>
-                      <TableCell className="font-mono text-xs">{row.doc.invoice_number || '—'}</TableCell>
+                      <TableCell className="font-mono text-xs"><CopyableValue label="número da NF" value={row.doc.invoice_number}/></TableCell>
                       <TableCell className="text-xs whitespace-nowrap" title="Base de cálculo do prazo de romaneio/entrega">
                         <div className="flex flex-col leading-tight">
                           <span className="font-medium">{fmtDate(row.doc.created_at)}</span>
                           <span className="text-[10px] text-muted-foreground">{fmtTime(row.doc.created_at)}</span>
                         </div>
                       </TableCell>
-                      <TableCell className="font-mono text-xs text-primary">{row.doc.loads?.load_number || '—'}</TableCell>
+                      <TableCell className="font-mono text-xs text-primary">{row.doc.load_id?<Link to={`/loads/${row.doc.load_id}`} className="text-blue-700 underline underline-offset-2" onClick={e=>e.stopPropagation()}>{row.doc.loads?.load_number||'Abrir carga'}</Link>:'—'}</TableCell>
                       <TableCell className="font-mono text-xs">
                         {row.doc.client_load_number ? (
                           <div className="flex items-center gap-1.5">
@@ -992,9 +1025,12 @@ export default function Traceability() {
                       <TableCell className="text-xs">{row.doc.orders?.payment_plan || '—'}</TableCell>
                       <TableCell>{row.doc.value ? currency.format(Number(row.doc.value)) : '—'}</TableCell>
                       <TableCell>{row.doc.freight_value ? currency.format(Number(row.doc.freight_value)) : '—'}</TableCell>
-                      <TableCell className="min-w-44">{row.doc.clients?.company_name || row.doc.recipient || '—'}</TableCell>
-                      <TableCell className="min-w-64 max-w-80 whitespace-normal break-words text-xs" title="Endereço cadastrado do cliente">{formatClientAddress(row.doc.clients) || 'Endereço não informado'}</TableCell>
-                      <TableCell className="min-w-40 text-xs">{row.doc.remitter || '—'}</TableCell>
+                      <TableCell className="min-w-44">{row.doc.client_id?<Link to={`/clients?clientId=${encodeURIComponent(row.doc.client_id)}`} className="text-blue-700 underline underline-offset-2" onClick={e=>e.stopPropagation()}>{row.doc.clients?.company_name||row.doc.recipient||'Abrir cadastro'}</Link>:row.doc.recipient||'—'}</TableCell>
+                      <TableCell className="min-w-64 max-w-80 whitespace-normal break-words text-xs" title="Endereço cadastrado do cliente"><CopyableValue label="endereço do cliente" value={formatClientAddress(row.doc.clients)}/></TableCell>
+                      <TableCell className="min-w-40 text-xs"><CopyableValue label="fornecedor" value={row.doc.remitter}/></TableCell>
+                      <TableCell><CopyableValue label="CNPJ do fornecedor" value={row.doc.remitter_cnpj}/></TableCell>
+                      <TableCell><CopyableValue label="CNPJ do cliente" value={row.doc.recipient_cnpj||row.doc.clients?.tax_id}/></TableCell>
+                      <TableCell>{row.doc.cte_emitted_outbound_id?<Link className="text-blue-700 underline underline-offset-2" to={`/cte-monitor?fiscalDocumentId=${encodeURIComponent(row.doc.cte_emitted_outbound_id)}`} onClick={e=>e.stopPropagation()}>{row.doc.emittedCte?.invoice_number||'Abrir CT-e'}</Link>:'—'}</TableCell>
                       <TableCell>{row.doc.loads?.vehicles?.plate || '—'}</TableCell>
                       <TableCell>{row.doc.loads?.drivers?.name || '—'}</TableCell>
                       <TableCell className="whitespace-nowrap">
@@ -1038,7 +1074,7 @@ export default function Traceability() {
                       </TableCell>
                       <TableCell className="min-w-56">{row.events[0]?.description || row.events[0]?.event_type || '—'}</TableCell>
                       <TableCell>{row.doc.load_id && <Link to={`/loads/${row.doc.load_id}`} onClick={e => e.stopPropagation()}><ExternalLink className="h-4 w-4 text-primary" /></Link>}</TableCell>
-                    </TableRow>
+                    </TraceColumns>
                   );
                 })}
               </TableBody>
@@ -1048,8 +1084,8 @@ export default function Traceability() {
       </Card>
       <nav aria-label="Paginação da rastreabilidade" className="flex items-center justify-between gap-3 text-sm text-muted-foreground">
         <Button variant="outline" disabled={page===1||isLoading} onClick={()=>setPage(current=>Math.max(1,current-1))}>Anterior</Button>
-        <span>Página {page} · {data?.docs.length??0} documento(s) nesta página</span>
-        <Button variant="outline" disabled={isLoading||!data?.hasNext} onClick={()=>setPage(current=>current+1)}>Próxima</Button>
+        <span>{completeSearch?`Página ${page} de ${totalPages} · ${filteredRows.length} notas no total · ${visibleRows.length} nesta página`:`Página ${page} · ${data?.docs.length??0} documento(s) nesta página`}</span>
+        <Button variant="outline" disabled={isLoading||(completeSearch?page>=totalPages:!data?.hasNext)} onClick={()=>setPage(current=>current+1)}>Próxima</Button>
       </nav>
 
       <details className="rounded-md border">
@@ -1218,10 +1254,11 @@ export default function Traceability() {
               <div className="grid gap-4 md:grid-cols-2">
                 <div className="space-y-2 rounded-md border border-border p-4">
                   <h3 className="flex items-center gap-2 font-semibold"><PackageCheck className="h-4 w-4" /> Documento e mercadoria</h3>
-                  <p className="text-sm"><span className="text-muted-foreground">Cliente:</span> {selectedRow.doc.clients?.company_name || selectedRow.doc.recipient || '—'}</p>
-                  <p className="text-sm break-words"><span className="text-muted-foreground">Endereço do cliente (cadastro):</span> {formatClientAddress(selectedRow.doc.clients) || 'Endereço não informado'}</p>
-                  <p className="text-sm"><span className="text-muted-foreground">Fornecedor / Remetente:</span> {selectedRow.doc.remitter || '—'}</p>
-                  <p className="text-sm"><span className="text-muted-foreground">CNPJ do fornecedor:</span> {formatCnpj(selectedRow.doc.remitter_cnpj) || 'Não informado'}</p>
+                  <p className="text-sm"><span className="text-muted-foreground">Cliente:</span> <CopyableValue label="nome do cliente" value={selectedRow.doc.clients?.company_name||selectedRow.doc.recipient}/>{selectedRow.doc.client_id?<Link className="ml-2 text-blue-700 underline" to={`/clients?clientId=${selectedRow.doc.client_id}`}>Abrir cadastro</Link>:null}</p>
+                  <p className="text-sm"><span className="text-muted-foreground">CNPJ do cliente:</span> <CopyableValue label="CNPJ do cliente" value={formatCnpj(selectedRow.doc.recipient_cnpj||selectedRow.doc.clients?.tax_id)}/></p>
+                  <p className="text-sm break-words"><span className="text-muted-foreground">Endereço do cliente (cadastro):</span> <CopyableValue label="endereço do cliente" value={formatClientAddress(selectedRow.doc.clients)}/></p>
+                  <p className="text-sm"><span className="text-muted-foreground">Fornecedor / Remetente:</span> <CopyableValue label="nome do fornecedor" value={selectedRow.doc.remitter}/></p>
+                  <p className="text-sm"><span className="text-muted-foreground">CNPJ do fornecedor:</span> <CopyableValue label="CNPJ do fornecedor" value={formatCnpj(selectedRow.doc.remitter_cnpj)}/></p>
                   <p className="text-sm"><span className="text-muted-foreground">Data Emissão:</span> {fmtDate(selectedRow.doc.issue_date)}</p>
                   <p className="text-sm"><span className="text-muted-foreground">Importada em:</span> <span className="font-medium">{fmtDate(selectedRow.doc.created_at)} {fmtTime(selectedRow.doc.created_at)}</span> <span className="text-xs text-muted-foreground">(base do prazo de romaneio)</span></p>
                   <p className="text-sm"><span className="text-muted-foreground">Forma de pagamento:</span> {selectedRow.doc.orders?.payment_plan || '—'}</p>
