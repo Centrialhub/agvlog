@@ -52,6 +52,8 @@ interface CreateMemberResponse {
   user_id?: string;
   email?: string | null;
   error?: string;
+  activation_url?:string;
+  pending_existing?:boolean;
 }
 
 interface UpdateMemberResponse {
@@ -216,7 +218,7 @@ export default function TeamManagement() {
           </p>
         </div>
         <Button onClick={() => setInviteOpen(true)} disabled={isError}>
-          <UserPlus className="mr-2 h-4 w-4" />Convidar membro
+          <UserPlus className="mr-2 h-4 w-4" />Criar usuário
         </Button>
       </div>
 
@@ -771,7 +773,7 @@ function PortalAccessDialog({ open, onOpenChange, editing, clients, tenantId }: 
 }
 
 
-function InviteDialog({
+export function InviteDialog({
   open,
   onOpenChange,
   tenantId,
@@ -788,12 +790,18 @@ function InviteDialog({
   const [role, setRole] = useState<TeamRole>('operator');
   const [loading, setLoading] = useState(false);
   const [tab, setTab] = useState<'create' | 'existing'>('create');
+  const [delivery,setDelivery]=useState<'activation_link'|'email'>('activation_link');
+  const [created,setCreated]=useState<{url:string;email:string}|null>(null);
+  const [existingEmail,setExistingEmail]=useState('');
+  const [lookupNote,setLookupNote]=useState('');
+  useEffect(()=>{if(!open)setCreated(null);},[open]);
 
   const resetForm = () => {
     setEmail('');
     setFullName('');
     setRole('operator');
     setUserId('');
+    setCreated(null);setExistingEmail('');setLookupNote('');
   };
 
   const handleCreateAccount = async () => {
@@ -802,19 +810,26 @@ function InviteDialog({
     setLoading(true);
     try {
       const { data, error } = await supabase.functions.invoke<CreateMemberResponse>('create-team-member', {
-        body: { tenant_id: tenantId, email, full_name: fullName || email, role },
+        body: { tenant_id: tenantId, email:email.trim().toLowerCase(), full_name: fullName.trim() || email, role,delivery },
       });
       if (error) throw error;
       if (data?.error) throw new Error(data.error);
       if (!data?.success || !data.email) throw new Error('Resposta inválida ao criar convite.');
+      if(delivery==='activation_link'){
+        if(!data.activation_url)throw new Error('O link não foi confirmado. Atualize a equipe e tente novamente.');
+        const url=new URL(data.activation_url);
+        if(url.origin!==window.location.origin||url.pathname!=='/set-password'||!new URLSearchParams(url.hash.slice(1)).get('token_hash'))throw new Error('O endereço de ativação não foi confirmado.');
+        setCreated({url:data.activation_url,email:data.email});
+        toast.success('Acesso criado. Copie o link pessoal para o colaborador.');
+        void queryClient.invalidateQueries({queryKey:['tenant_members']});return;
+      }
       toast.success(`Convite enviado para ${data.email}`);
       queryClient.invalidateQueries({ queryKey: ['tenant_members'] });
       resetForm();
       onOpenChange(false);
     } catch (error: unknown) {
       toast.error(await edgeFunctionErrorMessage(error, 'Erro ao criar conta'));
-    }
-    setLoading(false);
+    }finally{setLoading(false);}
   };
 
   const [userId, setUserId] = useState('');
@@ -847,35 +862,51 @@ function InviteDialog({
     setLoading(false);
   };
 
-  const isCreateValid = email.includes('@');
+  const findExisting=async()=>{
+    if(!tenantId||!existingEmail.includes('@'))return;setLoading(true);setUserId('');setLookupNote('');
+    try{const {data,error}=await supabase.functions.invoke<EdgeUsersResponse>('search-users-by-email',{body:{tenant_id:tenantId,query:existingEmail.trim().toLowerCase()}});
+      if(error)throw error;if(data?.error)throw new Error(data.error);
+      if(data?.users?.length===1){setUserId(data.users[0].id);setLookupNote(data.users[0].full_name||data.users[0].email||'Usuário localizado');}
+      else setLookupNote('Nenhum acesso disponível localizado. Use Criar acesso ou confira o e-mail.');
+    }catch(error){toast.error(await edgeFunctionErrorMessage(error,'Não foi possível localizar o usuário.'));}finally{setLoading(false);}
+  };
+  const isCreateValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())&&(delivery==='email'||fullName.trim().length>=2);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-md">
         <DialogHeader>
-          <DialogTitle>Adicionar Membro</DialogTitle>
+          <DialogTitle>Criar acesso individual</DialogTitle>
           <DialogDescription>
-            Convide uma nova conta ou vincule um usuário existente à sua empresa.
+            Informe o colaborador, escolha as permissões e entregue o link pessoal para ele definir a senha.
           </DialogDescription>
         </DialogHeader>
         <p className="text-sm text-muted-foreground">Para motoristas, crie usuário e senha na tela de <Link className="underline" to="/drivers">Motoristas</Link>.</p>
 
-        <Tabs value={tab} onValueChange={(v) => setTab(v as 'create' | 'existing')}>
+        {created?<div className="space-y-3">
+          <p role="status" className="font-medium">Acesso pronto para {created.email}</p>
+          <p className="text-sm text-muted-foreground">Envie este link em particular ao colaborador. Ele abrirá o endereço, escolherá a própria senha e entrará com o e-mail acima. Se o convite anterior expirou, use este novo link.</p>
+          <Label htmlFor="created-activation-link">Link pessoal de ativação</Label><Input id="created-activation-link" readOnly value={created.url} onFocus={e=>e.target.select()}/>
+          <Button className="w-full" onClick={async()=>{try{await navigator.clipboard.writeText(created.url);toast.success('Link copiado. Envie somente ao colaborador.');}catch{toast.info('Selecione o link e copie com Ctrl + C.');}}}>Copiar link de acesso</Button>
+          <div className="flex justify-end gap-2"><Button variant="outline" onClick={resetForm}>Criar outro usuário</Button><Button onClick={()=>{resetForm();onOpenChange(false);}}>Concluir</Button></div>
+        </div>:<Tabs value={tab} onValueChange={(v) => setTab(v as 'create' | 'existing')}>
           <TabsList className="w-full">
-            <TabsTrigger value="create" className="flex-1"><UserPlus className="mr-1.5 h-3.5 w-3.5" />Convidar</TabsTrigger>
+            <TabsTrigger value="create" className="flex-1"><UserPlus className="mr-1.5 h-3.5 w-3.5" />Criar acesso</TabsTrigger>
             <TabsTrigger value="existing" className="flex-1"><Users className="mr-1.5 h-3.5 w-3.5" />Usuário existente</TabsTrigger>
           </TabsList>
 
           <TabsContent value="create" className="space-y-4 mt-4">
             <div className="space-y-2">
-              <Label>Nome completo</Label>
-              <Input placeholder="ex: João Silva" value={fullName} onChange={e => setFullName(e.target.value)} />
+              <Label htmlFor="member-full-name">Nome completo</Label>
+              <Input id="member-full-name" placeholder="ex: João Silva" value={fullName} onChange={e => setFullName(e.target.value)} />
             </div>
             <div className="space-y-2">
-              <Label>E-mail *</Label>
-              <Input type="email" placeholder="joao@empresa.com" value={email} onChange={e => setEmail(e.target.value)} />
+              <Label htmlFor="member-email">E-mail do colaborador</Label>
+              <Input id="member-email" type="email" placeholder="joao@empresa.com" value={email} onChange={e => setEmail(e.target.value)} />
             </div>
-            <p className="text-xs text-muted-foreground">O usuário receberá um link seguro e definirá a própria senha.</p>
+            <p className="text-xs text-muted-foreground">Este e-mail será o login individual. O colaborador definirá a própria senha.</p>
+            <div className="space-y-1"><Label htmlFor="member-delivery">Como entregar o acesso</Label><select id="member-delivery" className="h-10 w-full rounded-md border bg-background px-3 text-sm" value={delivery} onChange={e=>setDelivery(e.target.value as typeof delivery)}>
+              <option value="activation_link">Criar e copiar link — sem depender do e-mail</option><option value="email">Enviar convite por e-mail</option></select></div>
             <div className="space-y-2">
               <Label>Papel</Label>
               <Select value={role} onValueChange={(value) => { if (isTeamRole(value)) setRole(value); }}>
@@ -891,7 +922,7 @@ function InviteDialog({
             <div className="flex justify-end gap-2 pt-2">
               <Button variant="outline" onClick={() => onOpenChange(false)}>Cancelar</Button>
               <Button onClick={handleCreateAccount} disabled={loading || !isCreateValid}>
-                {loading ? 'Enviando...' : 'Enviar convite'}
+                {loading ? 'Preparando acesso…' : delivery==='activation_link'?'Criar acesso e gerar link':'Enviar convite'}
               </Button>
             </div>
           </TabsContent>
@@ -909,11 +940,10 @@ function InviteDialog({
               </Select>
             </div>
             <div className="space-y-2">
-              <Label>ID do Usuário (UUID)</Label>
-              <Input placeholder="ex: a1b2c3d4-e5f6-..." value={userId} onChange={e => setUserId(e.target.value)} />
-              <p className="text-xs text-muted-foreground">
-                O usuário pode encontrar seu ID na página de perfil ou nas configurações da conta.
-              </p>
+              <Label htmlFor="existing-member-email">E-mail do usuário existente</Label>
+              <Input id="existing-member-email" type="email" value={existingEmail} onChange={e=>{setExistingEmail(e.target.value);setUserId('');setLookupNote('');}}/>
+              <Button type="button" variant="outline" disabled={loading||!existingEmail.includes('@')} onClick={()=>void findExisting()}>Buscar usuário por e-mail</Button>
+              {lookupNote?<p role="status" className="text-sm">{lookupNote}</p>:null}
             </div>
             <div className="flex justify-end gap-2 pt-2">
               <Button variant="outline" onClick={() => onOpenChange(false)}>Cancelar</Button>
@@ -922,7 +952,7 @@ function InviteDialog({
               </Button>
             </div>
           </TabsContent>
-        </Tabs>
+        </Tabs>}
       </DialogContent>
     </Dialog>
   );

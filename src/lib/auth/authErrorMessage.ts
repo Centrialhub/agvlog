@@ -1,4 +1,8 @@
 const MESSAGES: Record<string, string> = {
+  otp_expired: 'Este link expirou ou já foi utilizado. Solicite um novo link e use somente o mais recente.',
+  session_not_found: 'A sessão deste link expirou. Solicite um novo link pessoal.',
+  refresh_token_not_found: 'A sessão deste link expirou. Solicite um novo link pessoal.',
+  reauthentication_needed: 'Confirme novamente seu acesso pelo link mais recente recebido por e-mail.',
   invalid_credentials: 'Email ou senha inválidos.',
   email_not_confirmed: 'Confirme seu email antes de entrar.',
   user_banned: 'Este acesso está bloqueado. Procure o administrador.',

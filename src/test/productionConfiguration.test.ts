@@ -98,7 +98,8 @@ describe("production configuration contract", () => {
     expect(createMember).not.toMatch(/\bpassword\s*[:,]/);
     expect(updateMember).toContain("Administrators cannot set another user's password");
     expect(teamManagement).not.toContain("setPassword");
-    expect(setPasswordPage).toContain("supabase.auth.updateUser({ password })");
+    expect(setPasswordPage).toContain('passwordActivation(link,client.auth)');
+    expect(read('src','lib','auth','passwordActivation.ts')).toContain('auth.updateUser({password})');
     expect(setPasswordPage).toContain("value.length >= 12");
   });
 
