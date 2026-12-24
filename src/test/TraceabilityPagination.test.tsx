@@ -9,7 +9,7 @@ vi.mock('@/hooks/use-toast',()=>({useToast:()=>({toast:vi.fn()})}));
 vi.mock('@/hooks/useOperationalEvents',()=>({useCreateOperationalEvent:()=>({isPending:false,mutateAsync:vi.fn()})}));
 vi.mock('@/integrations/supabase/client',()=>({supabase:{from:(table:string)=>{
  let offset=0;const q={select:(_columns:string,options?:unknown)=>{if(table==='fiscal_documents')m.counts.push(options);return q;},eq:()=>q,order:()=>q,gte:()=>q,lte:()=>q,lt:()=>q,ilike:()=>q,limit:()=>q,
-  in:(_key:string,ids:string[])=>{if(table==='proof_of_delivery')m.proofIds.push(ids);return q;},range:(from:number,to:number)=>{m.ranges.push([from,to]);offset=from;return q;},
+  in:(_key:string,ids:string[])=>{if(table==='proof_of_delivery')m.proofIds.push(ids);return q;},range:(from:number,to:number)=>{if(table==='fiscal_documents')m.ranges.push([from,to]);offset=from;return q;},
   abortSignal:async()=>({error:null,data:table==='fiscal_documents'?Array.from({length:offset===0?51:1},(_,i)=>({id:'note-'+(offset+i),invoice_number:String(900000+offset+i),created_at:'2026-12-18T12:00:00Z',document_type:'inbound',status:m.deleted&&i===0?'deleted':'confirmed',deleted_at:m.deleted&&i===0?'2026-12-15T12:00:00Z':null,recipient:'Cliente QA',load_id:null})):[]})};return q;
 }}}));
 afterEach(()=>{cleanup();m.ranges=[];m.counts=[];m.proofIds=[];m.deleted=false;});

@@ -1,15 +1,13 @@
-import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import {expect,it} from 'vitest';
+import {readTraceabilityRelated} from '@/lib/traceabilityPages';
 
-describe('bounded traceability reader', () => {
-  it('defaults to a recent period and only hydrates one remote document page', () => {
-    const source=readFileSync('src/pages/Traceability.tsx','utf8');
-
-    expect(source).toContain('importStart: daysAgoDateInput(30)');
-    expect(source).not.toContain("{count:'exact'}");
-    expect(source).toContain("documentsQuery.range((page-1)*TRACE_PAGE_SIZE,page*TRACE_PAGE_SIZE)");
-    expect(source).toContain('Paginação da rastreabilidade');
-    expect(source).not.toContain('fetchAllPostgrestPages<TraceDocument>');
-    expect(source).toContain('Exportar página CSV');
-  });
+it('bounds evidence IDs and reads past 1,000 rows without omitting the last proof',async()=>{
+  const ids=Array.from({length:51},(_,i)=>String(i)),groups:string[][]=[],ranges:number[][]=[];
+  const rows=await readTraceabilityRelated(ids,async(group,from,to)=>{
+    groups.push(group);ranges.push([from,to]);
+    const all=Array.from({length:group.includes('50')?1:1005},(_,i)=>({id:`${group[0]}-${i}`}));
+    return {data:all.slice(from,to+1),error:null};
+  },new AbortController().signal);
+  expect(rows).toHaveLength(1006);expect(rows.at(-1)?.id).toBe('50-0');
+  expect(groups.every(group=>group.length<=50)).toBe(true);expect(ranges).toContainEqual([1000,1199]);
 });
