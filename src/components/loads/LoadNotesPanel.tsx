@@ -1,6 +1,6 @@
 import { LoadPhotoSupplements } from '@/components/driver/LoadPhotoSupplements';
 import {loadNoteOutcomeDate} from '@/lib/loads/loadNoteOutcomeDate';
-import { useMemo, useState, useEffect, forwardRef, useImperativeHandle } from 'react';
+import { useMemo, useRef, useState, useEffect, forwardRef, useImperativeHandle } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -142,6 +142,11 @@ const LoadNotesPanel = forwardRef<LoadNotesPanelHandle, Props>(function LoadNote
 
   const drafts=useDocumentMetadataDrafts(currentTenant?.id,user?.id,load.id,inboundDocs,outcomeBlocked);
   const {dirty}=drafts;
+  const receiptScope = `${currentTenant?.id}:${user?.id}:${load.id}`;
+  const latestReceiptScope = useRef(receiptScope); latestReceiptScope.current = receiptScope;
+  const receiptLock = useRef(false);
+  const [receiptProgress, setReceiptProgress] = useState<{scope:string;document:string} | null>(null);
+  const receiptSaving = receiptProgress?.scope === receiptScope ? receiptProgress.document : null;
   const meta:Record<string,DocMeta>=Object.fromEntries(inboundDocs.map(document=>[document.id,{
     ...docMeta(document.delivery_meta),
     ...drafts.contexts.get(document.id)?.fields,
@@ -224,6 +229,26 @@ const LoadNotesPanel = forwardRef<LoadNotesPanelHandle, Props>(function LoadNote
   };
 
   const patchDoc=drafts.patch;
+  const saveReceipt = async (documentId: string, received: boolean) => {
+    const context = drafts.contexts.get(documentId);
+    if (receiptLock.current || outcomeBlocked || !drafts.canEdit(documentId) || dirty.has(documentId)
+      || !context || !currentTenant?.id || !user?.id || (received && !context.can_receive_receipt)) return;
+    receiptLock.current = true; setReceiptProgress({scope:receiptScope,document:documentId});
+    try {
+      await metadataWrites.submit({ load_id: load.id,
+        reason: received ? 'Recebimento do canhoto conferido pelo operador no painel da carga.' : 'Operador corrigiu a marcação de recebimento do canhoto no painel da carga.',
+        items: [{ document_id: documentId, attempt_id: context.attempt_id, revision: context.revision, changes: { rec_canhoto: received } }],
+      });
+      if (latestReceiptScope.current !== receiptScope) return;
+      toast.success(received ? 'Recebimento do canhoto confirmado e salvo.' : 'Marcação de recebimento do canhoto removida e salva.');
+      onSaved?.();
+    } catch (error) {
+      if (latestReceiptScope.current === receiptScope) toast.error(getErrorMessage(error, 'Não foi possível confirmar o recebimento. Confira a atualização da nota e recupere o mesmo pedido se houver pendência.'));
+    } finally {
+      receiptLock.current = false;
+      if (latestReceiptScope.current === receiptScope) setReceiptProgress(null);
+    }
+  };
   const markAllCanhotos=()=>{
     for(const document of inboundDocs){
       if(drafts.contexts.get(document.id)?.can_receive_receipt)patchDoc(document.id,{rec_canhoto:true});
@@ -278,8 +303,9 @@ const LoadNotesPanel = forwardRef<LoadNotesPanelHandle, Props>(function LoadNote
       {/* TOTAIS DE FECHAMENTO (entrada manual) */}
       <section aria-label="Conferência antes do despacho" className="px-3 py-2 border-b text-xs space-y-1">
         <p>Conferência antes do despacho: {noteChecks.error?'indisponível':noteChecks.loading?'carregando…':`${inboundDocs.filter(d=>noteChecks.rows.get(d.id)?.checked).length} de ${inboundDocs.length} notas conferidas`}.</p>
-        <p className="text-muted-foreground">Pesquise a nota e marque Conferida. Cada marcação é salva automaticamente nesta carga; não registra entrega, canhoto ou reentrega. Para o canhoto, marque “Rec. Canhoto” e confirme a conferência. Salvar Notas e Salvar cabeçalho abrem essa revisão quando há marcações pendentes.</p>
+        <p className="text-muted-foreground">Conferida e Rec. Canhoto são independentes e salvam automaticamente ao clicar. Aguarde a confirmação de salvamento. Os demais campos e o recebimento preparado em lote precisam de Revisar e salvar notas; Salvar cabeçalho também abre essa revisão.</p>
         {noteChecks.saving?<p role="status">Salvando conferência…</p>:null}
+        {receiptSaving?<p role="status">Salvando recebimento do canhoto da nota {inboundDocs.find(document=>document.id===receiptSaving)?.invoice_number || receiptSaving.slice(0,8)}…</p>:null}
         {noteChecks.error?<p role="alert">Não foi possível consultar as conferências. <Button size="sm" variant="outline" onClick={noteChecks.refresh}>Atualizar conferências</Button></p>:null}
       </section>
       <div className="flex flex-wrap items-end gap-3 px-3 py-2 border-b bg-muted/10">
@@ -469,12 +495,16 @@ const LoadNotesPanel = forwardRef<LoadNotesPanelHandle, Props>(function LoadNote
                   </TableCell>
                   <TableCell className="p-1 text-center">
                     <Checkbox
-                      checked={!!m.rec_canhoto}
+                      checked={drafts.rows[d.id]?.changes.rec_canhoto !== undefined ? 'indeterminate' : !!m.rec_canhoto}
                       aria-label={`Canhoto recebido da nota ${d.invoice_number}`}
-                      title="Marque e confirme em Salvar Notas. A conferência antes do despacho é independente."
-                      disabled={!drafts.canEdit(d.id)||(!drafts.contexts.get(d.id)?.can_receive_receipt&&!m.rec_canhoto)}
-                      onCheckedChange={v => patchDoc(d.id, { rec_canhoto: !!v })}
+                      title={drafts.rows[d.id]?.changes.rec_canhoto !== undefined ? 'Recebimento preparado em lote. Clique para retirar somente esta marcação pendente.' : dirty.has(d.id) ? 'Há um rascunho nesta nota. Revise e salve as notas antes de confirmar o canhoto.' : 'Clique para salvar o recebimento. A conferência antes do despacho é independente.'}
+                      disabled={!!receiptSaving||(dirty.has(d.id)&&drafts.rows[d.id]?.changes.rec_canhoto===undefined)||!drafts.canEdit(d.id)||(!drafts.contexts.get(d.id)?.can_receive_receipt&&!m.rec_canhoto)}
+                      onCheckedChange={v => {
+                        if(drafts.rows[d.id]?.changes.rec_canhoto !== undefined) patchDoc(d.id,{rec_canhoto:drafts.contexts.get(d.id)?.fields.rec_canhoto ?? false});
+                        else void saveReceipt(d.id, v === true);
+                      }}
                     />
+                    {drafts.rows[d.id]?.changes.rec_canhoto !== undefined ? <span className="block text-[10px] text-muted-foreground">Pendente: salvar lote</span> : null}
                   </TableCell>
                   <TableCell className="text-xs font-semibold whitespace-nowrap">{d.invoice_number || '—'}</TableCell>
                   <TableCell className="text-xs whitespace-nowrap">{d.reference_number || '0'}</TableCell>

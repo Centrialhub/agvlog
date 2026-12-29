@@ -11,6 +11,7 @@ import {createDocumentMetadataDatabase,updateMetadata,metadataPayload} from './h
 import {seedUndelivered} from './helpers/deliveryAttemptDatabase';
 import {operationIds as i,operationRpc} from './helpers/operationOutcomeDatabase';
 import {correctOperation,correctionPayload} from './helpers/operationCorrectionDatabase';
+import {readFileSync} from 'node:fs';
 vi.hoisted(async()=>{const {Blob,File}=await import('node:buffer');vi.stubGlobal('Blob',Blob);vi.stubGlobal('File',File);});
 const mock=vi.hoisted(()=>({rpc:vi.fn(),success:vi.fn(),info:vi.fn(),from:vi.fn(),loseReply:false,tenant:'',actor:'',hideContext:false}));
 vi.mock('@/hooks/useTenant',()=>({useTenant:()=>({currentTenant:{id:mock.tenant}})}));
@@ -19,7 +20,9 @@ vi.mock('@/hooks/useSonnerToast',()=>({useSonnerToast:()=>({success:mock.success
 vi.mock('@/lib/printLoadNotes',()=>({printLoadNotesReport:vi.fn()}));
 vi.mock('@/integrations/supabase/client',()=>({supabase:{rpc:mock.rpc,from:mock.from}}));
 let db:PGlite;let stop:string;let client:QueryClient;let transport:Promise<unknown>=Promise.resolve();
-beforeAll(async()=>{({db,stop}=await createDocumentMetadataDatabase());await db.exec((await import('node:fs')).readFileSync('supabase/migrations/20261205140200_load_note_delivery_dates.sql','utf8'));},30000);
+beforeAll(async()=>{({db,stop}=await createDocumentMetadataDatabase());
+ for(const row of JSON.parse(readFileSync('docs/qa/receipt-check-contract-before-2026-12-29.json','utf8')) as Array<{definition:string}>)await db.exec(row.definition);
+ await db.exec(readFileSync('supabase/migrations/20261205140200_load_note_delivery_dates.sql','utf8'));},30000);
 afterAll(async()=>{await db?.close();vi.unstubAllGlobals();});
 beforeEach(async()=>{
  vi.clearAllMocks();localStorage.clear();mock.loseReply=false;mock.hideContext=false;mock.tenant=i.tenant;mock.actor=i.operator;
@@ -115,7 +118,9 @@ describe('real metadata conference frontend against local PostgreSQL',{timeout:1
   expect(writes()[1][1]).toEqual(original);expect(await count()).toBe(2);expect(localStorage.length).toBe(0);
  });
  it('never carries a receipt draft across a corrected outcome',async()=>{
-  await seedUndelivered(db,stop);show();const receipt=await screen.findByLabelText('Canhoto recebido da nota 111');expect(receipt).toBeEnabled();fireEvent.click(receipt);
+  await seedUndelivered(db,stop);show();const receipt=await screen.findByLabelText('Canhoto recebido da nota 111');expect(receipt).toBeEnabled();
+  fireEvent.click(screen.getByRole('button',{name:'Preparar recebimento dos canhotos elegíveis'}));
+  expect(receipt).toHaveAttribute('data-state','indeterminate');
   await correctOperation(db,await correctionPayload(db,stop));await client.invalidateQueries({queryKey:['load_documents']});
   await screen.findByText(/As notas mudaram desde a edição/);fireEvent.click(screen.getByRole('button',{name:'Revisar rascunhos sobre valores atuais'}));
   expect(screen.getByRole('button',{name:'Salvar Notas (1)'})).toBeDisabled();expect(writes()).toHaveLength(0);
@@ -139,14 +144,62 @@ it('keeps both independent checkboxes checked after receipt confirmation and reo
  const photoLink=screen.getByRole('link',{name:'Corrigir foto do canhoto da nota 111'});
  expect(photoLink).toHaveAttribute('href','/delivery-receipts?nf=111&load_id='+i.load);
  expect(photoLink).toHaveAttribute('target','_blank');
- const receipt=screen.getByLabelText('Canhoto recebido da nota 111');fireEvent.click(receipt);expect(writes()).toHaveLength(0);
- expect(screen.getByRole('button',{name:'Revisar e salvar notas (1)'})).toBeEnabled();
- fireEvent.click(screen.getByRole('button',{name:'Salvar pela barra da carga QA'}));const dialog=await screen.findByRole('dialog');
- fireEvent.change(within(dialog).getByLabelText('Motivo e fonte da conferência'),{target:{value:'Canhoto físico conferido pela operação QA'}});
- fireEvent.click(within(dialog).getByRole('button',{name:'Salvar conferência'}));await waitFor(()=>expect(mock.success).toHaveBeenCalledTimes(1));
+ const receipt=screen.getByLabelText('Canhoto recebido da nota 111');fireEvent.click(receipt);
+ expect(receipt).not.toBeChecked();
+ await waitFor(()=>expect(screen.getByLabelText('Canhoto recebido da nota 111')).toBeChecked());
+ expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+ expect(screen.queryByRole('button',{name:'Revisar e salvar notas (1)'})).not.toBeInTheDocument();
  expect((await db.query("select delivery_meta->'rec_canhoto' receipt from fiscal_documents where id=$1",[i.doc])).rows[0]).toEqual({receipt:true});
  await waitFor(()=>expect(screen.getByLabelText('Canhoto recebido da nota 111')).toBeChecked());expect(await count()).toBe(1);
  view.unmount();client.clear();show();const restored=await screen.findByLabelText('Nota 111 conferida antes do despacho');
  await waitFor(()=>expect(restored).toBeChecked());expect(screen.getByLabelText('Canhoto recebido da nota 111')).toBeChecked();
  expect((await db.query('select count(*)::int n from load_note_check_events')).rows[0]).toEqual({n:1});expect(writes()).toHaveLength(1);
 },15000);
+
+it('saves and explicitly unchecks a receipt without changing delivery outcomes or the independent pre-dispatch check',async()=>{
+ await seedUndelivered(db,stop);const before=(await db.query('select to_jsonb(o) value from delivery_document_outcomes o order by id')).rows;
+ show();const receipt=await screen.findByLabelText('Canhoto recebido da nota 111');fireEvent.click(receipt);
+ await waitFor(()=>expect(screen.getByLabelText('Canhoto recebido da nota 111')).toBeChecked());
+ await waitFor(()=>expect(screen.getByLabelText('Canhoto recebido da nota 111')).toBeEnabled());
+ fireEvent.click(screen.getByLabelText('Canhoto recebido da nota 111'));
+ await waitFor(()=>expect(screen.getByLabelText('Canhoto recebido da nota 111')).not.toBeChecked());
+ expect(await count()).toBe(2);expect(writes()).toHaveLength(2);
+ expect((await db.query('select count(*)::int n from load_note_check_events')).rows[0]).toEqual({n:0});
+ expect((await db.query('select to_jsonb(o) value from delivery_document_outcomes o order by id')).rows).toEqual(before);
+ expect(mock.from).not.toHaveBeenCalled();
+},15000);
+
+it('recovers the same automatic receipt request after a lost reply and remount without duplicating the audit',async()=>{
+ await seedUndelivered(db,stop);mock.loseReply=true;const view=show();
+ fireEvent.click(await screen.findByLabelText('Canhoto recebido da nota 111'));
+ await screen.findByRole('button',{name:'Recuperar conferência'});
+ await waitFor(async()=>expect(await count()).toBe(1));
+ const original=writes()[0][1];view.unmount();client.clear();show();
+ const recover=await screen.findByRole('button',{name:'Recuperar conferência'});fireEvent.click(recover);
+ await screen.findByText(/Conferência confirmada; resultados de entrega/);
+ expect(writes()[1][1]).toEqual(original);expect(await count()).toBe(1);expect(localStorage.length).toBe(0);
+ expect(screen.getByLabelText('Canhoto recebido da nota 111')).toBeChecked();expect(mock.from).not.toHaveBeenCalled();
+},15000);
+
+it('does not save or discard another note draft while automatically confirming one receipt',async()=>{
+ await seedUndelivered(db,stop);show();await screen.findByLabelText('Canhoto recebido da nota 111');
+ fireEvent.click(screen.getByRole('button',{name:'Sugerir pagamento pela observação da nota 222'}));
+ expect(screen.getByRole('button',{name:'Salvar Notas (1)'})).toBeEnabled();
+ fireEvent.click(screen.getByLabelText('Canhoto recebido da nota 111'));
+ await waitFor(()=>expect(screen.getByLabelText('Canhoto recebido da nota 111')).toBeChecked());
+ expect(writes()).toHaveLength(1);
+ expect(writes()[0][1]._payload.items).toEqual([expect.objectContaining({document_id:i.doc,changes:{rec_canhoto:true}})]);
+ expect(screen.getByRole('button',{name:'Salvar Notas (1)'})).toBeEnabled();
+ expect(screen.getByLabelText('Forma de pagamento da nota 222')).toHaveTextContent('PIX');
+ expect((await db.query("select delivery_meta->>'payment_method' payment from fiscal_documents where id=$1",[i.doc2])).rows[0]).toEqual({payment:null});
+ expect(await count()).toBe(1);
+},15000);
+
+it('lets the operator remove a prepared bulk receipt before confirmation without sending a write',async()=>{
+ await seedUndelivered(db,stop);show();const receipt=await screen.findByLabelText('Canhoto recebido da nota 111');
+ fireEvent.click(screen.getByRole('button',{name:'Preparar recebimento dos canhotos elegíveis'}));
+ expect(receipt).toHaveAttribute('data-state','indeterminate');expect(receipt).toBeEnabled();
+ fireEvent.click(receipt);
+ expect(receipt).not.toBeChecked();expect(screen.queryByRole('button',{name:'Revisar e salvar notas (1)'})).not.toBeInTheDocument();
+ expect(writes()).toHaveLength(0);expect(await count()).toBe(0);
+});
