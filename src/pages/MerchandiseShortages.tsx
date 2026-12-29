@@ -1,6 +1,9 @@
 import { useScopedAlerts } from '@/hooks/useAlertStore';
 import {DriverOccurrenceInbox} from '@/components/operational-events/DriverOccurrenceInbox';
-import { useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { OccurrenceInvoiceLookup, type OccurrenceInvoice } from '@/components/operational-events/OccurrenceInvoiceLookup';
+import { shortageInvoiceProducts, selectShortageProduct, shortagePayloadItems, invoiceShortageQuantity, type ShortageDraftItem } from '@/lib/merchandiseShortages/shortageInvoice';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
@@ -72,17 +75,45 @@ export default function MerchandiseShortages() {
     invoice: '', cte: '', load: '', city: '', customer: '',
     observation: '', status: 'pending_review',
   });
-  const [items, setItems] = useState<ShortageItemInput[]>([
+  const [items, setItems] = useState<ShortageDraftItem[]>([
     { product_description: '', quantity_text: '', quantity: null, unit_cost: 0, total_amount: 0 },
   ]);
+  const [invoice, setInvoice] = useState<OccurrenceInvoice | null>(null);
+  const [invoiceCompany, setInvoiceCompany] = useState<string | null>(null);
+  const [lookupRevision, setLookupRevision] = useState(0);
+  const [invoiceBusy, setInvoiceBusy] = useState(false);
+  const invoiceTenant = useRef(currentTenant?.id);
+  const invoiceProducts = useMemo(() => shortageInvoiceProducts(invoice?.delivery_meta ?? null), [invoice]);
+  const applyInvoice = useCallback((note: OccurrenceInvoice | null) => {
+    setInvoice(note);
+    setInvoiceCompany(note ? currentTenant?.id ?? null : null);
+    setItems([{ product_description: '', quantity_text: '', quantity: null, unit_cost: 0, total_amount: 0 }]);
+    setForm(previous => ({ ...previous, invoice: note?.invoice_number ?? previous.invoice,
+      company: note?.remitter ?? '', supplier: note?.remitter ?? '',
+      customer: note?.clients?.company_name || note?.recipient || '',
+      driver: note?.loads?.drivers?.name ?? '', plate: note?.loads?.vehicles?.plate ?? '',
+      load: note?.loads?.load_number ?? '', city: note?.recipient_city ?? '', cte: '',
+    }));
+  }, [currentTenant?.id]);
+  useEffect(() => {
+    if (invoiceTenant.current === currentTenant?.id) return;
+    invoiceTenant.current = currentTenant?.id;
+    applyInvoice(null); setForm(previous => ({ ...previous, invoice: '' })); setLookupRevision(value => value + 1);
+  }, [currentTenant?.id, applyInvoice]);
   const createLock = useRef(false);
 
   const totalCase = useMemo(() => computeCaseTotal(items), [items]);
-  const newCaseErrors = useMemo(() => validateCase({
+  const newCaseErrors = useMemo(() => [...validateCase({
     occurrence_date: form.occurrence_date,
     invoice_number: form.invoice,
     items,
-  }), [form.occurrence_date, form.invoice, items]);
+  }), ...items.flatMap((item, index) => {
+    const draft = item as ShortageDraftItem;
+    if (draft.invoiceIndex != null && invoiceShortageQuantity(draft.quantity_text ?? '') === null)
+      return [{ field: `items.${index}.quantity`, message: 'Informe somente a quantidade faltante, na unidade da nota.' }];
+    return draft.invoiceQuantity != null && (draft.quantity ?? 0) > draft.invoiceQuantity
+      ? [{ field: `items.${index}.quantity`, message: 'A quantidade faltante não pode superar a quantidade da nota.' }] : [];
+  }), ...(invoiceBusy ? [{ field: 'invoice', message: 'Aguarde a busca da nota.' }] : [])], [form.occurrence_date, form.invoice, items, invoiceBusy]);
   const newCaseInvalid = newCaseErrors.length > 0;
 
   const updateItem = (i: number, patch: Partial<ShortageItemInput>) => {
@@ -90,11 +121,14 @@ export default function MerchandiseShortages() {
       if (idx !== i) return it;
       const merged = { ...it, ...patch };
       if (patch.quantity_text != null) {
-        const p = parseQuantity(patch.quantity_text);
-        merged.quantity = p.quantity;
-        merged.unit = p.unit ?? merged.unit;
+        if (it.invoiceIndex != null) merged.quantity = invoiceShortageQuantity(patch.quantity_text);
+        else {
+          const p = parseQuantity(patch.quantity_text);
+          merged.quantity = p.quantity;
+          merged.unit = p.unit ?? merged.unit;
+        }
       }
-      merged.total_amount = computeItemTotal(merged);
+      merged.total_amount = merged.invoiceIndex != null && merged.quantity == null ? 0 : computeItemTotal(merged);
       return merged;
     }));
   };
@@ -104,6 +138,7 @@ export default function MerchandiseShortages() {
 
   const submitNew = async (finalize?: boolean) => {
     if (createLock.current || createCase.isPending) return;
+    if (invoice && invoiceCompany !== currentTenant?.id) { toast.error('A empresa mudou. Busque a nota novamente.'); return; }
     if (newCaseErrors.length) { toast.error(newCaseErrors[0].message); return; }
     createLock.current = true;
     try {
@@ -115,6 +150,11 @@ export default function MerchandiseShortages() {
         driver_name_snapshot: form.driver || null,
         vehicle_plate_snapshot: form.plate || null,
         invoice_number: form.invoice.trim() || null,
+        fiscal_document_id: invoice?.id ?? null,
+        customer_id: invoice?.client_id ?? null,
+        load_id: invoice?.load_id ?? null,
+        driver_id: invoice?.loads?.driver_id ?? null,
+        state: invoice?.recipient_state ?? null,
         cte_number: form.cte || null,
         load_number: form.load || null,
         city: form.city || null,
@@ -122,11 +162,12 @@ export default function MerchandiseShortages() {
         observation: form.observation || null,
         status: finalize ? 'confirmed_shortage' : form.status,
         source_type: 'manual',
-        items,
+        items: shortagePayloadItems(items),
       });
       toast.success('Falta registrada');
       setItems([{ product_description: '', quantity_text: '', quantity: null, unit_cost: 0, total_amount: 0 }]);
       setForm({ ...form, invoice: '', customer: '', observation: '' });
+      applyInvoice(null); setLookupRevision(value => value + 1);
     } catch (e) {
       toast.error((e as Error).message);
     } finally {
@@ -352,6 +393,10 @@ export default function MerchandiseShortages() {
             <Card>
               <CardHeader><CardTitle>Nova Falta</CardTitle></CardHeader>
               <CardContent className="space-y-4">
+                <OccurrenceInvoiceLookup key={`${currentTenant?.id ?? ''}:${lookupRevision}`}
+                  tenantId={currentTenant?.id ?? ''} value={invoice} onChange={applyInvoice} automatic showProducts={false}
+                  disabled={createCase.isPending} onBusyChange={setInvoiceBusy}
+                  onNumberChange={number => setForm(previous => ({ ...previous, invoice: number }))} />
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
                   <Field label="Data"><Input type="date" value={form.occurrence_date} onChange={e => setForm({ ...form, occurrence_date: e.target.value })} /></Field>
                   <Field label="Empresa/Remetente"><Input value={form.company} onChange={e => setForm({ ...form, company: e.target.value })} /></Field>
@@ -359,7 +404,6 @@ export default function MerchandiseShortages() {
                   <Field label="Motorista"><Input value={form.driver} onChange={e => setForm({ ...form, driver: e.target.value })} /></Field>
                   <Field label="Placa"><Input value={form.plate} onChange={e => setForm({ ...form, plate: e.target.value })} /></Field>
                   <Field label="Carga"><Input value={form.load} onChange={e => setForm({ ...form, load: e.target.value })} /></Field>
-                  <Field label="NF"><Input value={form.invoice} onChange={e => setForm({ ...form, invoice: e.target.value })} /></Field>
                   <Field label="CT-e"><Input value={form.cte} onChange={e => setForm({ ...form, cte: e.target.value })} /></Field>
                   <Field label="Cidade"><Input value={form.city} onChange={e => setForm({ ...form, city: e.target.value })} /></Field>
                   <Field label="Cliente"><Input value={form.customer} onChange={e => setForm({ ...form, customer: e.target.value })} /></Field>
@@ -367,6 +411,19 @@ export default function MerchandiseShortages() {
                     <Input value={form.observation} onChange={e => setForm({ ...form, observation: e.target.value })} />
                   </Field>
                 </div>
+
+                {invoice && <section className="space-y-2 rounded-md border p-3" aria-label="Selecionar mercadorias faltantes">
+                  <h3 className="font-semibold">Selecione os itens com falta</h3>
+                  <p className="text-sm text-muted-foreground">Marque somente os produtos envolvidos e informe a quantidade faltante abaixo. A quantidade total da nota não será lançada como falta.</p>
+                  {invoiceProducts.length ? <div className="max-h-64 overflow-auto space-y-2">
+                    {invoiceProducts.map(product => <label key={product.index} className="flex items-center gap-3 rounded border p-2 text-sm">
+                      <Checkbox aria-label={`Selecionar item ${product.index + 1}: ${product.description}`}
+                        disabled={createCase.isPending} checked={items.some(item => (item as ShortageDraftItem).invoiceIndex === product.index)}
+                        onCheckedChange={checked => setItems(previous => selectShortageProduct(previous, product, checked === true))} />
+                      <span>{product.code ? `${product.code} — ` : ''}{product.description}<br /><span className="text-muted-foreground">Na nota: {product.quantity.toLocaleString('pt-BR')} {product.unit}</span></span>
+                    </label>)}
+                  </div> : <p role="status" className="text-sm">Esta nota não possui itens detalhados disponíveis. Confira o resumo acima e preencha os produtos manualmente.</p>}
+                </section>}
 
                 <div>
                   <div className="flex items-center justify-between mb-2">
@@ -387,8 +444,8 @@ export default function MerchandiseShortages() {
                     <TableBody>
                       {items.map((it, i) => (
                         <TableRow key={i}>
-                          <TableCell><Input value={it.product_description} onChange={e => updateItem(i, { product_description: e.target.value })} /></TableCell>
-                          <TableCell><Input value={it.quantity_text ?? ''} onChange={e => updateItem(i, { quantity_text: e.target.value })} /></TableCell>
+                          <TableCell><Input aria-label={`Produto faltante ${i + 1}`} readOnly={it.invoiceIndex != null} value={it.product_description} onChange={e => updateItem(i, { product_description: e.target.value })} /></TableCell>
+                          <TableCell><Input aria-label={`Quantidade faltante do item ${i + 1}`} inputMode="decimal" value={it.quantity_text ?? ''} onChange={e => updateItem(i, { quantity_text: e.target.value })} />{it.unit && <span className="text-xs text-muted-foreground">{it.unit}</span>}{it.invoiceQuantity != null && (it.quantity ?? 0) > it.invoiceQuantity && <p role="alert" className="text-xs text-destructive">A falta não pode superar {it.invoiceQuantity.toLocaleString('pt-BR')} {it.unit} da nota.</p>}</TableCell>
                           <TableCell><Input type="number" step="0.01" value={it.unit_cost ?? 0} onChange={e => updateItem(i, { unit_cost: Number(e.target.value) })} /></TableCell>
                           <TableCell className="text-right">{formatBRL(it.total_amount ?? 0)}</TableCell>
                           <TableCell><Input value={it.item_observation ?? ''} onChange={e => updateItem(i, { item_observation: e.target.value })} /></TableCell>
